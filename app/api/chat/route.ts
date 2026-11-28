@@ -183,6 +183,7 @@ export async function POST(req: NextRequest) {
             ...(workspace.harnessResumeState
               ? {
                   resumeFrom:
+                    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The harness writes this opaque JSON state and validates it when resuming.
                     workspace.harnessResumeState as HarnessAgentResumeSessionState,
                 }
               : {}),

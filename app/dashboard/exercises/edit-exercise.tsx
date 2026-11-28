@@ -141,9 +141,9 @@ export default function EditExerciseButton({
             />
 
             <div>
-              <FormLabel className="text-base">
+              <h2 className="text-base font-medium">
                 Nueva miniatura (opcional)
-              </FormLabel>
+              </h2>
               <p className="mb-4 text-sm text-muted-foreground">
                 Elige si quieres generar una nueva miniatura con IA o subir tu
                 propia imagen

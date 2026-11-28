@@ -1,6 +1,7 @@
 import type { HarnessAgentSession } from "@ai-sdk/harness/agent";
 import type { Sandbox } from "@vercel/sandbox";
 import type { UIMessage } from "ai";
+import { z } from "zod";
 import type { updateExerciseGeneration } from "@/app/actions/generations";
 import type { releaseExerciseWorkspace } from "./workspace-repository";
 
@@ -24,7 +25,8 @@ type GenerationSession = Pick<HarnessAgentSession, "detach" | "destroy">;
 
 function serializableResumeState(state: unknown) {
   // oxlint-disable-next-line unicorn/prefer-structured-clone -- Match the JSON encoding of the persisted checkpoint.
-  return JSON.parse(JSON.stringify(state)) as Record<string, unknown>;
+  const serialized: unknown = JSON.parse(JSON.stringify(state));
+  return z.record(z.string(), z.unknown()).parse(serialized);
 }
 
 // The agent may emit intermediate commentary between tool calls; the summary

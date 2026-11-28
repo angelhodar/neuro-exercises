@@ -89,7 +89,7 @@ export function ExerciseProvider({
         await saveExerciseResults(
           numericLinkId,
           numericItemId,
-          results.current as unknown as Record<string, unknown>
+          results.current
         );
 
         setExerciseState("finished");

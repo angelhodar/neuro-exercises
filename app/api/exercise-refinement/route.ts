@@ -59,12 +59,14 @@ export async function POST(request: NextRequest) {
   let draftId: string;
   let revision: number;
   try {
-    const body = (await request.json()) as Record<string, unknown>;
-    draftId = z.uuid().parse(body.draftId);
-    revision = z.number().int().min(0).parse(body.revision);
-    if (!Array.isArray(body.messages)) {
-      throw new TypeError("Invalid request body");
-    }
+    const body = z
+      .object({
+        draftId: z.uuid(),
+        messages: z.array(z.unknown()),
+        revision: z.number().int().min(0),
+      })
+      .parse(await request.json());
+    ({ draftId, revision } = body);
     if (JSON.stringify(body.messages).length > MAX_REFINEMENT_PAYLOAD_LENGTH) {
       return new Response("Solicitud demasiado grande", { status: 413 });
     }

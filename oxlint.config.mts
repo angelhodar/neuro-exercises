@@ -14,6 +14,16 @@ export default defineConfig({
       files: ["scripts/*.ts", "tests/support/run-*.ts"],
       rules: { "promise/prefer-await-to-callbacks": "off" },
     },
+    {
+      // Test doubles replace SDK and database methods or supply malformed inputs.
+      files: [
+        "tests/integration/auth-security.test.ts",
+        "tests/integration/e2e-endpoints.test.ts",
+        "tests/integration/sandbox-isolation.test.ts",
+        "tests/unit/generation-lifecycle.test.ts",
+      ],
+      rules: { "typescript/no-unsafe-type-assertion": "off" },
+    },
   ],
   rules: {
     "jsx-a11y/label-has-associated-control": [
@@ -70,8 +80,5 @@ export default defineConfig({
 
     // Context memoization is a performance decision for each provider.
     "react/jsx-no-constructed-context-values": "off",
-
-    // Follow-up refactors: assertions at dynamic data and module boundaries.
-    "typescript/no-unsafe-type-assertion": "off",
   },
 });

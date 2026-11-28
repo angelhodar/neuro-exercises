@@ -133,5 +133,6 @@ export function getExerciseFromSandboxEnv() {
   const serializedExercise = encodedExercise
     ? Buffer.from(encodedExercise, "base64").toString("utf-8")
     : (process.env.SANDBOX_EXERCISE ?? "{}");
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The workspace writes this JSON projection of an Exercise; dates are serialized for the preview.
   return JSON.parse(serializedExercise) as Exercise;
 }

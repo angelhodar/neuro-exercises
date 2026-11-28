@@ -35,7 +35,7 @@ export function Exercise({ config }: SyllablesExerciseProps) {
 
   // Get available words for the selected syllable count
   const availableWords = useMemo(
-    () => getWordsBySyllableCount(syllablesCount as 3 | 4 | 5 | 6),
+    () => getWordsBySyllableCount(syllablesCount),
     [syllablesCount]
   );
 

@@ -22,15 +22,29 @@ export interface CreateTranscriptionResultData {
   transcribedText: string;
 }
 
+function readSpeechText(formData: FormData) {
+  const name = formData.get("name");
+  const referenceText = formData.get("referenceText");
+  if (
+    typeof name !== "string" ||
+    !name ||
+    typeof referenceText !== "string" ||
+    !referenceText
+  ) {
+    throw new Error("Name and reference text are required");
+  }
+  return { name, referenceText };
+}
+
 export async function transcribeAudio(
   formData: FormData
 ): Promise<TranscriptionResult> {
-  const audioFile = formData.get("audio") as File;
+  const audioFile = formData.get("audio");
 
   if (!audioFile) {
     throw new Error("No audio file provided");
   }
-  if (!audioFile.type.startsWith("audio/")) {
+  if (!(audioFile instanceof File && audioFile.type.startsWith("audio/"))) {
     throw new Error("Invalid file type");
   }
   if (audioFile.size > 10 * 1024 * 1024) {
@@ -62,12 +76,7 @@ export async function createSpeechText(formData: FormData) {
     throw new Error("Unauthorized");
   }
 
-  const name = formData.get("name") as string;
-  const referenceText = formData.get("referenceText") as string;
-
-  if (!(name && referenceText)) {
-    throw new Error("Name and reference text are required");
-  }
+  const { name, referenceText } = readSpeechText(formData);
 
   await db.insert(speechTexts).values({
     name,
@@ -86,12 +95,7 @@ export async function updateSpeechText(id: number, formData: FormData) {
     throw new Error("Unauthorized");
   }
 
-  const name = formData.get("name") as string;
-  const referenceText = formData.get("referenceText") as string;
-
-  if (!(name && referenceText)) {
-    throw new Error("Name and reference text are required");
-  }
+  const { name, referenceText } = readSpeechText(formData);
 
   await db
     .update(speechTexts)

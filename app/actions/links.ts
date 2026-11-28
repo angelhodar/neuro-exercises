@@ -153,7 +153,7 @@ export async function getExerciseLinkByToken(token: string) {
 export async function saveExerciseResults(
   linkId: number,
   exerciseItemId: number,
-  results: Record<string, unknown>
+  results: object[]
 ) {
   try {
     await db.insert(exerciseResults).values({

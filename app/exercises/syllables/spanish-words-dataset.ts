@@ -157,9 +157,11 @@ export function validateWordSyllables(
 }
 
 // Función para obtener palabras por número de sílabas
-export function getWordsBySyllableCount(count: SyllableCount): SpanishWord[] {
-  const words = spanishWordsDataset[count] || [];
-  return words.map((word) => ({
+export function getWordsBySyllableCount(count: number): SpanishWord[] {
+  if (count !== 3 && count !== 4 && count !== 5 && count !== 6) {
+    return [];
+  }
+  return spanishWordsDataset[count].map((word) => ({
     syllables: [...word.syllables],
     word: word.word,
   }));

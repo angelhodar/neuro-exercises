@@ -4,7 +4,7 @@ import { loadExerciseAssets } from "@/app/exercises/loader";
 import { ExerciseContainer } from "@/components/exercises/exercise-container";
 import { CountdownProvider } from "@/components/exercises/exercise-countdown";
 import { ExerciseProvider } from "@/hooks/use-exercise-execution";
-import type { BaseExerciseConfig } from "@/lib/schemas/base-schemas";
+import { baseExerciseConfigSchema } from "@/lib/schemas/base-schemas";
 import {
   exerciseParamsSchema,
   getExerciseFromSandboxEnv,
@@ -39,14 +39,15 @@ export default async function Page({ params, searchParams }: PageProps) {
     config = parseConfigFromUrl(validationResult.data.config, configSchema);
   }
 
-  if (!config) {
+  const executionConfig = baseExerciseConfigSchema.safeParse(config);
+  if (!(config && executionConfig.success)) {
     redirect(`/exercises/${slug}/config`);
   }
 
   const { ExerciseComponent } = entry;
 
   return (
-    <ExerciseProvider {...(config as BaseExerciseConfig)} exercise={exercise}>
+    <ExerciseProvider {...config} {...executionConfig.data} exercise={exercise}>
       <CountdownProvider>
         <ExerciseContainer>
           <ExerciseComponent config={config} />

@@ -13,7 +13,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import type { ComponentProps, CSSProperties } from "react";
+import type { ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/tooltip";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
+import type { CSSPropertiesWithVariables } from "@/lib/utils";
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
@@ -39,6 +40,9 @@ const SIDEBAR_WIDTH = "16rem";
 const SIDEBAR_WIDTH_MOBILE = "18rem";
 const SIDEBAR_WIDTH_ICON = "3rem";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
+const MOBILE_SIDEBAR_STYLE: CSSPropertiesWithVariables = {
+  "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
+};
 
 interface SidebarContextProps {
   isMobile: boolean;
@@ -139,6 +143,12 @@ function SidebarProvider({
     [state, open, setOpen, isMobile, openMobile, toggleSidebar]
   );
 
+  const wrapperStyle: CSSPropertiesWithVariables = {
+    "--sidebar-width": SIDEBAR_WIDTH,
+    "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
+    ...style,
+  };
+
   return (
     <SidebarContext.Provider value={contextValue}>
       <div
@@ -147,13 +157,7 @@ function SidebarProvider({
           className
         )}
         data-slot="sidebar-wrapper"
-        style={
-          {
-            "--sidebar-width": SIDEBAR_WIDTH,
-            "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
-            ...style,
-          } as CSSProperties
-        }
+        style={wrapperStyle}
         {...props}
       >
         {children}
@@ -202,11 +206,7 @@ function Sidebar({
           data-slot="sidebar"
           dir={dir}
           side={side}
-          style={
-            {
-              "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
-            } as CSSProperties
-          }
+          style={MOBILE_SIDEBAR_STYLE}
         >
           <SheetHeader className="sr-only">
             <SheetTitle>Sidebar</SheetTitle>
@@ -609,6 +609,9 @@ function SidebarMenuSkeleton({
   // Random width between 50 to 90%.
   // oxlint-disable-next-line react/hook-use-state -- Lazy state keeps the random width stable across renders; it never needs updating.
   const [width] = useState(() => `${Math.floor(Math.random() * 40) + 50}%`);
+  const skeletonStyle: CSSPropertiesWithVariables = {
+    "--skeleton-width": width,
+  };
 
   return (
     <div
@@ -626,11 +629,7 @@ function SidebarMenuSkeleton({
       <Skeleton
         className="h-4 max-w-(--skeleton-width) flex-1"
         data-sidebar="menu-skeleton-text"
-        style={
-          {
-            "--skeleton-width": width,
-          } as CSSProperties
-        }
+        style={skeletonStyle}
       />
     </div>
   );

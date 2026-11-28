@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { baseExerciseConfigSchema } from "@/lib/schemas/base-schemas";
 import { getWordsBySyllableCount } from "./spanish-words-dataset";
-import type { SyllableCount } from "./spanish-words-dataset";
 
 // Syllables specific configuration schema (in Spanish)
 export const syllablesSpecificConfigSchema = z.object({
@@ -18,9 +17,7 @@ export function syllablesConfigRefinements(
   ctx: z.RefinementCtx
 ) {
   // Validate that we have words available for the selected syllable count
-  const availableWords = getWordsBySyllableCount(
-    data.syllablesCount as SyllableCount
-  );
+  const availableWords = getWordsBySyllableCount(data.syllablesCount);
   if (availableWords.length === 0) {
     ctx.addIssue({
       code: "custom",

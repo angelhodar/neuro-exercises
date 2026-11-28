@@ -182,9 +182,9 @@ export async function uploadManualMedia(data: CreateManualMediaSchema) {
 }
 
 export async function deleteMedia(media: Media) {
-  const blobKeys = [media.blobKey, media.thumbnailKey].filter(
-    Boolean
-  ) as string[];
+  const blobKeys = [media.blobKey, media.thumbnailKey].flatMap((key) =>
+    key ? [key] : []
+  );
 
   await db.delete(medias).where(eq(medias.id, media.id));
   await deleteBlobs(blobKeys);

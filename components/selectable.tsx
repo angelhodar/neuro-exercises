@@ -36,7 +36,7 @@ export function Selectable({
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          handleClick(e as unknown as React.MouseEvent<HTMLDivElement>);
+          e.currentTarget.click();
         }
       }}
       ref={divRef}

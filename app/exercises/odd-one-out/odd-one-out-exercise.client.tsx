@@ -12,9 +12,11 @@ import type { SelectableMediaSchema } from "@/lib/schemas/medias";
 import { createBlobUrl } from "@/lib/utils";
 import type { OddOneOutConfig } from "./odd-one-out.schema";
 
+type ExerciseMedia = Pick<SelectableMediaSchema, "blobKey" | "id" | "name">;
+
 interface OddOneOutExerciseClientProps {
   config: OddOneOutConfig;
-  medias: SelectableMediaSchema[];
+  medias: ExerciseMedia[];
 }
 
 interface QuestionState {
@@ -35,7 +37,7 @@ export function OddOneOutExerciseClient({
 
   // Crear un mapa para acceso rápido por id
   const mediaMap = useMemo(() => {
-    const map: Record<number, SelectableMediaSchema> = {};
+    const map: Record<number, ExerciseMedia> = {};
     for (const m of medias) {
       map[m.id] = m;
     }

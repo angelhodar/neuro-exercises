@@ -10,9 +10,11 @@ export async function loadExerciseAssets(
 ): Promise<ExerciseAssets | null> {
   try {
     const [{ Exercise }, { Results }, clientAssets] = await Promise.all([
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Exercise props correspond to the config schema in the same slug directory.
       import(`./${slug}/${slug}.exercise`) as Promise<{
         Exercise: ExerciseAssets["ExerciseComponent"];
       }>,
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Result props correspond to the schemas in the same slug directory.
       import(`./${slug}/${slug}.results`) as Promise<{
         Results: ExerciseAssets["ResultsComponent"];
       }>,

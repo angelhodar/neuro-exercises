@@ -10,9 +10,17 @@ import {
 import { useTheme } from "next-themes";
 import { Toaster as Sonner } from "sonner";
 import type { ToasterProps } from "sonner";
+import type { CSSPropertiesWithVariables } from "@/lib/utils";
+
+const TOASTER_STYLE: CSSPropertiesWithVariables = {
+  "--border-radius": "var(--radius)",
+  "--normal-bg": "var(--popover)",
+  "--normal-border": "var(--border)",
+  "--normal-text": "var(--popover-foreground)",
+};
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme();
+  const { theme } = useTheme();
 
   return (
     <Sonner
@@ -24,15 +32,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
         success: <CircleCheckIcon className="size-4" />,
         warning: <TriangleAlertIcon className="size-4" />,
       }}
-      style={
-        {
-          "--border-radius": "var(--radius)",
-          "--normal-bg": "var(--popover)",
-          "--normal-border": "var(--border)",
-          "--normal-text": "var(--popover-foreground)",
-        } as React.CSSProperties
-      }
-      theme={theme as ToasterProps["theme"]}
+      style={TOASTER_STYLE}
+      theme={theme === "light" || theme === "dark" ? theme : "system"}
       toastOptions={{
         classNames: {
           toast: "cn-toast",

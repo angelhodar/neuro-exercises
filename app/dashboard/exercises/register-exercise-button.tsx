@@ -187,9 +187,7 @@ export default function RegisterExerciseButton({
               />
 
               <div>
-                <FormLabel className="text-base">
-                  Miniatura (opcional)
-                </FormLabel>
+                <h2 className="text-base font-medium">Miniatura (opcional)</h2>
                 <p className="mb-4 text-sm text-muted-foreground">
                   Elige si quieres generar una miniatura con IA o subir tu
                   propia imagen

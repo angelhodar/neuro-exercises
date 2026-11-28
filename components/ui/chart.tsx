@@ -1,12 +1,7 @@
 "use client";
 
 import { createContext, useContext, useId, useMemo } from "react";
-import type {
-  ComponentProps,
-  ComponentType,
-  CSSProperties,
-  ReactNode,
-} from "react";
+import type { ComponentProps, ComponentType, ReactNode } from "react";
 import { Legend, ResponsiveContainer, Tooltip } from "recharts";
 import type {
   DefaultLegendContentProps,
@@ -15,9 +10,13 @@ import type {
 } from "recharts";
 
 import { cn } from "@/lib/utils";
+import type { CSSPropertiesWithVariables } from "@/lib/utils";
 
 // Format: { THEME_NAME: CSS_SELECTOR }
-const THEMES = { dark: ".dark", light: "" } as const;
+const THEMES = [
+  ["dark", ".dark"],
+  ["light", ""],
+] as const;
 
 const INITIAL_DIMENSION = { height: 200, width: 320 } as const;
 type TooltipNameType = number | string;
@@ -29,7 +28,7 @@ export type ChartConfig = Record<
     icon?: ComponentType;
   } & (
     | { color?: string; theme?: never }
-    | { color?: never; theme: Record<keyof typeof THEMES, string> }
+    | { color?: never; theme: Record<(typeof THEMES)[number][0], string> }
   )
 >;
 
@@ -98,22 +97,18 @@ function ChartStyle({ id, config }: { id: string; config: ChartConfig }) {
 
   return (
     <style>
-      {Object.entries(THEMES)
-        .map(
-          ([theme, prefix]) => `
+      {THEMES.map(
+        ([theme, prefix]) => `
 ${prefix} [data-chart=${id}] {
 ${colorConfig
   .map(([key, itemConfig]) => {
-    const color =
-      itemConfig.theme?.[theme as keyof typeof itemConfig.theme] ??
-      itemConfig.color;
+    const color = itemConfig.theme?.[theme] ?? itemConfig.color;
     return color ? `  --color-${key}: ${color};` : null;
   })
   .join("\n")}
 }
 `
-        )
-        .join("\n")}
+      ).join("\n")}
     </style>
   );
 }
@@ -214,6 +209,10 @@ function ChartTooltipContent({
             const itemConfig = getPayloadConfigFromPayload(config, item, key);
             const indicatorColor =
               color ?? getDatumFill(item.payload) ?? item.color;
+            const indicatorStyle: CSSPropertiesWithVariables = {
+              "--color-bg": indicatorColor,
+              "--color-border": indicatorColor,
+            };
 
             return (
               <div
@@ -242,12 +241,7 @@ function ChartTooltipContent({
                               "w-1": indicator === "line",
                             }
                           )}
-                          style={
-                            {
-                              "--color-bg": indicatorColor,
-                              "--color-border": indicatorColor,
-                            } as CSSProperties
-                          }
+                          style={indicatorStyle}
                         />
                       )
                     )}
@@ -355,19 +349,15 @@ function getPayloadConfigFromPayload(
       ? payload.payload
       : undefined;
 
-  let configLabelKey: string = key;
-
-  if (
-    key in payload &&
-    typeof payload[key as keyof typeof payload] === "string"
-  ) {
-    configLabelKey = payload[key as keyof typeof payload];
-  } else if (
-    payloadPayload &&
-    key in payloadPayload &&
-    typeof payloadPayload[key as keyof typeof payloadPayload] === "string"
-  ) {
-    configLabelKey = payloadPayload[key as keyof typeof payloadPayload];
+  const label: unknown = Reflect.get(payload, key);
+  let configLabelKey = key;
+  if (typeof label === "string") {
+    configLabelKey = label;
+  } else if (payloadPayload) {
+    const nestedLabel: unknown = Reflect.get(payloadPayload, key);
+    if (typeof nestedLabel === "string") {
+      configLabelKey = nestedLabel;
+    }
   }
 
   return configLabelKey in config ? config[configLabelKey] : config[key];

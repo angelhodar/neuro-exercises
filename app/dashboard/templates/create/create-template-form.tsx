@@ -208,9 +208,7 @@ export default function CreateTemplateForm(props: CreateTemplateFormProps) {
               {/* Exercises Section */}
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <FormLabel className="text-lg font-semibold">
-                    Ejercicios
-                  </FormLabel>
+                  <h2 className="text-lg font-semibold">Ejercicios</h2>
                   <AddExerciseButton
                     exercises={selectableExercises}
                     onAddExercise={addExercise}

@@ -5,7 +5,7 @@ import { test } from "node:test";
 import ts from "typescript";
 
 const SOURCE_EXTENSION = /\.tsx?$/;
-const IMPORT_EXTENSION = /\.(tsx?|jsx?)$/;
+const IMPORT_EXTENSION = /\.(?:tsx?|jsx?)$/;
 
 async function parseSource(path: string) {
   const text = await readFile(path, "utf8");

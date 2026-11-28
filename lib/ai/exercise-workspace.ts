@@ -98,7 +98,7 @@ async function ensureDevServer(sandbox: Sandbox) {
 
   await sandbox.runCommand({
     args: ["run", "dev"],
-    cmd: "npm",
+    cmd: "pnpm",
     cwd: SANDBOX_PROJECT_DIR,
     detached: true,
   });

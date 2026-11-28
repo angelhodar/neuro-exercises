@@ -55,7 +55,7 @@ export default function MediaSelector(props: MediaSelectorProps) {
     if (selectionMode === "single") {
       onMediasChange([media]);
       setIsOpen(false);
-    } else if (!selectedMedias.find((selected) => selected.id === media.id)) {
+    } else if (!selectedMedias.some((selected) => selected.id === media.id)) {
       onMediasChange([...selectedMedias, media]);
     }
   };

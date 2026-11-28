@@ -1,3 +1,5 @@
+import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { isAbsolute, relative, resolve } from "node:path";
 import type {
   Reporter,
   TestCase,
@@ -93,6 +95,3 @@ export default class SecretReporter implements Reporter {
     }
   }
 }
-
-import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { isAbsolute, relative, resolve } from "node:path";

@@ -9,7 +9,7 @@ PR previews may enable token-protected smoke-test provisioning of fixed syntheti
 The first administrator is created explicitly by an operator after database setup:
 
 ```bash
-npm run db:bootstrap-admin -- --confirm
+pnpm run db:bootstrap-admin --confirm
 ```
 
 Provide the bootstrap email, name, and password through the environment, verify the database target, and remove those credentials after provisioning. See [local development](local-development.md).

@@ -108,7 +108,7 @@ async function verifyExercise(sandbox: Sandbox, slug: string) {
   const directory = exerciseDirectory(slug);
   const typecheck = await sandbox.runCommand({
     args: ["run", "ts-check"],
-    cmd: "npm",
+    cmd: "pnpm",
     cwd: SANDBOX_PROJECT_DIR,
   });
 
@@ -120,8 +120,8 @@ async function verifyExercise(sandbox: Sandbox, slug: string) {
   }
 
   const lint = await sandbox.runCommand({
-    args: ["run", "check", "--", directory],
-    cmd: "npm",
+    args: ["run", "check", directory],
+    cmd: "pnpm",
     cwd: SANDBOX_PROJECT_DIR,
   });
 

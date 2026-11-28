@@ -13,6 +13,7 @@ export function ScrollToElementButton({
   ...props
 }: ScrollToElementButtonProps) {
   const scrollToElement = () => {
+    // biome-ignore lint/style/useDomQuerySelector: elementId is a literal ID, not a CSS selector.
     const element = document.getElementById(elementId);
     if (element) {
       element.scrollIntoView({

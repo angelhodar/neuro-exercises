@@ -82,8 +82,8 @@ export async function createSnapshot(
 
   console.log("Installing dependencies...");
   const installResult = await sandbox.runCommand({
-    args: ["ci"],
-    cmd: "npm",
+    args: ["install", "--frozen-lockfile"],
+    cmd: "pnpm",
     cwd: SANDBOX_PROJECT_DIR,
   });
   const installOutput =
@@ -91,7 +91,7 @@ export async function createSnapshot(
   if (installResult.exitCode !== 0) {
     throw new Error(`No se pudieron instalar dependencias:\n${installOutput}`);
   }
-  console.log(`npm ci output:\n${installOutput}`);
+  console.log(`Dependency installation output:\n${installOutput}`);
 
   await copySandboxVariants(sandbox);
 

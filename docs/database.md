@@ -17,8 +17,8 @@ Connection configuration is described in [environment variables](environment-var
 Use versioned migrations so database changes can be reviewed and applied consistently:
 
 ```bash
-npm run db:generate
-npm run db:migrate
+pnpm run db:generate
+pnpm run db:migrate
 ```
 
 Review generated changes and verify the target database before applying them. Direct schema synchronization is intended only for deliberate work on disposable databases, not as a replacement for migration history.

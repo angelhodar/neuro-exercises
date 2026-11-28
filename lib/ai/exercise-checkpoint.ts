@@ -1,5 +1,5 @@
 import type { Sandbox } from "@vercel/sandbox";
-import { SANDBOX_PROJECT_DIR } from "@/lib/sandbox";
+import { SANDBOX_PNPM, SANDBOX_PROJECT_DIR } from "@/lib/sandbox";
 import { uploadBlob } from "@/lib/storage";
 import { createZipBuffer } from "@/lib/zip";
 
@@ -108,7 +108,7 @@ async function verifyExercise(sandbox: Sandbox, slug: string) {
   const directory = exerciseDirectory(slug);
   const typecheck = await sandbox.runCommand({
     args: ["run", "ts-check"],
-    cmd: "npm",
+    cmd: SANDBOX_PNPM,
     cwd: SANDBOX_PROJECT_DIR,
   });
 
@@ -120,8 +120,8 @@ async function verifyExercise(sandbox: Sandbox, slug: string) {
   }
 
   const lint = await sandbox.runCommand({
-    args: ["run", "check", "--", directory],
-    cmd: "npm",
+    args: ["run", "check", directory],
+    cmd: SANDBOX_PNPM,
     cwd: SANDBOX_PROJECT_DIR,
   });
 

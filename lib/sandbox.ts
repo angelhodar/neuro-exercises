@@ -24,6 +24,7 @@ const BRANCH =
   "main";
 const LEADING_DOT_SLASH = /^\.\//;
 export const SANDBOX_PROJECT_DIR = "/vercel/neuro-exercises";
+export const SANDBOX_PNPM = `${SANDBOX_PROJECT_DIR}/.pnpm/bin/pnpm`;
 
 export function getBaseSandboxName() {
   const revision = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ?? BRANCH;
@@ -82,8 +83,8 @@ export async function createSnapshot(
 
   console.log("Installing dependencies...");
   const installResult = await sandbox.runCommand({
-    args: ["ci"],
-    cmd: "npm",
+    args: ["scripts/install-dependencies.sh"],
+    cmd: "sh",
     cwd: SANDBOX_PROJECT_DIR,
   });
   const installOutput =
@@ -91,7 +92,7 @@ export async function createSnapshot(
   if (installResult.exitCode !== 0) {
     throw new Error(`No se pudieron instalar dependencias:\n${installOutput}`);
   }
-  console.log(`npm ci output:\n${installOutput}`);
+  console.log(`Dependency installation output:\n${installOutput}`);
 
   await copySandboxVariants(sandbox);
 

@@ -8,13 +8,13 @@ AI, Sandbox, and media services are currently shared across environments. A prev
 
 ## Builds and prepared environments
 
-Vercel uses its built-in dependency installer. Sandbox snapshots use the standalone pnpm installer, the version pinned in `package.json`, and a frozen lockfile.
+Vercel uses its built-in dependency installer. Sandbox snapshots use the pnpm bundled with the Node image to select the version pinned in `package.json` and install with a frozen lockfile.
 
 **The build command applies database migrations before building the app.** Review changes, verify the target database, and consider recovery before deployment. Rolling back the application does not automatically roll back its data.
 
 Remote exercise previews start from prepared snapshots of published source code. Snapshot preparation may run during deployment or when needed later. Uncommitted local work is not automatically included.
 
-Build a new base snapshot if the current one was prepared without the standalone pnpm executable.
+Build a new base snapshot if the current one predates the pnpm migration.
 
 ```bash
 pnpm run sandbox:snapshot

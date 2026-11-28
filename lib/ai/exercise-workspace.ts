@@ -1,11 +1,7 @@
 import { Sandbox } from "@vercel/sandbox";
 import { getLatestSnapshot } from "@/app/actions/snapshots";
 import type { Exercise } from "@/lib/db/schema";
-import {
-  createSnapshot,
-  SANDBOX_PNPM,
-  SANDBOX_PROJECT_DIR,
-} from "@/lib/sandbox";
+import { createSnapshot, SANDBOX_PROJECT_DIR } from "@/lib/sandbox";
 import {
   assertWorkspaceIdentity,
   canReusePreviewSandbox,
@@ -102,7 +98,7 @@ async function ensureDevServer(sandbox: Sandbox) {
 
   await sandbox.runCommand({
     args: ["run", "dev"],
-    cmd: SANDBOX_PNPM,
+    cmd: "pnpm",
     cwd: SANDBOX_PROJECT_DIR,
     detached: true,
   });

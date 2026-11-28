@@ -1,5 +1,3 @@
-import { SANDBOX_PNPM } from "@/lib/sandbox";
-
 export function buildSystemPrompt(slug: string) {
   return `
   You are an assistant that generates files for a neurocognitive exercise for a Next.js-based application.
@@ -16,7 +14,7 @@ export function buildSystemPrompt(slug: string) {
 
   2. Generate or modify the exercise files based on the user's instructions, following the same conventions and patterns found in the reference exercises.
 
-   3. Run "${SANDBOX_PNPM} run ts-check" and "${SANDBOX_PNPM} run check app/exercises/${slug}". Fix every error before finishing.
+   3. Run "pnpm run ts-check" and "pnpm run check app/exercises/${slug}". Fix every error before finishing.
 
    4. Finish with the workspace containing the complete, working exercise folder. The application validates and checkpoints it automatically.
 

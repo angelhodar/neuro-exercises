@@ -24,7 +24,6 @@ const BRANCH =
   "main";
 const LEADING_DOT_SLASH = /^\.\//;
 export const SANDBOX_PROJECT_DIR = "/vercel/neuro-exercises";
-export const SANDBOX_PNPM = `${SANDBOX_PROJECT_DIR}/.pnpm/bin/pnpm`;
 
 export function getBaseSandboxName() {
   const revision = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ?? BRANCH;
@@ -83,8 +82,8 @@ export async function createSnapshot(
 
   console.log("Installing dependencies...");
   const installResult = await sandbox.runCommand({
-    args: ["scripts/install-dependencies.sh"],
-    cmd: "sh",
+    args: ["install", "--frozen-lockfile"],
+    cmd: "pnpm",
     cwd: SANDBOX_PROJECT_DIR,
   });
   const installOutput =

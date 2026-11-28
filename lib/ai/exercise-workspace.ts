@@ -78,13 +78,14 @@ async function waitForUrl(
 
   while (Date.now() - startedAt < maxWaitMs) {
     try {
-      // biome-ignore lint/performance/noAwaitInLoops: readiness polling must be sequential
+      // oxlint-disable-next-line no-await-in-loop -- Readiness polling must be sequential.
       if ((await fetch(url)).ok) {
         return;
       }
     } catch {
       // The dev server is still starting.
     }
+    // oxlint-disable-next-line no-await-in-loop -- Wait before the next readiness probe.
     await new Promise((resolve) => setTimeout(resolve, 2000));
   }
 

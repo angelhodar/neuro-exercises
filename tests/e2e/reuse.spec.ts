@@ -35,14 +35,16 @@ test("create a template with two exercises and persist their configuration and o
     .getByLabel("Descripción", { exact: true })
     .fill("Plantilla sintética de prueba");
   for (const slug of ["stroop-color-interference", "color-sequence"]) {
-    // biome-ignore lint/performance/noAwaitInLoops: add ordered exercises through the real UI
+    // oxlint-disable-next-line no-await-in-loop -- Add each exercise in order through the UI.
     await page
       .getByRole("button", { exact: true, name: "Añadir ejercicio" })
       .click();
+    // oxlint-disable-next-line no-await-in-loop -- Fill the search after opening the picker.
     await page
       .getByRole("dialog")
       .getByPlaceholder("Buscar ejercicio...")
       .fill(exerciseDisplayName(testRun.exercises, slug));
+    // oxlint-disable-next-line no-await-in-loop -- Finish selecting before opening the next picker.
     await page
       .getByRole("dialog")
       .getByRole("button", { exact: true, name: "Añadir" })

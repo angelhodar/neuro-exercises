@@ -47,16 +47,14 @@ export function Exercise({ config }: StimulusCountExerciseProps) {
 
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: currentQuestionIndex is intentionally used as a trigger to reset the question
+  // currentQuestionIndex intentionally triggers a reset.
   useEffect(() => {
     const count =
       Math.floor(Math.random() * (maxStimuli - minStimuli + 1)) + minStimuli;
-    const newStimuli = Array.from({ length: count }).map(
-      (): Stimulus => ({
-        color: colors[Math.floor(Math.random() * colors.length)],
-        shape: shapes[Math.floor(Math.random() * shapes.length)],
-      })
-    );
+    const newStimuli = Array.from({ length: count }).map((): Stimulus => ({
+      color: colors[Math.floor(Math.random() * colors.length)],
+      shape: shapes[Math.floor(Math.random() * shapes.length)],
+    }));
 
     setQuestionState({
       questionStart: Date.now(),

@@ -108,7 +108,7 @@ export function VisualRecognitionExerciseClient({
   }, [questionState.pendingResult, addResult]);
 
   // Setup question when question changes
-  // biome-ignore lint/correctness/useExhaustiveDependencies: currentQuestionIndex is intentionally used as a trigger to reset the question
+  // currentQuestionIndex intentionally triggers a reset.
   useEffect(() => {
     hasSubmittedRef.current = false;
     questionStartTime.current = Date.now();

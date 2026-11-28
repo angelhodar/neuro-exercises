@@ -38,7 +38,6 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
       }
       clearInterval(recordingTimerRef.current ?? undefined);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [audioUrl]);
 
   const resetState = () => {
@@ -200,7 +199,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
               Escucha tu audio antes de transcribir:
             </span>
             {audioUrl && (
-              // biome-ignore lint/a11y/useMediaCaption: captions not available
+              // oxlint-disable-next-line jsx-a11y/media-has-caption -- The recording has no captions yet.
               <audio className="w-full" controls src={audioUrl} />
             )}
           </div>

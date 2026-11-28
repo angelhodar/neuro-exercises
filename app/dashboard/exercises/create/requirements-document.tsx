@@ -45,7 +45,11 @@ export function ExerciseCreationControls() {
           {creationError}
         </p>
       ) : (
-        <p className="text-muted-foreground text-sm" role="status">
+        <p
+          className="text-muted-foreground text-sm"
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- This announces workflow status rather than a form result.
+          role="status"
+        >
           {requirementsStatus}
         </p>
       )}

@@ -87,7 +87,7 @@ export function Exercise({ config }: SyllablesExerciseProps) {
   }
 
   // Setup question when question changes
-  // biome-ignore lint/correctness/useExhaustiveDependencies: currentQuestionIndex is intentionally used as a trigger to reset the question
+  // currentQuestionIndex intentionally triggers a reset.
   useEffect(() => {
     // Select a random word
     const randomIndex = Math.floor(Math.random() * availableWords.length);

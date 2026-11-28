@@ -147,6 +147,7 @@ export function PreviewIframe({ slug }: { slug: string }) {
               allowFullScreen
               className="block h-full w-full rounded-md border-0"
               ref={iframeRef}
+              // oxlint-disable-next-line react/iframe-missing-sandbox -- The preview runs on a separate origin.
               sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
               src={`${sandboxUrl}/exercises/${slug}`}
               title="Preview"

@@ -162,9 +162,8 @@ export async function createExercise(
 
 export async function getUnregisteredExerciseSlugs(): Promise<string[]> {
   try {
-    const { getImplementedExerciseSlugs } = await import(
-      "@/app/exercises/scanner"
-    );
+    const { getImplementedExerciseSlugs } =
+      await import("@/app/exercises/scanner");
     const [implementedSlugs, dbExercises] = await Promise.all([
       getImplementedExerciseSlugs(),
       db.query.exercises.findMany({ columns: { slug: true } }),

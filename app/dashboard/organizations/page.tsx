@@ -63,7 +63,7 @@ export default async function OrganizationsPage() {
                 <TableCell>
                   <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
                     {org.logo ? (
-                      // biome-ignore lint/performance/noImgElement: dynamic org logo URL
+                      // oxlint-disable-next-line nextjs/no-img-element -- The organization logo URL is dynamic.
                       <img
                         alt={org.name}
                         className="h-8 w-8 rounded-full object-cover"

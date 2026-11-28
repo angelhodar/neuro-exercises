@@ -1,6 +1,6 @@
 "use client";
 
-// biome-ignore lint/performance/noNamespaceImport: m uses namespace proxy for m.div, m.button etc.
+// oxlint-disable-next-line import/no-namespace -- Motion exposes animated elements through this namespace.
 import * as m from "motion/react-m";
 import { cn } from "@/lib/utils";
 

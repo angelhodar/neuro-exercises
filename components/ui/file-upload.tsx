@@ -34,7 +34,7 @@ const MediaFile = ({
     }
     // Default to image
     return (
-      // biome-ignore lint/performance/noImgElement: dynamic blob URL from storage
+      // oxlint-disable-next-line nextjs/no-img-element -- The image has a dynamic blob URL from storage.
       <img
         alt={media.name}
         className="size-full rounded-[inherit] object-cover"

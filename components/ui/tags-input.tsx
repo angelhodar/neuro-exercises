@@ -65,9 +65,7 @@ function TagsInput({
   );
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: wrapper div delegates focus to input
-    // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard input handled by the inner input element
-    // biome-ignore lint/a11y/noNoninteractiveElementInteractions: wrapper div delegates focus to input
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- The wrapper delegates focus to the inner input.
     <div
       className={cn(
         "flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border border-input bg-transparent px-2.5 py-1.5 text-sm shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50",

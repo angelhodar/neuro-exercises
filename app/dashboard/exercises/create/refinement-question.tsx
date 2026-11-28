@@ -69,6 +69,7 @@ export function QuestionCard({
     defaultValues: { freeText: "", selected: [] },
     resolver: zodResolver(questionAnswerSchema),
   });
+  // oxlint-disable-next-line react/incompatible-library -- React Hook Form's watch subscribes this form to its field values.
   const selected = form.watch("selected");
   const freeText = form.watch("freeText");
   const error =

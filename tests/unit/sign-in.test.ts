@@ -22,7 +22,7 @@ test("fixture login honors server retry headers without bypassing authentication
         });
       },
     };
-    // biome-ignore lint/performance/noAwaitInLoops: verify each supported server header independently
+    // oxlint-disable-next-line no-await-in-loop -- Verify each supported server header independently.
     await signInUser(client, credentials, (milliseconds) => {
       delays.push(milliseconds);
       return Promise.resolve();
@@ -49,7 +49,7 @@ test("invalid credentials, unbounded retry delays, and repeated rate limits fail
         });
       },
     };
-    // biome-ignore lint/performance/noAwaitInLoops: validate bounded failure for each server response
+    // oxlint-disable-next-line no-await-in-loop -- Validate bounded failure for each server response.
     await assert.rejects(
       signInUser(client, credentials, () => Promise.resolve())
     );

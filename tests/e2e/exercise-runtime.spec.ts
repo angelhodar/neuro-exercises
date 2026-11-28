@@ -67,8 +67,9 @@ test("missing and invalid runtime configuration return to configuration", async 
   page,
 }) => {
   for (const suffix of ["", "?config=invalid", "?config=%7B%7D"]) {
-    // biome-ignore lint/performance/noAwaitInLoops: test redirects sequentially in the same browser
+    // oxlint-disable-next-line no-await-in-loop -- Test each redirect sequentially in the same browser.
     await page.goto(`/exercises/stroop-color-interference${suffix}`);
+    // oxlint-disable-next-line no-await-in-loop -- Verify the redirect before navigating again.
     await expect(page).toHaveURL(CONFIG_URL);
   }
 });

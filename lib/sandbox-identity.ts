@@ -79,6 +79,6 @@ export function canReusePreviewSandbox(
   const prefix = previewPrefix(generationId);
   return Boolean(
     name?.startsWith(prefix) &&
-      PREVIEW_SUFFIX_PATTERN.test(name.slice(prefix.length))
+    PREVIEW_SUFFIX_PATTERN.test(name.slice(prefix.length))
   );
 }

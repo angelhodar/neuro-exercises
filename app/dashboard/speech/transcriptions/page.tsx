@@ -122,7 +122,7 @@ export default async function SpeechTranscriptionsPage() {
                   {formatDate(String(transcription.createdAt))}
                 </TableCell>
                 <TableCell>
-                  {/* biome-ignore lint/a11y/useMediaCaption: captions not available */}
+                  {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- The transcript is displayed separately. */}
                   <audio
                     className="h-10"
                     controls

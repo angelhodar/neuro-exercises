@@ -55,7 +55,7 @@ export function ExerciseAudioButton({ audioSrc }: ExerciseAudioButtonProps) {
         )}
       </Button>
 
-      {/* biome-ignore lint/a11y/useMediaCaption: exercise audio instructions do not have captions available */}
+      {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- Exercise audio instructions have no captions available. */}
       <audio onEnded={handleAudioEnded} preload="none" ref={audioRef}>
         <source src={audioSrc} type="audio/mpeg" />
         Tu navegador no soporta el elemento de audio.

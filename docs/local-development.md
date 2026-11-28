@@ -45,6 +45,8 @@ Remote previews use a published source revision, not your uncommitted local chan
 
 ## Everyday commands
 
+Ultracite runs type-aware Oxlint and Oxfmt for `check` and `fix`. `ts-check` runs the TypeScript compiler separately. In VS Code, install the Oxc extension (`oxc.oxc-vscode`) to use the workspace formatter.
+
 ```bash
 pnpm run dev
 pnpm run check

@@ -114,7 +114,7 @@ export function Exercise({ config }: ReactionTimeGridProps) {
   }
 
   // Set up the next target when the question changes
-  // biome-ignore lint/correctness/useExhaustiveDependencies: currentQuestionIndex is intentionally used as a trigger to reset the question
+  // currentQuestionIndex intentionally triggers a reset.
   useEffect(() => {
     // Clear any existing timeouts
     clearTimeout(delayTimeoutRef.current ?? undefined);

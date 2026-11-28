@@ -4,7 +4,7 @@ import { after, before, mock, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { Sandbox, Snapshot } from "@vercel/sandbox";
 import { drizzle } from "drizzle-orm/pglite";
-// biome-ignore lint/performance/noNamespaceImport: Drizzle requires relations
+// oxlint-disable-next-line import/no-namespace -- Drizzle requires the relation schema.
 import * as schema from "../../lib/db/schema";
 import { resetSandboxReferences } from "../../lib/reset-sandbox-references";
 import {
@@ -58,7 +58,7 @@ before(async () => {
     "0009_public_sage.sql",
     "0010_exercise_requirement_drafts.sql",
   ]) {
-    // biome-ignore lint/performance/noAwaitInLoops: ordered migrations
+    // oxlint-disable-next-line no-await-in-loop -- Apply migrations in order.
     await postgres.exec(await readFile(`drizzle/${file}`, "utf8"));
   }
   await postgres.exec(`

@@ -20,7 +20,7 @@ export function ExercisePresentation() {
     <div className="mx-auto max-w-md text-center">
       {!!exercise.thumbnailUrl && (
         <div className="mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-blue-100">
-          {/* biome-ignore lint/performance/noImgElement: dynamic blob URL from storage */}
+          {/* oxlint-disable-next-line nextjs/no-img-element -- The image has a dynamic blob URL from storage. */}
           <img
             alt={exercise.displayName}
             className="h-16 w-16 rounded-full object-cover"

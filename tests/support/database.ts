@@ -18,7 +18,7 @@ export async function migrateTestDatabase() {
   await withTestDatabase(async (pool) => {
     await migrate(drizzle(pool), { migrationsFolder: "drizzle" });
     for (const slug of exerciseSlugs) {
-      // biome-ignore lint/performance/noAwaitInLoops: seed a small fixture catalog sequentially
+      // oxlint-disable-next-line no-await-in-loop -- Seed a small fixture catalog sequentially.
       await pool.query(
         "INSERT INTO exercises (slug, display_name) VALUES ($1, $2)",
         [slug, exerciseName(slug)]

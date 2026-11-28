@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight } from "lucide-react";
-// biome-ignore lint/performance/noNamespaceImport: motion uses namespace proxy for motion.div, motion.span etc.
+// oxlint-disable-next-line import/no-namespace -- Motion exposes animated elements through this namespace.
 import * as motion from "motion/react-client";
 import { useState } from "react";
 import { useForm } from "react-hook-form";

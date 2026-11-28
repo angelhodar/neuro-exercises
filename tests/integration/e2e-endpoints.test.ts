@@ -35,11 +35,11 @@ before(async () => {
     .filter((file) => file.endsWith(".sql") && !file.startsWith("0003_"))
     .sort();
   for (const file of files) {
-    // biome-ignore lint/performance/noAwaitInLoops: apply migrations in order to isolated PostgreSQL
+    // oxlint-disable-next-line no-await-in-loop -- Apply migrations in order to isolated PostgreSQL.
     await postgres.exec(await readFile(`drizzle/${file}`, "utf8"));
   }
   for (const slug of smokeExerciseSlugs) {
-    // biome-ignore lint/performance/noAwaitInLoops: seed a fixed catalog sequentially
+    // oxlint-disable-next-line no-await-in-loop -- Seed a fixed catalog sequentially.
     await postgres.query(
       "INSERT INTO exercises (slug, display_name) VALUES ($1, $1)",
       [slug]

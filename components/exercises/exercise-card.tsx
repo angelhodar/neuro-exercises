@@ -83,7 +83,7 @@ function ExerciseCardThumbnail({
         className={cn("aspect-video w-full overflow-hidden", className)}
         data-slot="exercise-card-thumbnail"
       >
-        {/* biome-ignore lint/performance/noImgElement: dynamic blob URL from storage */}
+        {/* oxlint-disable-next-line nextjs/no-img-element -- The image has a dynamic blob URL from storage. */}
         <img
           alt={`Thumbnail de ${displayName}`}
           className="h-full w-full object-cover"

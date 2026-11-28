@@ -4,7 +4,7 @@ import { nextCookies } from "better-auth/next-js";
 import { admin } from "better-auth/plugins/admin";
 import { organization } from "better-auth/plugins/organization";
 import { db } from "../db/index";
-// biome-ignore lint/performance/noNamespaceImport: drizzle requires namespace import for schema
+// oxlint-disable-next-line import/no-namespace -- Drizzle requires the full schema.
 import * as schema from "../db/schema";
 
 export const auth = betterAuth({

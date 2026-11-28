@@ -69,7 +69,7 @@ function ImagePreview({
   if (imageUrl) {
     return (
       <div className="flex size-full items-center justify-center overflow-hidden rounded-lg border">
-        {/* biome-ignore lint/performance/noImgElement: base64 data URLs cannot use next/image */}
+        {/* oxlint-disable-next-line nextjs/no-img-element -- Generated images use base64 data URLs. */}
         <img
           alt="Vista previa de imagen generada"
           className="size-full object-contain"
@@ -248,7 +248,7 @@ export default function CreateMediaWithAI({
                               >
                                 <BubbleContent>
                                   {m.imageBase64 ? (
-                                    // biome-ignore lint/performance/noImgElement: base64 data URLs cannot use next/image
+                                    // oxlint-disable-next-line nextjs/no-img-element -- Generated images use base64 data URLs.
                                     <img
                                       alt="Imagen generada"
                                       className="max-w-48 rounded-md"

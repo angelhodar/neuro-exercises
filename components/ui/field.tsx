@@ -74,11 +74,11 @@ function Field({
   ...props
 }: React.ComponentProps<"div"> & VariantProps<typeof fieldVariants>) {
   return (
-    // biome-ignore lint/a11y/useSemanticElements: A field can group arbitrary controls without fieldset semantics.
     <div
       className={cn(fieldVariants({ orientation }), className)}
       data-orientation={orientation}
       data-slot="field"
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- A field can group arbitrary controls without fieldset semantics.
       role="group"
       {...props}
     />

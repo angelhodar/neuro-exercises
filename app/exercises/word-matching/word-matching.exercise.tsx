@@ -129,7 +129,7 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
   });
 
   // Setup question when round changes
-  // biome-ignore lint/correctness/useExhaustiveDependencies: currentQuestionIndex is intentionally used as a trigger to reset the question
+  // currentQuestionIndex intentionally triggers a reset.
   useEffect(() => {
     clearTimeout(feedbackTimeout.current ?? undefined);
     feedbackTimeout.current = null;
@@ -160,6 +160,7 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
     return () => {
       clearTimeout(feedbackTimeout.current ?? undefined);
     };
+    // oxlint-disable-next-line react/exhaustive-deps -- A fresh activeKeys array should not reset an in-progress round.
   }, [currentQuestionIndex, groupsPerRound, numberOfColumns]);
 
   function completeRound(

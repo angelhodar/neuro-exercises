@@ -17,8 +17,7 @@ import {
 import { useConfirm } from "@/hooks/use-confirm";
 import type { Media } from "@/lib/db/schema";
 
-interface MediaActionsDropdownProps
-  extends React.HTMLAttributes<HTMLDivElement> {
+interface MediaActionsDropdownProps extends React.HTMLAttributes<HTMLDivElement> {
   media: Media;
 }
 

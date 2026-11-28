@@ -251,8 +251,7 @@ function MediaPreview({
   }
 
   return (
-    // biome-ignore lint/performance/noImgElement: natural sizing needed for unknown aspect ratios
-    // biome-ignore lint/correctness/useImageSize: fill not applicable for native img
+    // oxlint-disable-next-line nextjs/no-img-element -- Unknown aspect ratios need natural sizing.
     <img
       alt={alt}
       className="max-h-[80vh] max-w-full object-contain"

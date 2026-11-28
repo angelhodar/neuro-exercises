@@ -10,7 +10,7 @@ import { organization as organizationPlugin } from "better-auth/plugins/organiza
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import type { ExerciseRefinementMessage } from "../../lib/ai/refinement/agent";
-// biome-ignore lint/performance/noNamespaceImport: Drizzle requires the relation schema
+// oxlint-disable-next-line import/no-namespace -- Drizzle requires the relation schema.
 import * as schema from "../../lib/db/schema";
 
 const require = createRequire(`${process.cwd()}/package.json`);
@@ -437,7 +437,7 @@ test("anonymous upload-token requests return 401 even without valid Blob credent
     } else {
       process.env.BLOB_READ_WRITE_TOKEN = token;
     }
-    // biome-ignore lint/performance/noAwaitInLoops: verify each credential configuration sequentially
+    // oxlint-disable-next-line no-await-in-loop -- Verify each credential configuration sequentially.
     const response = await POST(
       new Request("http://localhost:3000/api/media/upload", {
         body: JSON.stringify({
@@ -649,9 +649,8 @@ test("patient data and child records cannot be accessed or mutated by another us
 });
 
 test("requirements drafts persist messages and are private to their creator", async () => {
-  const { createRequirementDraft } = await import(
-    "../../app/actions/exercise-requirement-drafts"
-  );
+  const { createRequirementDraft } =
+    await import("../../app/actions/exercise-requirement-drafts");
   const {
     findRequirementDraft,
     listRequirementDrafts,
@@ -787,13 +786,11 @@ test("requirements drafts persist messages and are private to their creator", as
 });
 
 test("requirements API rejects foreign and stale drafts before calling the agent", async () => {
-  const { createRequirementDraft } = await import(
-    "../../app/actions/exercise-requirement-drafts"
-  );
+  const { createRequirementDraft } =
+    await import("../../app/actions/exercise-requirement-drafts");
   const { POST } = await import("../../app/api/exercise-refinement/route");
-  const { findRequirementDraft } = await import(
-    "../../lib/ai/refinement/draft-repository"
-  );
+  const { findRequirementDraft } =
+    await import("../../lib/ai/refinement/draft-repository");
   setRequestCookie(ownerCookie);
   const { id } = await createRequirementDraft("Private requirements");
   const draft = await findRequirementDraft(id, ownerId);

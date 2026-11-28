@@ -18,7 +18,7 @@ function run(args: string[]) {
 
 async function main() {
   for (const command of testCommands(process.argv.slice(2))) {
-    // biome-ignore lint/performance/noAwaitInLoops: fail fast and avoid overlapping browser/database suites
+    // oxlint-disable-next-line no-await-in-loop -- Fail fast and avoid overlapping browser/database suites.
     const code = await run(command);
     if (code !== 0) {
       process.exitCode = code;

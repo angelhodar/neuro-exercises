@@ -9,7 +9,8 @@ Keep development data separate from production and use synthetic patient informa
 Install pnpm using the [standalone installer](https://pnpm.io/installation#using-a-standalone-script) and make sure `pnpm` is on your `PATH`.
 
 ```bash
-nvm use
+fnm install
+fnm use
 pnpm install --frozen-lockfile
 cp .env.example .env
 docker compose up -d --wait

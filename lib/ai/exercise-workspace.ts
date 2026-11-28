@@ -86,7 +86,9 @@ async function waitForUrl(
       // The dev server is still starting.
     }
     // oxlint-disable-next-line no-await-in-loop -- Wait before the next readiness probe.
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 2000);
+    });
   }
 
   throw new Error(errorMessage);
@@ -111,7 +113,7 @@ async function ensureDevServer(sandbox: Sandbox) {
 
 async function getOrCreateBaseSnapshot() {
   const snapshot = await getLatestSnapshot();
-  return snapshot ?? createSnapshot();
+  return snapshot ?? (await createSnapshot());
 }
 
 export async function getExerciseWorkspaceSandbox({

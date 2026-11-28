@@ -9,5 +9,5 @@ export async function transcribeWithGateway(file: File): Promise<string> {
     model: gateway.transcriptionModel("google/gemini-3.5-transcribe"),
   });
 
-  return result.text.replace(TRAILING_PUNCTUATION_REGEX, "").trim();
+  return result.text.replaceAll(TRAILING_PUNCTUATION_REGEX, "").trim();
 }

@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { ExerciseAssets } from "./assets";
+import { loadClientAssets } from "./client-loader";
 
 export type { ClientAssets, ExerciseAssets } from "./assets";
 
@@ -8,25 +9,24 @@ export async function loadExerciseAssets(
   slug: string
 ): Promise<ExerciseAssets | null> {
   try {
-    const [
-      { Exercise },
-      { Results },
-      { ConfigFields },
-      { configSchema, resultSchema, defaultConfig },
-    ] = await Promise.all([
-      import(`./${slug}/${slug}.exercise`),
-      import(`./${slug}/${slug}.results`),
-      import(`./${slug}/${slug}.config`),
-      import(`./${slug}/${slug}.schema`),
+    const [{ Exercise }, { Results }, clientAssets] = await Promise.all([
+      import(`./${slug}/${slug}.exercise`) as Promise<{
+        Exercise: ExerciseAssets["ExerciseComponent"];
+      }>,
+      import(`./${slug}/${slug}.results`) as Promise<{
+        Results: ExerciseAssets["ResultsComponent"];
+      }>,
+      loadClientAssets(slug),
     ]);
 
+    if (!clientAssets) {
+      return null;
+    }
+
     return {
-      ConfigFieldsComponent: ConfigFields,
-      configSchema,
-      defaultConfig,
+      ...clientAssets,
       ExerciseComponent: Exercise,
       ResultsComponent: Results,
-      resultSchema,
     };
   } catch (error) {
     console.error(`Failed to load exercise assets for slug: ${slug}`, error);

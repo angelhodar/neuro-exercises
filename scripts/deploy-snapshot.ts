@@ -32,7 +32,7 @@ async function main() {
   );
 }
 
-main().catch((error) => {
+main().catch((error: unknown) => {
   console.error("[deploy-snapshot] Failed to create snapshot:", error);
   console.error(
     "[deploy-snapshot] Deploy will continue. Lazy refresh will handle snapshot creation on next user request."

@@ -37,7 +37,7 @@ export function ExerciseFullscreenButton() {
   useEffect(
     () => () => {
       if (document.fullscreenElement) {
-        document.exitFullscreen().catch((error) => {
+        document.exitFullscreen().catch((error: unknown) => {
           console.error("Error exiting fullscreen on unmount:", error);
         });
       }

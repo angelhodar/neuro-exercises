@@ -136,7 +136,7 @@ export function Results({ results }: WordMatchingResultsProps) {
                               key={group.object}
                             >
                               {Object.values(group)
-                                .filter((v) => v)
+                                .filter(Boolean)
                                 .map((word) => (
                                   <span
                                     className="rounded-md bg-muted px-2 py-0.5 text-sm"

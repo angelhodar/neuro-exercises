@@ -72,8 +72,8 @@ export default function SearchImagesDialog({
       } else {
         toast.info("No se encontraron imágenes para tu búsqueda");
       }
-    } catch (e) {
-      console.error(e);
+    } catch (error) {
+      console.error(error);
       toast.error("Error buscando imágenes");
     } finally {
       setIsSearching(false);
@@ -133,8 +133,8 @@ export default function SearchImagesDialog({
       if (errorCount === 0) {
         setOpen(false);
       }
-    } catch (e) {
-      console.error(e);
+    } catch (error) {
+      console.error(error);
       toast.error("Error descargando las imágenes");
     } finally {
       setIsDownloading(false);
@@ -232,7 +232,7 @@ export default function SearchImagesDialog({
           </div>
         )}
 
-        {!!isSearching && (
+        {isSearching && (
           <div className="flex items-center justify-center py-8">
             <Loader2 className="mr-2 h-6 w-6 animate-spin" />
             <span>Buscando imágenes...</span>

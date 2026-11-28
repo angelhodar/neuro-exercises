@@ -8,8 +8,12 @@ export async function loadClientAssets(
   try {
     const [{ ConfigFields }, { configSchema, resultSchema, defaultConfig }] =
       await Promise.all([
-        import(`./${slug}/${slug}.config`),
-        import(`./${slug}/${slug}.schema`),
+        import(`./${slug}/${slug}.config`) as Promise<{
+          ConfigFields: ClientAssets["ConfigFieldsComponent"];
+        }>,
+        import(`./${slug}/${slug}.schema`) as Promise<
+          Pick<ClientAssets, "configSchema" | "resultSchema" | "defaultConfig">
+        >,
       ]);
 
     return {

@@ -31,7 +31,6 @@ import {
 } from "@/lib/ai/workspace-repository";
 import { auth } from "@/lib/auth/auth.server";
 import { assertCanEditExercise } from "@/lib/auth/can-edit-exercise";
-import type { User } from "@/lib/db/schema";
 
 function messageText(message: UIMessage) {
   return message.parts
@@ -53,7 +52,7 @@ export async function POST(req: NextRequest) {
   try {
     const input = (await req.json()) as Record<string, unknown>;
     if (!(typeof input.slug === "string" && Array.isArray(input.messages))) {
-      throw new Error("Invalid request body");
+      throw new TypeError("Invalid request body");
     }
     body = {
       messages: await validateUIMessages({ messages: input.messages }),
@@ -73,7 +72,7 @@ export async function POST(req: NextRequest) {
     return new Response("Exercise not found", { status: 404 });
   }
   try {
-    assertCanEditExercise(exercise, session.user as User);
+    assertCanEditExercise(exercise, session.user);
   } catch {
     return new Response("No autorizado", { status: 403 });
   }

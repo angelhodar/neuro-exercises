@@ -10,7 +10,7 @@ export function createZipBuffer(files: ZipFileItem[]): Buffer {
 
   for (const file of files) {
     if (file.path && file.content) {
-      zip.addFile(file.path, Buffer.from(file.content, "utf8"));
+      zip.addFile(file.path, Buffer.from(file.content, "utf-8"));
     }
   }
 
@@ -25,7 +25,7 @@ export function extractFiles(zipBuffer: Buffer): ZipFileItem[] {
   for (const entry of entries) {
     // Skip directories
     if (!entry.isDirectory) {
-      const content = zip.readAsText(entry, "utf8");
+      const content = zip.readAsText(entry, "utf-8");
       extractedFiles.push({
         content,
         path: entry.entryName,

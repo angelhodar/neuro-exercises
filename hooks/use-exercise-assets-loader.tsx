@@ -19,20 +19,24 @@ export function useExerciseAssetsLoader(slug: string) {
     setIsLoading(true);
     setError(null);
 
-    loadClientAssets(slug)
-      .then((loadedAssets) => {
+    async function loadAssets() {
+      try {
+        const loadedAssets = await loadClientAssets(slug);
         if (loadedAssets) {
           setAssets(loadedAssets);
         } else {
           setError(`Failed to load assets for exercise: ${slug}`);
         }
-      })
-      .catch((err) => {
-        setError(`Error loading assets: ${err.message}`);
-      })
-      .finally(() => {
+      } catch (loadError) {
+        const message =
+          loadError instanceof Error ? loadError.message : String(loadError);
+        setError(`Error loading assets: ${message}`);
+      } finally {
         setIsLoading(false);
-      });
+      }
+    }
+
+    void loadAssets();
   }, [slug]);
 
   return {

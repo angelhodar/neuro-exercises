@@ -13,7 +13,7 @@ interface MediaTagsInputProps {
 }
 
 export function MediaTagsInput({
-  value = [],
+  value,
   onChange,
   placeholder = "Escribe una etiqueta y presiona Enter",
   disabled = false,

@@ -16,7 +16,7 @@ export async function getExercisePresets(exerciseId: number) {
     return [];
   }
 
-  return db.query.exerciseConfigPresets.findMany({
+  return await db.query.exerciseConfigPresets.findMany({
     orderBy: (preset) => preset.name,
     where: and(
       eq(exerciseConfigPresets.exerciseId, exerciseId),

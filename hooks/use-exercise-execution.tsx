@@ -74,7 +74,7 @@ export function ExerciseProvider({
   function addResult(result: object) {
     results.current.push(result);
     if (config.automaticNextQuestion) {
-      nextQuestion();
+      void nextQuestion();
     } else {
       setWaitingForNextQuestionTrigger(true);
     }
@@ -130,7 +130,7 @@ export function ExerciseProvider({
       !timerRef.current
     ) {
       timerRef.current = setTimeout(() => {
-        finishExercise();
+        void finishExercise();
       }, config.timeLimitSeconds * 1000);
     }
   }

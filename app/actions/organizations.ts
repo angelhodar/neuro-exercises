@@ -119,8 +119,8 @@ export async function createOrganization(
       input.slug ||
       input.name
         .toLowerCase()
-        .replace(/\s+/g, "-")
-        .replace(/[^a-z0-9-]/g, "");
+        .replaceAll(/\s+/g, "-")
+        .replaceAll(/[^a-z0-9-]/g, "");
     const parsedSlug = organizationSlugSchema.parse(slug);
     const created = await auth.api.createOrganization({
       body: {

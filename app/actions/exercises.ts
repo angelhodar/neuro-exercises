@@ -101,7 +101,7 @@ export async function createExercise(
         );
       }
       if (draft.createdExerciseId) {
-        return getExerciseById(draft.createdExerciseId);
+        return await getExerciseById(draft.createdExerciseId);
       }
       const { pendingBrief, canUseBrief } = getRefinementState({
         creating: false,

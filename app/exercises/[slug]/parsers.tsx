@@ -131,7 +131,7 @@ export async function getExerciseConfigFromLink(
 export function getExerciseFromSandboxEnv() {
   const encodedExercise = process.env.SANDBOX_EXERCISE_BASE64;
   const serializedExercise = encodedExercise
-    ? Buffer.from(encodedExercise, "base64").toString("utf8")
+    ? Buffer.from(encodedExercise, "base64").toString("utf-8")
     : (process.env.SANDBOX_EXERCISE ?? "{}");
   return JSON.parse(serializedExercise) as Exercise;
 }

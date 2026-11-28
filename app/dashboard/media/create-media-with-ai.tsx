@@ -131,7 +131,7 @@ export default function CreateMediaWithAI({
       return;
     }
 
-    const firstPrompt = firstPromptRef.current as string | null;
+    const firstPrompt = firstPromptRef.current;
     if (!firstPrompt) {
       firstPromptRef.current = prompt;
     }
@@ -170,11 +170,11 @@ export default function CreateMediaWithAI({
           role: "assistant",
         },
       ]);
-    } catch (e) {
+    } catch (error) {
       setMessages((prev) => [
         ...prev,
         {
-          content: `Error: ${e instanceof Error ? e.message : "Error generando la imagen"}`,
+          content: `Error: ${error instanceof Error ? error.message : "Error generando la imagen"}`,
           id: crypto.randomUUID(),
           role: "assistant",
         },
@@ -185,8 +185,8 @@ export default function CreateMediaWithAI({
   }
 
   async function handleCommit() {
-    const image = latestImageRef.current as string | null;
-    const prompt = firstPromptRef.current as string | null;
+    const image = latestImageRef.current;
+    const prompt = firstPromptRef.current;
     if (!(image && prompt)) {
       return;
     }
@@ -306,7 +306,7 @@ export default function CreateMediaWithAI({
             Cancelar
           </Button>
           <Button
-            disabled={!(latestImageRef.current as string | null) || busy}
+            disabled={!latestImageRef.current || busy}
             onClick={handleCommit}
             type="button"
           >

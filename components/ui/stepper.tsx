@@ -47,7 +47,7 @@ const Step: FC<StepProps> = ({ title, description, isCompleted, isActive }) => (
 
 interface StepperProps {
   currentStep: number;
-  steps: Array<{ title: string; description?: string }>;
+  steps: { title: string; description?: string }[];
 }
 
 export function Stepper({ steps, currentStep }: StepperProps) {

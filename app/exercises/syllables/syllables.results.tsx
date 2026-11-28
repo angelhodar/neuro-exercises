@@ -34,13 +34,11 @@ interface SyllablesResultsProps {
   results: SyllablesQuestionResult[];
 }
 
-export function Results({ results }: SyllablesResultsProps) {
-  function isCorrect(result: SyllablesQuestionResult): boolean {
-    return (
-      result.selectedSyllables.join("") === result.targetSyllables.join("")
-    );
-  }
+function isCorrect(result: SyllablesQuestionResult): boolean {
+  return result.selectedSyllables.join("") === result.targetSyllables.join("");
+}
 
+export function Results({ results }: SyllablesResultsProps) {
   const totalQuestions = results.length;
   const correctAnswers = results.filter(isCorrect).length;
   const accuracy =

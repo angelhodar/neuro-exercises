@@ -77,7 +77,9 @@ export function ExerciseConfigPresetSelector({
     }
 
     const configPath = basePath?.replace(TRAILING_DOT, "");
-    const currentValues = configPath ? getValues(configPath) : getValues();
+    const currentValues: unknown = configPath
+      ? getValues(configPath)
+      : getValues();
 
     startTransition(async () => {
       try {

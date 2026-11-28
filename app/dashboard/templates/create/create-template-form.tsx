@@ -43,7 +43,7 @@ const templateSchema = z.object({
   exercises: z
     .array(
       z.object({
-        config: z.any(),
+        config: z.record(z.string(), z.unknown()),
         exerciseId: z.number(),
         slug: z.string(),
       })
@@ -56,6 +56,11 @@ type TemplateFormData = z.infer<typeof templateSchema>;
 
 interface CreateTemplateFormProps {
   exercises: Exercise[];
+}
+
+function onSubmitError(errors: Record<string, unknown>) {
+  console.log("Form errors:", errors);
+  toast.error("Por favor, verifica los campos requeridos");
 }
 
 export default function CreateTemplateForm(props: CreateTemplateFormProps) {
@@ -135,11 +140,6 @@ export default function CreateTemplateForm(props: CreateTemplateFormProps) {
     } finally {
       setIsSubmitting(false);
     }
-  };
-
-  const onSubmitError = (errors: Record<string, unknown>) => {
-    console.log("Form errors:", errors);
-    toast.error("Por favor, verifica los campos requeridos");
   };
 
   const selectableExercises = exercises.filter(
@@ -223,7 +223,7 @@ export default function CreateTemplateForm(props: CreateTemplateFormProps) {
                       <div className="text-center text-muted-foreground">
                         <p>No has incluido ningún ejercicio aún</p>
                         <p className="text-sm">
-                          Haz click en "Añadir ejercicio" para empezar
+                          Haz click en &quot;Añadir ejercicio&quot; para empezar
                         </p>
                       </div>
                     </CardContent>

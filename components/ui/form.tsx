@@ -35,6 +35,14 @@ const FormFieldContext = createContext<FormFieldContextValue>(
   {} as FormFieldContextValue
 );
 
+interface FormItemContextValue {
+  id: string;
+}
+
+const FormItemContext = createContext<FormItemContextValue>(
+  {} as FormItemContextValue
+);
+
 const FormField = <
   TFieldValues extends FieldValues = FieldValues,
   TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
@@ -69,14 +77,6 @@ const useFormField = () => {
     ...fieldState,
   };
 };
-
-interface FormItemContextValue {
-  id: string;
-}
-
-const FormItemContext = createContext<FormItemContextValue>(
-  {} as FormItemContextValue
-);
 
 const FormItem = ({
   className,
@@ -123,6 +123,7 @@ function FormControl({
   const { error, formItemId, formDescriptionId, formMessageId } =
     useFormField();
 
+  // oxlint-disable-next-line react/no-clone-element -- Pass accessibility props through to the existing control without adding a wrapper.
   return cloneElement(children, {
     "aria-describedby": error
       ? `${formDescriptionId} ${formMessageId}`

@@ -153,9 +153,7 @@ export function Exercise({ config }: ColorSequenceExerciseProps) {
             ...prev,
             highlightedIndex: cellIndex,
           }));
-        }, i * highlightInterval)
-      );
-      newTimeouts.push(
+        }, i * highlightInterval),
         setTimeout(
           () => {
             setQuestionState((prev) => ({ ...prev, highlightedIndex: null }));

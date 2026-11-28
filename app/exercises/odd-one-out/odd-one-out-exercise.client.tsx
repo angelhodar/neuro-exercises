@@ -10,7 +10,7 @@ import { Selectable } from "@/components/selectable";
 import { useExerciseExecution } from "@/hooks/use-exercise-execution";
 import type { SelectableMediaSchema } from "@/lib/schemas/medias";
 import { createBlobUrl } from "@/lib/utils";
-import type { OddOneOutConfig, OddOneOutResult } from "./odd-one-out.schema";
+import type { OddOneOutConfig } from "./odd-one-out.schema";
 
 interface OddOneOutExerciseClientProps {
   config: OddOneOutConfig;
@@ -72,6 +72,7 @@ export function OddOneOutExerciseClient({
     }));
 
     // Enviar resultado automáticamente después de un breve delay para mostrar feedback
+    // Give the player 1.5 seconds to see the feedback.
     setTimeout(() => {
       const isCorrect = mediaId === currentQuestion.correctAnswerId;
       addResult({
@@ -79,7 +80,7 @@ export function OddOneOutExerciseClient({
         isCorrect,
         questionIndex: currentQuestionIndex,
         selectedId: mediaId,
-      } as OddOneOutResult);
+      });
 
       // Reset para la siguiente pregunta
       setQuestionState((prev) => ({
@@ -87,7 +88,7 @@ export function OddOneOutExerciseClient({
         isAnswered: false,
         selectedAnswerId: null,
       }));
-    }, 1500); // 1.5 segundos para ver el feedback
+    }, 1500);
   };
 
   return (

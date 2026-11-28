@@ -123,7 +123,7 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
     pendingPhraseGroup: null,
     phraseInput: "",
     phrases: [],
-    selections: new Array(numberOfColumns).fill(null),
+    selections: Array.from({ length: numberOfColumns }, () => null),
     shuffledColumns: [],
     totalAttempts: 0,
   });
@@ -135,8 +135,8 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
     feedbackTimeout.current = null;
 
     const groups = getRandomGroups(groupsPerRound);
-
-    const shuffledColumns = activeKeys.map((key) =>
+    const roundKeys = COLUMN_KEYS.slice(0, numberOfColumns);
+    const shuffledColumns = roundKeys.map((key) =>
       shuffleArray(groups.map((g) => g[key]))
     );
 
@@ -152,7 +152,7 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
       pendingPhraseGroup: null,
       phraseInput: "",
       phrases: [],
-      selections: new Array(numberOfColumns).fill(null),
+      selections: Array.from({ length: numberOfColumns }, () => null),
       shuffledColumns,
       totalAttempts: 0,
     });
@@ -160,7 +160,6 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
     return () => {
       clearTimeout(feedbackTimeout.current ?? undefined);
     };
-    // oxlint-disable-next-line react/exhaustive-deps -- A fresh activeKeys array should not reset an in-progress round.
   }, [currentQuestionIndex, groupsPerRound, numberOfColumns]);
 
   function completeRound(
@@ -195,7 +194,7 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
     matchedGroup: WordGroup,
     attempt: MatchAttempt
   ) {
-    const emptySelections = new Array(numberOfColumns).fill(null);
+    const emptySelections = Array.from({ length: numberOfColumns }, () => null);
 
     if (requirePhrase) {
       setQuestionState((prev) => ({
@@ -243,12 +242,12 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
   }
 
   function tryMatch(selections: (number | null)[]) {
-    if (selections.some((s) => s === null)) {
+    if (!selections.every((selection) => selection !== null)) {
       return;
     }
 
     const selectedWords = selections.map(
-      (idx, colIdx) => questionState.shuffledColumns[colIdx][idx as number]
+      (idx, colIdx) => questionState.shuffledColumns[colIdx][idx]
     );
 
     const groupIdx = questionState.groups.findIndex((g) =>
@@ -263,11 +262,12 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
     if (groupIdx === -1) {
       setQuestionState((prev) => ({
         ...prev,
-        currentStep: 0, // Reset back to first column
+        // Reset back to the first column.
+        currentStep: 0,
         feedbackState: "incorrect",
         incorrectAttempts: prev.incorrectAttempts + 1,
         matchAttempts: [...prev.matchAttempts, attempt],
-        selections: new Array(numberOfColumns).fill(null),
+        selections: Array.from({ length: numberOfColumns }, () => null),
         totalAttempts: prev.totalAttempts + 1,
       }));
 
@@ -462,7 +462,7 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
               onChange={(e) =>
                 setQuestionState((prev) => ({
                   ...prev,
-                  phraseInput: (e.target as HTMLInputElement).value,
+                  phraseInput: e.target.value,
                 }))
               }
               onKeyDown={handlePhraseKeyDown}

@@ -9,11 +9,13 @@ import type {
 } from "@playwright/test/reporter";
 
 function redact(text: string, secrets: string[]) {
-  return secrets.reduce(
-    (result, secret) =>
-      secret ? result.replaceAll(secret, "[redacted]") : result,
-    text
-  );
+  let redacted = text;
+  for (const secret of secrets) {
+    if (secret) {
+      redacted = redacted.replaceAll(secret, "[redacted]");
+    }
+  }
+  return redacted;
 }
 
 export function redactAttachment(
@@ -41,7 +43,7 @@ export function redactAttachment(
   if (!within || within.startsWith("..") || isAbsolute(within)) {
     return;
   }
-  writeFileSync(path, redact(readFileSync(path, "utf8"), secrets));
+  writeFileSync(path, redact(readFileSync(path, "utf-8"), secrets));
 }
 
 export function redactError(

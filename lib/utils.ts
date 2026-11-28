@@ -51,7 +51,7 @@ export interface DiffResult {
 
 // Function to normalize words by removing common punctuation
 const normalizeWord = (word: string): string =>
-  word.toLowerCase().replace(/[.,;:!?()[\]{}"'`~@#$%^&*+=|\\/<>]/g, "");
+  word.toLowerCase().replaceAll(/[.,;:!?()[\]{}"'`~@#$%^&*+=|\\/<>]/g, "");
 
 // Checks if two words match when normalized
 function wordsMatch(a: string, b: string): boolean {

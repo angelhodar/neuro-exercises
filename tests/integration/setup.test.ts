@@ -61,7 +61,7 @@ test("bootstrap creates login credentials atomically and never overwrites accoun
       "0009_public_sage.sql",
     ]) {
       // oxlint-disable-next-line no-await-in-loop -- Apply migrations in order.
-      await postgres.exec(await readFile(`drizzle/${file}`, "utf8"));
+      await postgres.exec(await readFile(`drizzle/${file}`, "utf-8"));
     }
     await assert.rejects(
       bootstrapAdmin(client, { ...input, password: "short" })

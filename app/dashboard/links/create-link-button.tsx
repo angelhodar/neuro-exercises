@@ -72,10 +72,10 @@ export default function CreateLinkButton({
         templateId: Number(values.templateId),
       });
       toast.success("Enlace creado exitosamente!");
-      setOpen(false);
+      void setOpen(false);
       form.reset();
-    } catch (e) {
-      console.error(e);
+    } catch (error_) {
+      console.error(error_);
       setError("Error al crear el enlace");
     }
   };

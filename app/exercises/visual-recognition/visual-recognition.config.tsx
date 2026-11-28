@@ -17,14 +17,21 @@ interface VisualRecognitionConfigFieldsProps {
   basePath?: string;
 }
 
+type VisualRecognitionFields = Record<
+  `${string}imagesPerQuestion` | `${string}correctImagesCount`,
+  number | undefined
+> &
+  Record<`${string}showImageNames`, boolean | undefined> &
+  Record<`${string}tags`, string[] | undefined>;
+
 export function ConfigFields(props: VisualRecognitionConfigFieldsProps) {
   const { basePath = "" } = props;
-  const { control, watch } = useFormContext();
+  const { control, watch } = useFormContext<VisualRecognitionFields>();
 
-  const imagesPerQuestionPath = `${basePath}imagesPerQuestion`;
-  const correctImagesCountPath = `${basePath}correctImagesCount`;
-  const showImageNamesPath = `${basePath}showImageNames`;
-  const tagsPath = `${basePath}tags`;
+  const imagesPerQuestionPath = `${basePath}imagesPerQuestion` as const;
+  const correctImagesCountPath = `${basePath}correctImagesCount` as const;
+  const showImageNamesPath = `${basePath}showImageNames` as const;
+  const tagsPath = `${basePath}tags` as const;
 
   const showImageNames = watch(showImageNamesPath);
 

@@ -19,8 +19,10 @@ interface TagsInputProps {
   value?: string[];
 }
 
+const EMPTY_TAGS: string[] = [];
+
 function TagsInput({
-  value = [],
+  value = EMPTY_TAGS,
   onValueChange,
   placeholder = "Añadir etiqueta...",
   disabled = false,
@@ -53,12 +55,11 @@ function TagsInput({
       if (e.key === "Enter") {
         e.preventDefault();
         addTag(inputValue);
-      } else if (
-        e.key === "Backspace" &&
-        inputValue === "" &&
-        value.length > 0
-      ) {
-        removeTag(value.at(-1) as string);
+      } else if (e.key === "Backspace" && inputValue === "") {
+        const lastTag = value.at(-1);
+        if (lastTag !== undefined) {
+          removeTag(lastTag);
+        }
       }
     },
     [inputValue, value, addTag, removeTag]

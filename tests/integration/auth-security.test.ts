@@ -78,7 +78,7 @@ async function signIn(email: string) {
 
 before(async () => {
   // Authorization denials are expected; failed assertions still report their errors.
-  mock.method(console, "error", () => undefined);
+  mock.method(console, "error", () => {});
   // All application DB operations are redirected to an isolated PostgreSQL engine.
   // No Neon connection is used, even if the developer has a configured .env file.
   process.env.DATABASE_URL = "postgresql://audit:audit@localhost:5432/audit";
@@ -96,7 +96,7 @@ before(async () => {
       "0006_many_red_shift.sql",
       "0007_boring_the_spike.sql",
       "0008_last_jackpot.sql",
-    ].map((filename) => readFile(`drizzle/${filename}`, "utf8"))
+    ].map((filename) => readFile(`drizzle/${filename}`, "utf-8"))
   );
   await postgres.exec(migrations.join("\n"));
   await postgres.exec(`
@@ -108,23 +108,19 @@ before(async () => {
       ('preserved-admin', 'owned-org', 'later-user', 'admin', '2020-01-01'),
       ('existing-owner', 'owned-org', 'legacy-user', 'owner', '2020-01-02');
   `);
-  await postgres.exec(await readFile("drizzle/0009_public_sage.sql", "utf8"));
+  await postgres.exec(await readFile("drizzle/0009_public_sage.sql", "utf-8"));
   await postgres.exec(
-    await readFile("drizzle/0010_exercise_requirement_drafts.sql", "utf8")
+    await readFile("drizzle/0010_exercise_requirement_drafts.sql", "utf-8")
   );
 
   const nextHeaders = require("next/headers") as typeof import("next/headers");
   const nextCache = require("next/cache") as typeof import("next/cache");
   mock.method(nextHeaders, "headers", () => Promise.resolve(requestHeaders));
-  mock.method(nextCache, "revalidatePath", () => undefined);
+  mock.method(nextCache, "revalidatePath", () => {});
 
   const { db } = await import("../../lib/db");
   Object.assign(db.query, database.query);
-  mock.method(
-    db,
-    "select",
-    database.select.bind(database) as unknown as typeof db.select
-  );
+  mock.method(db, "select", database.select.bind(database));
   mock.method(
     db,
     "insert",
@@ -478,7 +474,7 @@ test("generation requests enforce authentication, validation, and exercise owner
     if (previousAgent) {
       require.cache[agentPath] = previousAgent;
     } else {
-      delete require.cache[agentPath];
+      Reflect.deleteProperty(require.cache, agentPath);
     }
   });
   const { NextRequest } = await import("next/server");

@@ -10,7 +10,7 @@ function suiteCommand(suite: Suite, args: string[] = []) {
   }
   const files = args.some((arg) => arg.endsWith(".test.ts"))
     ? []
-    : globSync(`tests/${suite}/*.test.ts`).sort();
+    : globSync(`tests/${suite}/*.test.ts`).toSorted();
   return ["--import", "tsx", "--test", ...args, ...files];
 }
 

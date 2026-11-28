@@ -112,8 +112,10 @@ export function Chat({
     queueMicrotask(() => {
       if (autoStart && !cancelled && !hasAutoStarted.current) {
         hasAutoStarted.current = true;
-        setGen(null);
-        regenerate();
+        void setGen(null);
+        regenerate().catch((generationError: unknown) => {
+          console.error("Error starting exercise generation:", generationError);
+        });
       }
     });
     return () => {
@@ -134,8 +136,12 @@ export function Chat({
       return Promise.reject(new Error("Generation in progress"));
     }
     if (message.text.trim()) {
-      setGen(null);
-      sendMessage({ files: message.files, text: message.text });
+      void setGen(null);
+      sendMessage({ files: message.files, text: message.text }).catch(
+        (sendError: unknown) => {
+          console.error("Error sending exercise message:", sendError);
+        }
+      );
     }
   };
 

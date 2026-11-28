@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 export interface DownloadableImage {
   imageHeight: number;
   imageUrl: string;
@@ -5,31 +7,29 @@ export interface DownloadableImage {
   title: string;
 }
 
-export interface ImageResult extends DownloadableImage {
-  creator?: string;
-  credit?: string;
-  domain: string;
-  googleUrl: string;
-  link: string;
-  position: number;
-  source: string;
-  thumbnailHeight: number;
-  thumbnailUrl: string;
-  thumbnailWidth: number;
-}
+const imageResultSchema = z.looseObject({
+  creator: z.string().optional(),
+  credit: z.string().optional(),
+  domain: z.string().optional(),
+  googleUrl: z.string().optional(),
+  imageHeight: z.number(),
+  imageUrl: z.string(),
+  imageWidth: z.number(),
+  link: z.string().optional(),
+  position: z.number(),
+  source: z.string(),
+  thumbnailHeight: z.number().optional(),
+  thumbnailUrl: z.string(),
+  thumbnailWidth: z.number().optional(),
+  title: z.string(),
+});
 
-export interface SearchResponse {
-  credits: number;
-  images: ImageResult[];
-  searchParameters: {
-    q: string;
-    gl: string;
-    hl: string;
-    type: string;
-    engine: string;
-    num: number;
-  };
-}
+const searchResponseSchema = z.looseObject({
+  images: z.array(imageResultSchema),
+});
+
+export type ImageResult = z.infer<typeof imageResultSchema>;
+export type SearchResponse = z.infer<typeof searchResponseSchema>;
 
 export async function searchImages(
   query: string,
@@ -54,8 +54,7 @@ export async function searchImages(
       throw new Error("Failed to search images");
     }
 
-    const data = await response.json();
-    return data;
+    return searchResponseSchema.parse(await response.json());
   } catch (error) {
     console.error("Error searching images:", error);
     throw new Error("Error searching images", { cause: error });

@@ -103,8 +103,8 @@ export function AddExerciseButton(props: AddExerciseButtonProps) {
             {filteredExercises.length === 0 && (
               <div className="py-8 text-center text-muted-foreground">
                 <p>
-                  No se han encontrado ejercicios que coincidan con "
-                  {searchTerm}"
+                  No se han encontrado ejercicios que coincidan con &quot;
+                  {searchTerm}&quot;
                 </p>
               </div>
             )}

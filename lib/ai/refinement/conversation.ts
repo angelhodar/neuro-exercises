@@ -81,7 +81,7 @@ export function withoutUnfinishedStep(messages: ExerciseRefinementMessage[]) {
   if (!hasUnfinishedTool) {
     return messages;
   }
-  if (latestStepStart < 0) {
+  if (latestStepStart === -1) {
     return messages.slice(0, -1);
   }
   return [

@@ -13,7 +13,7 @@ interface StimulusGridProps {
 function renderShape(shape: Shape, className: string) {
   const size = 64;
   switch (shape) {
-    case "star":
+    case "star": {
       return (
         <Star
           className={className}
@@ -22,7 +22,8 @@ function renderShape(shape: Shape, className: string) {
           stroke="currentColor"
         />
       );
-    case "circle":
+    }
+    case "circle": {
       return (
         <Circle
           className={className}
@@ -31,7 +32,8 @@ function renderShape(shape: Shape, className: string) {
           stroke="currentColor"
         />
       );
-    case "square":
+    }
+    case "square": {
       return (
         <Square
           className={className}
@@ -40,7 +42,8 @@ function renderShape(shape: Shape, className: string) {
           stroke="currentColor"
         />
       );
-    case "triangle":
+    }
+    case "triangle": {
       return (
         <Triangle
           className={className}
@@ -49,8 +52,10 @@ function renderShape(shape: Shape, className: string) {
           stroke="currentColor"
         />
       );
-    default:
+    }
+    default: {
       return null;
+    }
   }
 }
 
@@ -84,7 +89,7 @@ export function StimulusGrid({ stimuli, allowOverlap }: StimulusGridProps) {
         if (allowOverlap) {
           break;
         }
-      } while (!allowOverlap && isOverlapping(x, y) && attempts < 50);
+      } while (attempts < 50 && isOverlapping(x, y));
 
       placed.push({ x, y });
 
@@ -94,7 +99,7 @@ export function StimulusGrid({ stimuli, allowOverlap }: StimulusGridProps) {
           key={`${stimulus.shape}-${stimulus.color}-${idx}`}
           style={{ height: stimulusSize, left: x, top: y, width: stimulusSize }}
         >
-          {renderShape(stimulus.shape, `${stimulus.color}`)}
+          {renderShape(stimulus.shape, stimulus.color)}
         </div>
       );
     }
@@ -104,9 +109,7 @@ export function StimulusGrid({ stimuli, allowOverlap }: StimulusGridProps) {
 
   return (
     <div
-      className={
-        "relative h-[28rem] flex-1 rounded-md border bg-white dark:bg-gray-900"
-      }
+      className="relative h-[28rem] flex-1 rounded-md border bg-white dark:bg-gray-900"
       ref={containerRef}
     >
       {stimulusElements}

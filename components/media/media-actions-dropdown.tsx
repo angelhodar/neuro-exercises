@@ -21,6 +21,19 @@ interface MediaActionsDropdownProps extends React.HTMLAttributes<HTMLDivElement>
   media: Media;
 }
 
+function getMediaType(mimeType: string): "image" | "audio" | "video" {
+  if (mimeType.startsWith("image/")) {
+    return "image";
+  }
+  if (mimeType.startsWith("audio/")) {
+    return "audio";
+  }
+  if (mimeType.startsWith("video/")) {
+    return "video";
+  }
+  return "image";
+}
+
 export function MediaActionsDropdown({
   media,
   className,
@@ -29,19 +42,6 @@ export function MediaActionsDropdown({
   const router = useRouter();
   const { confirm } = useConfirm();
   const [openVariantDialog, setOpenVariantDialog] = useState(false);
-
-  const getMediaType = (mimeType: string): "image" | "audio" | "video" => {
-    if (mimeType.startsWith("image/")) {
-      return "image";
-    }
-    if (mimeType.startsWith("audio/")) {
-      return "audio";
-    }
-    if (mimeType.startsWith("video/")) {
-      return "video";
-    }
-    return "image";
-  };
 
   const mediaType = getMediaType(media.mimeType);
 
@@ -105,7 +105,7 @@ export function MediaActionsDropdown({
         </DropdownMenuContent>
       </DropdownMenu>
       {/* Manual backdrop since this Dialog is nested inside MultimediaCard's Dialog (base-ui suppresses backdrops for nested dialogs) */}
-      {!!openVariantDialog &&
+      {openVariantDialog &&
         createPortal(
           <div className="fixed inset-0 z-50 bg-black/10 backdrop-blur-xs" />,
           document.body

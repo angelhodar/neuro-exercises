@@ -12,7 +12,7 @@ export function PreviewIframe({ slug }: { slug: string }) {
   const { sandboxUrl, isLoading, error, initializePreview } = useSandbox();
 
   const handleRefresh = () => {
-    const iframe = iframeRef.current as HTMLIFrameElement | null;
+    const iframe = iframeRef.current;
     if (!(iframe && sandboxUrl)) {
       return;
     }
@@ -21,16 +21,20 @@ export function PreviewIframe({ slug }: { slug: string }) {
     iframe.src = currentSrc;
   };
 
-  const handleCopyUrl = () => {
+  const handleCopyUrl = async () => {
     if (!sandboxUrl) {
       return;
     }
-    navigator.clipboard.writeText(`${sandboxUrl}/exercises/${slug}`);
-    toast.success("URL copiada al portapapeles");
+    try {
+      await navigator.clipboard.writeText(`${sandboxUrl}/exercises/${slug}`);
+      toast.success("URL copiada al portapapeles");
+    } catch {
+      toast.error("No se pudo copiar la URL");
+    }
   };
 
   const handleRetry = () => {
-    initializePreview();
+    void initializePreview();
   };
 
   // Show message if no sandbox URL available
@@ -87,7 +91,7 @@ export function PreviewIframe({ slug }: { slug: string }) {
       {/* Preview Content */}
       <div className="relative min-h-0 flex-1 p-2">
         <Card className="relative h-full min-h-0 overflow-hidden border border-gray-200/50 py-0 shadow-sm">
-          {!!isLoading && (
+          {isLoading && (
             <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/95 backdrop-blur-sm">
               <div className="flex flex-col items-center justify-center text-center">
                 <div className="relative mb-6">

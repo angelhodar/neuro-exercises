@@ -79,7 +79,7 @@ export default function FloatingBottomBar() {
               <Progress className="mb-3 h-2" value={progressPercentage} />
 
               {/* Timer in expanded state */}
-              {!!showTimer && (
+              {showTimer && (
                 <div className="flex items-center justify-center gap-2 p-2 font-mono text-base">
                   <Clock className="h-5 w-5 text-blue-600" />
                   <span className="font-bold text-blue-700 text-xl">
@@ -142,7 +142,7 @@ export default function FloatingBottomBar() {
                   <TooltipContent>Configurar ejercicio</TooltipContent>
                 </Tooltip>
 
-                {!!waitingForNextQuestionTrigger && (
+                {waitingForNextQuestionTrigger && (
                   <>
                     <Separator orientation="vertical" />
 
@@ -173,7 +173,7 @@ export default function FloatingBottomBar() {
               </FloatingBarButton>
 
               {/* Timer in collapsed state */}
-              {!!showTimer && (
+              {showTimer && (
                 <>
                   <Separator orientation="vertical" />
                   <div className="flex items-center gap-2 px-2 font-mono text-base">
@@ -186,7 +186,7 @@ export default function FloatingBottomBar() {
               )}
 
               {/* Next Question Button in collapsed state */}
-              {!!waitingForNextQuestionTrigger && (
+              {waitingForNextQuestionTrigger && (
                 <>
                   <Separator orientation="vertical" />
 

@@ -8,7 +8,7 @@ const SOURCE_EXTENSION = /\.tsx?$/;
 const IMPORT_EXTENSION = /\.(?:tsx?|jsx?)$/;
 
 async function parseSource(path: string) {
-  const text = await readFile(path, "utf8");
+  const text = await readFile(path, "utf-8");
   return ts.createSourceFile(
     path,
     text,
@@ -21,12 +21,12 @@ async function parseSource(path: string) {
 async function sourceFiles(directory: string): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true });
   const nested = await Promise.all(
-    entries.map((entry) => {
+    entries.map(async (entry) => {
       const path = `${directory}/${entry.name}`;
       if (entry.isDirectory()) {
-        return sourceFiles(path);
+        return await sourceFiles(path);
       }
-      return Promise.resolve(SOURCE_EXTENSION.test(entry.name) ? [path] : []);
+      return SOURCE_EXTENSION.test(entry.name) ? [path] : [];
     })
   );
   return nested.flat();
@@ -50,7 +50,7 @@ test("browser exercise loading imports only configuration and schemas", async ()
     ts.forEachChild(node, visit);
   }
   visit(source);
-  assert.deepEqual(targets.sort(), [".config", ".schema"]);
+  assert.deepEqual(targets.toSorted(), [".config", ".schema"]);
 });
 
 test("full exercise loading is marked server-only and shared contracts are type-only", async () => {

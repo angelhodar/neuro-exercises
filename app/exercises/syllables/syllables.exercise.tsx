@@ -91,7 +91,7 @@ export function Exercise({ config }: SyllablesExerciseProps) {
   useEffect(() => {
     // Select a random word
     const randomIndex = Math.floor(Math.random() * availableWords.length);
-    const word = availableWords[randomIndex] as SpanishWord;
+    const word = availableWords[randomIndex];
 
     // Scramble syllables (Fisher-Yates shuffle)
     const scrambled = [...word.syllables];

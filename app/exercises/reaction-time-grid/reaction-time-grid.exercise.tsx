@@ -140,7 +140,7 @@ export function Exercise({ config }: ReactionTimeGridProps) {
 
     delayTimeoutRef.current = setTimeout(() => {
       // Select random cells to be the targets
-      const shuffled = [...cellIndices].sort(() => 0.5 - Math.random());
+      const shuffled = cellIndices.toSorted(() => 0.5 - Math.random());
       const newTargets = shuffled.slice(0, cells);
       const startTime = Date.now();
 

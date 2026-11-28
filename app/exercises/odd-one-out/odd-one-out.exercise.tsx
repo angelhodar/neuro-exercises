@@ -10,14 +10,14 @@ interface OddOneOutExerciseProps {
 }
 
 export async function Exercise({ config }: OddOneOutExerciseProps) {
-  const allMediaIds = Array.from(
-    new Set(
+  const allMediaIds = [
+    ...new Set(
       config.questions.flatMap((q) => [
         ...q.patternMedias.map((m) => m.id),
         ...q.outlierMedia.map((m) => m.id),
       ])
-    )
-  );
+    ),
+  ];
 
   const allMediasFromDb = (await db.query.medias.findMany({
     columns: {

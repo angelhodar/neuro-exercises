@@ -54,13 +54,13 @@ test("generated text attachments are redacted without rewriting source files", (
   redactAttachment({ contentType: "text/markdown", path }, [
     "synthetic-bypass-secret",
   ]);
-  assert.equal(readFileSync(path, "utf8"), "Header: [redacted]");
+  assert.equal(readFileSync(path, "utf-8"), "Header: [redacted]");
   const source = "tests/unit/secret-reporter.test.ts";
-  const original = readFileSync(source, "utf8");
+  const original = readFileSync(source, "utf-8");
   redactAttachment({ contentType: "text/plain", path: source }, [
     "synthetic-bypass-secret",
   ]);
-  assert.equal(readFileSync(source, "utf8"), original);
+  assert.equal(readFileSync(source, "utf-8"), original);
   const attachment = {
     body: Buffer.from("synthetic-bypass-secret"),
     contentType: "text/plain",

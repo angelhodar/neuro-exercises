@@ -6,6 +6,7 @@ import {
   CartesianGrid,
   Cell,
   Label,
+  type LabelProps,
   Pie,
   PieChart,
   XAxis,
@@ -52,6 +53,39 @@ function buildPieData(correct: number, incorrect: number) {
   ];
 }
 
+function AccuracyLabel({
+  accuracy,
+  viewBox,
+}: Pick<LabelProps, "viewBox"> & { accuracy: number }) {
+  if (!(viewBox && "cx" in viewBox && "cy" in viewBox)) {
+    return null;
+  }
+
+  return (
+    <text
+      dominantBaseline="middle"
+      textAnchor="middle"
+      x={viewBox.cx}
+      y={viewBox.cy}
+    >
+      <tspan
+        className="fill-foreground font-bold text-3xl"
+        x={viewBox.cx}
+        y={viewBox.cy}
+      >
+        {accuracy.toFixed(0)}%
+      </tspan>
+      <tspan
+        className="fill-muted-foreground"
+        x={viewBox.cx}
+        y={(viewBox.cy || 0) + 24}
+      >
+        Precisión
+      </tspan>
+    </text>
+  );
+}
+
 export function AccuracyDonutChart({
   correct,
   incorrect,
@@ -78,35 +112,7 @@ export function AccuracyDonutChart({
           outerRadius={80}
           strokeWidth={5}
         >
-          <Label
-            content={({ viewBox }) => {
-              if (viewBox && "cx" in viewBox && "cy" in viewBox) {
-                return (
-                  <text
-                    dominantBaseline="middle"
-                    textAnchor="middle"
-                    x={viewBox.cx}
-                    y={viewBox.cy}
-                  >
-                    <tspan
-                      className="fill-foreground font-bold text-3xl"
-                      x={viewBox.cx}
-                      y={viewBox.cy}
-                    >
-                      {accuracy.toFixed(0)}%
-                    </tspan>
-                    <tspan
-                      className="fill-muted-foreground"
-                      x={viewBox.cx}
-                      y={(viewBox.cy || 0) + 24}
-                    >
-                      Precisión
-                    </tspan>
-                  </text>
-                );
-              }
-            }}
-          />
+          <Label content={<AccuracyLabel accuracy={accuracy} />} />
         </Pie>
       </PieChart>
     </ChartContainer>
@@ -158,7 +164,12 @@ export function ResultBarChart({
             offset={-4}
             position="insideLeft"
             style={{ fontSize: 14, fontWeight: 500, textAnchor: "middle" }}
-            value={String(config.tiempo.label ?? "Tiempo (s)")}
+            value={
+              typeof config.tiempo.label === "string" ||
+              typeof config.tiempo.label === "number"
+                ? config.tiempo.label
+                : "Tiempo (s)"
+            }
           />
         </YAxis>
         <ChartTooltip content={<ChartTooltipContent />} />

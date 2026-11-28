@@ -56,13 +56,13 @@ export default async function OrganizationPage({
           </DashboardHeaderDescription>
         </div>
         <div className="flex items-center gap-2">
-          {!!canManage && (
+          {canManage && (
             <EditOrganizationButton organization={organization}>
               <Edit className="h-4 w-4" />
               Editar
             </EditOrganizationButton>
           )}
-          {!!canManage && (
+          {canManage && (
             <AddMemberButton
               allowOwnerRole={isOwner}
               organizationId={resolvedParams.id}

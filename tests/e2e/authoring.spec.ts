@@ -6,6 +6,11 @@ import { proposeBrief } from "../support/requirements";
 const EDITOR_URL = /\/dashboard\/exercises\/e2e-/;
 const GENERATION_ERROR = /^Error:/;
 
+interface GenerationRow {
+  code_blob_key: string | null;
+  status: string;
+}
+
 test("approve a brief, persist a checkpoint, preview, and recover from a failed refinement", async ({
   page,
   professional,
@@ -26,7 +31,7 @@ test("approve a brief, persist a checkpoint, preview, and recover from a failed 
   const editorUrl = page.url();
   const slug = new URL(editorUrl).pathname.split("/").at(-1);
   const checkpoint = await withTestDatabase((pool) =>
-    pool.query(
+    pool.query<GenerationRow>(
       "SELECT g.code_blob_key, g.status FROM exercise_chat_generation g JOIN exercises e ON e.id = g.exercise_id WHERE e.slug = $1 AND e.creator_id = $2",
       [slug, professional.id]
     )
@@ -55,7 +60,7 @@ test("approve a brief, persist a checkpoint, preview, and recover from a failed 
     page.getByText("Ejercicio preparado para previsualizar.", { exact: true })
   ).toHaveCount(2);
   const generations = await withTestDatabase((pool) =>
-    pool.query(
+    pool.query<GenerationRow>(
       "SELECT g.status, g.code_blob_key FROM exercise_chat_generation g JOIN exercises e ON e.id = g.exercise_id WHERE e.slug = $1 ORDER BY g.id",
       [slug]
     )

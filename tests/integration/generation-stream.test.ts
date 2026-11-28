@@ -89,7 +89,9 @@ test("finish is held until upstream persistence completes and the stream closes"
     finished = true;
     return result;
   });
-  await new Promise<void>((resolve) => setImmediate(resolve));
+  await new Promise<void>((resolve) => {
+    setImmediate(resolve);
+  });
   assert.equal(finished, false);
   // Upstream closes only after its awaited onEnd callback has persisted state.
   close();

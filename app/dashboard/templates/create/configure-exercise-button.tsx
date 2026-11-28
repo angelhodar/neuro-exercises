@@ -32,7 +32,21 @@ export default function ConfigureExerciseButton(
   const { assets, isLoading, error } = useExerciseAssetsLoader(slug);
 
   useEffect(() => {
-    getExercisePresets(exerciseId).then(setPresets);
+    let cancelled = false;
+    async function loadPresets() {
+      try {
+        const nextPresets = await getExercisePresets(exerciseId);
+        if (!cancelled) {
+          setPresets(nextPresets);
+        }
+      } catch (loadError) {
+        console.error("Error loading exercise presets:", loadError);
+      }
+    }
+    void loadPresets();
+    return () => {
+      cancelled = true;
+    };
   }, [exerciseId]);
 
   if (error) {

@@ -81,10 +81,10 @@ const convertBlobUrlToDataUrl = async (url: string): Promise<string | null> => {
     const response = await fetch(url);
     const blob = await response.blob();
     // FileReader uses callback-based API, wrapping in Promise is necessary
-    return new Promise((resolve) => {
+    return await new Promise((resolve) => {
       const reader = new FileReader();
       reader.onloadend = () => resolve(reader.result as string);
-      reader.onerror = () => resolve(null);
+      reader.addEventListener("error", () => resolve(null), { once: true });
       reader.readAsDataURL(blob);
     });
   } catch {
@@ -603,7 +603,7 @@ export const PromptInput = ({
 
   // Attach drop handlers on nearest form and document (opt-in)
   useEffect(() => {
-    const form = formRef.current as HTMLFormElement | null;
+    const form = formRef.current;
     if (!form) {
       return;
     }
@@ -1004,6 +1004,7 @@ export const PromptInputButton = ({
   ...props
 }: PromptInputButtonProps) => {
   const newSize =
+    // oxlint-disable-next-line react/no-react-children -- Sizing uses React's count semantics for nested children.
     size ?? (Children.count(props.children) > 1 ? "sm" : "icon-sm");
 
   const button = (

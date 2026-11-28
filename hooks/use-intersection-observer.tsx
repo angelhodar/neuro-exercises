@@ -14,7 +14,7 @@ export function useIntersectionObserver(
   optionsRef.current = options;
 
   useEffect(() => {
-    const element = ref.current as HTMLDivElement | null;
+    const element = ref.current;
     if (!element) {
       return;
     }

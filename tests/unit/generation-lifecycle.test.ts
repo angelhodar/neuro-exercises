@@ -167,7 +167,7 @@ test("checkpoint failures park the session and report failure instead of publish
 });
 
 test("failed detach still marks the generation failed and releases its lock", async (t) => {
-  t.mock.method(console, "error", () => undefined);
+  t.mock.method(console, "error", () => {});
   const { calls, lifecycle, session } = fixture(t, { detachError: true });
   lifecycle.attachSession(session);
   await lifecycle.fail(new Error("Generation failed"));
@@ -245,8 +245,8 @@ test("concurrent lifecycle instances do not share active sessions", async (t) =>
   const other = createGenerationLifecycle(
     { exerciseId: 3, generationId: 4, slug: "other" },
     {
-      createCheckpoint: async () => "other.zip",
-      refreshLock: async () => undefined,
+      createCheckpoint: () => Promise.resolve("other.zip"),
+      refreshLock: () => Promise.resolve(),
       releaseWorkspace: () => {
         otherCalls.push("release");
         return Promise.resolve({});

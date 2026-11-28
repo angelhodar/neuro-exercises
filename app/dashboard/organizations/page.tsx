@@ -106,7 +106,7 @@ export default async function OrganizationsPage() {
                     >
                       <Users className="h-4 w-4" />
                     </Button>
-                    {!!canManage && (
+                    {canManage && (
                       <EditOrganizationButton
                         organization={org}
                         size="sm"

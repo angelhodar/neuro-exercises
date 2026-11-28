@@ -15,9 +15,9 @@ const namespace = "preview-endpoint-tests";
 const postgres = new PGlite();
 const database = drizzle(postgres);
 
-function request(runId: string, body: unknown = { runId }) {
+function request(runId: string, body?: unknown) {
   return new Request("http://localhost:3000/api/e2e/setup", {
-    body: JSON.stringify(body),
+    body: JSON.stringify(body === undefined ? { runId } : body),
     headers: {
       authorization: `Bearer ${token}`,
       "content-type": "application/json",
@@ -33,10 +33,10 @@ before(async () => {
   process.env.VERCEL_ENV = "preview";
   const files = (await readdir("drizzle"))
     .filter((file) => file.endsWith(".sql") && !file.startsWith("0003_"))
-    .sort();
+    .toSorted();
   for (const file of files) {
     // oxlint-disable-next-line no-await-in-loop -- Apply migrations in order to isolated PostgreSQL.
-    await postgres.exec(await readFile(`drizzle/${file}`, "utf8"));
+    await postgres.exec(await readFile(`drizzle/${file}`, "utf-8"));
   }
   for (const slug of smokeExerciseSlugs) {
     // oxlint-disable-next-line no-await-in-loop -- Seed a fixed catalog sequentially.
@@ -51,11 +51,7 @@ before(async () => {
     "execute",
     database.execute.bind(database) as unknown as typeof db.execute
   );
-  mock.method(
-    db,
-    "select",
-    database.select.bind(database) as unknown as typeof db.select
-  );
+  mock.method(db, "select", database.select.bind(database));
 });
 
 after(async () => {
@@ -127,9 +123,17 @@ test("setup creates login credentials for two ordinary synthetic users and retri
   const response = await POST(request(runId));
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "no-store");
-  const body = await response.json();
+  const body: unknown = await response.json();
+  assert.ok(
+    body &&
+      typeof body === "object" &&
+      "professional" in body &&
+      "stranger" in body &&
+      "exercises" in body
+  );
   assert.deepEqual(body.professional, identities.professional);
   assert.deepEqual(body.stranger, identities.stranger);
+  assert.ok(Array.isArray(body.exercises));
   assert.equal(body.exercises.length, smokeExerciseSlugs.length);
   const credentials = await postgres.query<{ password: string; role: string }>(
     "SELECT a.password, u.role FROM accounts a JOIN users u ON u.id = a.user_id WHERE u.id = $1",
@@ -235,8 +239,8 @@ test("cleanup removes only the selected run's owned records and is idempotent", 
     "SELECT creator_id FROM patients ORDER BY creator_id"
   );
   assert.deepEqual(
-    remaining.rows.map((row) => row.creator_id).sort(),
-    ["human", secondUser.id].sort()
+    remaining.rows.map((row) => row.creator_id).toSorted(),
+    ["human", secondUser.id].toSorted()
   );
   assert.equal(
     (await postgres.query("SELECT id FROM sessions")).rows.length,

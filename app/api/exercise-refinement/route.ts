@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
     draftId = z.uuid().parse(body.draftId);
     revision = z.number().int().min(0).parse(body.revision);
     if (!Array.isArray(body.messages)) {
-      throw new Error("Invalid request body");
+      throw new TypeError("Invalid request body");
     }
     if (JSON.stringify(body.messages).length > MAX_REFINEMENT_PAYLOAD_LENGTH) {
       return new Response("Solicitud demasiado grande", { status: 413 });

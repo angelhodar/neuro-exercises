@@ -22,18 +22,18 @@ import { createBlobUrl, formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
+function getAccuracyColor(accuracy: number) {
+  if (accuracy >= 90) {
+    return "bg-green-100 text-green-800";
+  }
+  if (accuracy >= 70) {
+    return "bg-yellow-100 text-yellow-800";
+  }
+  return "bg-red-100 text-red-800";
+}
+
 export default async function SpeechTranscriptionsPage() {
   const transcriptions = await getTranscriptionResults();
-
-  const getAccuracyColor = (accuracy: number) => {
-    if (accuracy >= 90) {
-      return "bg-green-100 text-green-800";
-    }
-    if (accuracy >= 70) {
-      return "bg-yellow-100 text-yellow-800";
-    }
-    return "bg-red-100 text-red-800";
-  };
 
   return (
     <div className="flex flex-1 flex-col gap-6 p-6">

@@ -92,7 +92,7 @@ export default function MediaSelector(props: MediaSelectorProps) {
                   placeholder="Buscar por nombre o etiquetas..."
                   value={searchTerm}
                 />
-                {!!isFetching && (
+                {isFetching && (
                   <Loader2 className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 transform animate-spin text-muted-foreground" />
                 )}
               </div>
@@ -152,7 +152,7 @@ export default function MediaSelector(props: MediaSelectorProps) {
                 searchResults.length === 0 &&
                 !error && (
                   <div className="py-8 text-center text-muted-foreground">
-                    No se encontraron imágenes para "{searchTerm}"
+                    No se encontraron imágenes para &quot;{searchTerm}&quot;
                   </div>
                 )}
             </div>

@@ -5,7 +5,7 @@ import {
 } from "../../dashboard-header";
 import SpeechRecognitionClient from "./speech-recognition-client";
 
-export default async function SpeechRecognitionPage() {
+export default function SpeechRecognitionPage() {
   return (
     <div className="flex flex-1 flex-col gap-6 p-6">
       <DashboardHeader>

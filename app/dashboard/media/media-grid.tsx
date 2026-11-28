@@ -49,7 +49,7 @@ export function MediaGrid() {
   const sentinelRef = useIntersectionObserver(
     (entries) => {
       if (entries[0]?.isIntersecting && hasNextPage && !isFetchingNextPage) {
-        fetchNextPage();
+        void fetchNextPage();
       }
     },
     { rootMargin: "200px" }

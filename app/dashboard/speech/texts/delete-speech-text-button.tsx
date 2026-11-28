@@ -49,8 +49,8 @@ export default function DeleteSpeechTextButton({
         <DialogHeader>
           <DialogTitle>Eliminar Texto de Referencia</DialogTitle>
           <DialogDescription>
-            ¿Estás seguro de que quieres eliminar el texto "{name}"? Esta acción
-            no se puede deshacer.
+            ¿Estás seguro de que quieres eliminar el texto &quot;{name}&quot;?
+            Esta acción no se puede deshacer.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

@@ -34,7 +34,8 @@ export const stimulusCountSpecificConfigSchema = stimulusCountRangeSchema;
 export const stimulusCountQuestionResultSchema = z.object({
   isCorrect: z.boolean(),
   shownStimuli: z.number().int(),
-  timeSpent: z.number().int(), // ms
+  // Milliseconds.
+  timeSpent: z.number().int(),
   userAnswer: z.number().int(),
 });
 

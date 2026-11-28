@@ -53,7 +53,7 @@ async function collectExerciseFiles(sandbox: Sandbox, slug: string) {
     .split("\n")
     .map((path) => path.trim().replace(RELATIVE_PATH_PREFIX, ""))
     .filter(Boolean)
-    .sort();
+    .toSorted();
 
   if (paths.length > MAX_FILE_COUNT) {
     throw new Error(
@@ -89,7 +89,7 @@ async function collectExerciseFiles(sandbox: Sandbox, slug: string) {
         throw new Error(`No se pudo leer ${path}`);
       }
 
-      return { content: content.toString("utf8"), path };
+      return { content: content.toString("utf-8"), path };
     })
   );
 

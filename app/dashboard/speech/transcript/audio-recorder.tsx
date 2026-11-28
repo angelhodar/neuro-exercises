@@ -8,6 +8,12 @@ interface AudioRecorderProps {
   onTranscriptionComplete: (text: string, audioBlob: Blob) => void;
 }
 
+function formatTime(seconds: number) {
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  return `${mins}:${secs.toString().padStart(2, "0")}`;
+}
+
 export const AudioRecorder: React.FC<AudioRecorderProps> = ({
   onTranscriptionComplete,
 }) => {
@@ -31,21 +37,22 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
   }, [audioBlob]);
 
   // Limpiar URL cuando cambie el blob
-  useEffect(() => {
-    return () => {
+  useEffect(
+    () => () => {
       if (audioUrl) {
         URL.revokeObjectURL(audioUrl);
       }
       clearInterval(recordingTimerRef.current ?? undefined);
-    };
-  }, [audioUrl]);
+    },
+    [audioUrl]
+  );
 
   const resetState = () => {
     setAudioBlob(null);
     setFileName("");
     setRecordingDuration(0);
     setIsRecording(false);
-    const fileInput = fileInputRef.current as HTMLInputElement | null;
+    const fileInput = fileInputRef.current;
     if (fileInput) {
       fileInput.value = "";
     }
@@ -89,7 +96,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
   };
 
   const stopRecording = () => {
-    const mediaRecorder = mediaRecorderRef.current as MediaRecorder | null;
+    const mediaRecorder = mediaRecorderRef.current;
     if (mediaRecorder && isRecording) {
       mediaRecorder.stop();
       setIsRecording(false);
@@ -130,12 +137,6 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
     }
   };
 
-  const formatTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    return `${mins}:${secs.toString().padStart(2, "0")}`;
-  };
-
   return (
     <div className="space-y-4">
       {/* Recording and Upload Controls */}
@@ -168,7 +169,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
               </Button>
             </>
           )}
-          {!!isRecording && (
+          {isRecording && (
             <Button
               className="flex items-center gap-2"
               onClick={stopRecording}
@@ -179,7 +180,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
             </Button>
           )}
         </div>
-        {!!isRecording && (
+        {isRecording && (
           <div className="flex items-center gap-2 text-red-600">
             <div className="h-2 w-2 animate-pulse rounded-full bg-red-600" />
             <span>Grabando... {formatTime(recordingDuration)}</span>

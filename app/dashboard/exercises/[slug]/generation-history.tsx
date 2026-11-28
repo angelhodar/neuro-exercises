@@ -47,7 +47,7 @@ export function GenerationHistory({ generations }: GenerationHistoryProps) {
           <PopoverTitle>Versiones</PopoverTitle>
         </PopoverHeader>
         <div className="-mx-1 max-h-80 overflow-y-auto">
-          {[...completedGenerations].reverse().map((generation, index) => {
+          {completedGenerations.toReversed().map((generation, index) => {
             const versionNumber = completedGenerations.length - index;
             const isActive = generation.id === activeId;
 
@@ -62,9 +62,9 @@ export function GenerationHistory({ generations }: GenerationHistoryProps) {
                 onClick={() => {
                   // If clicking the latest generation, clear the param (default behavior)
                   if (generation.id === completedGenerations.at(-1)?.id) {
-                    setGen(null);
+                    void setGen(null);
                   } else {
-                    setGen(generation.id);
+                    void setGen(generation.id);
                   }
                 }}
                 type="button"

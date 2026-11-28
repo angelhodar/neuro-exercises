@@ -97,14 +97,14 @@ export function SandboxProvider({
     if (prevGen.current === undefined) {
       prevGen.current = gen;
       if (hasCompletedGeneration) {
-        initializePreview();
+        void initializePreview();
       }
       return;
     }
 
     if (gen !== prevGen.current) {
       prevGen.current = gen;
-      initializePreview();
+      void initializePreview();
     }
   }, [gen, hasCompletedGeneration, initializePreview]);
 

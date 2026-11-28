@@ -10,13 +10,10 @@ function Slider({
   max = 100,
   ...props
 }: SliderPrimitive.Root.Props) {
-  let values = [min, max];
-  if (Array.isArray(defaultValue)) {
-    values = defaultValue;
-  }
-  if (Array.isArray(value)) {
-    values = value;
-  }
+  const defaultThumbCount = Array.isArray(defaultValue)
+    ? defaultValue.length
+    : 2;
+  const thumbCount = Array.isArray(value) ? value.length : defaultThumbCount;
 
   return (
     <SliderPrimitive.Root
@@ -39,7 +36,7 @@ function Slider({
             data-slot="slider-range"
           />
         </SliderPrimitive.Track>
-        {Array.from({ length: values.length }, (_, index) => (
+        {Array.from({ length: thumbCount }, (_, index) => (
           <SliderPrimitive.Thumb
             className="block size-4 shrink-0 select-none rounded-full border border-primary bg-white shadow-sm ring-ring/50 transition-[color,box-shadow] hover:ring-4 focus-visible:outline-hidden focus-visible:ring-4 disabled:pointer-events-none disabled:opacity-50"
             data-slot="slider-thumb"

@@ -69,7 +69,7 @@ export default function AddMemberButton({
         organizationId
       );
 
-      const error = result.error as string | undefined;
+      const { error } = result;
       if (error) {
         toast.error(`Error al agregar miembro: ${error}`);
         return;
@@ -144,7 +144,7 @@ export default function AddMemberButton({
                       <SelectContent>
                         <SelectItem value="member">Miembro</SelectItem>
                         <SelectItem value="admin">Administrador</SelectItem>
-                        {!!allowOwnerRole && (
+                        {allowOwnerRole && (
                           <SelectItem value="owner">Propietario</SelectItem>
                         )}
                       </SelectContent>

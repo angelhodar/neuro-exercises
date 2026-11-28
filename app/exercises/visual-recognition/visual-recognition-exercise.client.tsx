@@ -143,18 +143,18 @@ export function VisualRecognitionExerciseClient({
       return;
     }
 
-    const shuffledTargetImages = [...targetImages].sort(
+    const shuffledTargetImages = targetImages.toSorted(
       () => 0.5 - Math.random()
     );
     const correctImages = shuffledTargetImages.slice(0, correctImagesCount);
 
-    const distractorTags = tags.filter((t) => t !== targetTag);
+    const distractorTags = new Set(tags.filter((t) => t !== targetTag));
     const distractorImagesNeeded = imagesPerQuestion - correctImagesCount;
 
     const potentialDistractors = images.filter(
       (img) =>
         !img.tags.includes(targetTag) &&
-        img.tags.some((t) => distractorTags.includes(t))
+        img.tags.some((t) => distractorTags.has(t))
     );
 
     if (potentialDistractors.length < distractorImagesNeeded) {
@@ -169,7 +169,7 @@ export function VisualRecognitionExerciseClient({
       return;
     }
 
-    const shuffledDistractors = [...potentialDistractors].sort(
+    const shuffledDistractors = potentialDistractors.toSorted(
       () => 0.5 - Math.random()
     );
     const distractorImages = shuffledDistractors.slice(
@@ -177,7 +177,7 @@ export function VisualRecognitionExerciseClient({
       distractorImagesNeeded
     );
 
-    const allImages = [...correctImages, ...distractorImages].sort(
+    const allImages = [...correctImages, ...distractorImages].toSorted(
       () => 0.5 - Math.random()
     );
 
@@ -235,7 +235,7 @@ export function VisualRecognitionExerciseClient({
                 type="image"
               >
                 <MultimediaCardThumbnail />
-                {!!showImageNames && (
+                {showImageNames && (
                   <MultimediaCardTitle className="line-clamp-2 whitespace-normal text-center">
                     {image.name}
                   </MultimediaCardTitle>

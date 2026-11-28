@@ -23,15 +23,14 @@ interface GenerationDependencies {
 type GenerationSession = Pick<HarnessAgentSession, "detach" | "destroy">;
 
 function serializableResumeState(state: unknown) {
+  // oxlint-disable-next-line unicorn/prefer-structured-clone -- Match the JSON encoding of the persisted checkpoint.
   return JSON.parse(JSON.stringify(state)) as Record<string, unknown>;
 }
 
 // The agent may emit intermediate commentary between tool calls; the summary
 // is the last text block it produces.
 function summaryText(message: UIMessage) {
-  return (
-    message.parts.filter((part) => part.type === "text").at(-1)?.text ?? ""
-  );
+  return message.parts.findLast((part) => part.type === "text")?.text ?? "";
 }
 
 export function createGenerationLifecycle(

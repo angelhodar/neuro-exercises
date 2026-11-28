@@ -186,6 +186,6 @@ export function getRandomWordsBySyllableCount(
     return [];
   }
 
-  const shuffled = [...words].sort(() => 0.5 - Math.random());
+  const shuffled = words.toSorted(() => 0.5 - Math.random());
   return shuffled.slice(0, Math.min(quantity, words.length));
 }

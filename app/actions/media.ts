@@ -79,7 +79,7 @@ async function generateOptimizedImage(
     throw new Error("Error generating image");
   }
 
-  return optimizeImage(Buffer.from(image.uint8Array));
+  return await optimizeImage(Buffer.from(image.uint8Array));
 }
 
 async function uploadAndInsertMedia(
@@ -124,7 +124,7 @@ export async function getMedias(searchTerm?: string, limit = 20, offset = 0) {
     ? sql<number>`1 - (${cosineDistance(medias.embedding, queryEmbedding)})`
     : null;
 
-  return db
+  return await db
     .select({ ...columns, ...(similarity ? { similarity } : {}) })
     .from(medias)
     .where(similarity ? gt(similarity, 0.3) : undefined)

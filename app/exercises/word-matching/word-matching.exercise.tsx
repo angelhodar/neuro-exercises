@@ -141,6 +141,7 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
     );
 
     questionStartTime.current = performance.now();
+    // oxlint-disable-next-line react/set-state-in-effect -- Generate fresh randomized columns after commit without randomizing during render.
     setQuestionState({
       currentStep: 0,
       feedbackState: "none",

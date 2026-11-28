@@ -47,12 +47,15 @@ export function createGenerationLifecycle(
 ) {
   // Keep session and heartbeat ownership local to this generation request.
   let session: GenerationSession | null = null;
+  async function refreshHeartbeat() {
+    try {
+      await dependencies.refreshLock(exerciseId, generationId);
+    } catch (error) {
+      console.error("Error refreshing workspace lock:", error);
+    }
+  }
   const heartbeat = setInterval(() => {
-    dependencies
-      .refreshLock(exerciseId, generationId)
-      .catch((error: unknown) =>
-        console.error("Error refreshing workspace lock:", error)
-      );
+    void refreshHeartbeat();
   }, 60_000);
 
   function stopHeartbeat() {

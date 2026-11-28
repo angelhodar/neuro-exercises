@@ -8,6 +8,13 @@ export default defineConfig({
   extends: [core, react, next],
   ignorePatterns: core.ignorePatterns,
   options: { typeAware: true },
+  overrides: [
+    {
+      // CLI entry points attach a rejection handler to their top-level task.
+      files: ["scripts/*.ts", "tests/support/run-*.ts"],
+      rules: { "promise/prefer-await-to-callbacks": "off" },
+    },
+  ],
   rules: {
     "jsx-a11y/label-has-associated-control": [
       "error",
@@ -47,9 +54,8 @@ export default defineConfig({
     "no-use-before-define": ["error", { functions: false }],
     "react/jsx-handler-names": "off",
 
-    // Keep callback APIs readable. Returning an
-    // existing promise or forwarding a setter does not require another wrapper.
-    "promise/prefer-await-to-callbacks": "off",
+    // Returning an existing promise or forwarding a setter does not require
+    // another wrapper.
     "typescript/consistent-return": "off",
     "typescript/no-confusing-void-expression": "off",
     "typescript/promise-function-async": "off",
@@ -65,9 +71,7 @@ export default defineConfig({
     // Context memoization is a performance decision for each provider.
     "react/jsx-no-constructed-context-values": "off",
 
-    // Follow-up refactors: exercise reset timing and assertions at dynamic
-    // data and module boundaries.
-    "react/set-state-in-effect": "off",
+    // Follow-up refactors: assertions at dynamic data and module boundaries.
     "typescript/no-unsafe-type-assertion": "off",
   },
 });

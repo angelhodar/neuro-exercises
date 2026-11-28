@@ -25,7 +25,6 @@ interface QuestionState {
   correctImageIds: string[];
   displayedImages: ImageData[];
   isAnswerSubmitted: boolean;
-  pendingResult: VisualRecognitionQuestionResult | null;
   selectedImageIds: string[];
   targetTag: string | null;
 }
@@ -47,7 +46,6 @@ export function VisualRecognitionExerciseClient({
     correctImageIds: [],
     displayedImages: [],
     isAnswerSubmitted: false,
-    pendingResult: null,
     selectedImageIds: [],
     targetTag: null,
   });
@@ -73,21 +71,20 @@ export function VisualRecognitionExerciseClient({
 
       // Create result immediately
       const now = Date.now();
-      const result = {
+      const result: VisualRecognitionQuestionResult = {
         correctImages: questionState.correctImageIds,
         selectedImages: updatedSelected,
         targetTag: questionState.targetTag ?? "",
         timeExpired: false,
         timeSpent: now - (questionStartTime.current ?? now),
-      } as VisualRecognitionQuestionResult;
+      };
 
-      // Update state with result and submitted flag
       setQuestionState((prev) => ({
         ...prev,
         isAnswerSubmitted: true,
-        pendingResult: result,
         selectedImageIds: updatedSelected,
       }));
+      addResult(result);
     } else {
       // Just update selected images
       setQuestionState((prev) => ({
@@ -96,17 +93,6 @@ export function VisualRecognitionExerciseClient({
       }));
     }
   }
-
-  // Process pending results
-  useEffect(() => {
-    if (questionState.pendingResult) {
-      addResult(questionState.pendingResult);
-      setQuestionState((prev) => ({
-        ...prev,
-        pendingResult: null,
-      }));
-    }
-  }, [questionState.pendingResult, addResult]);
 
   // Setup question when question changes
   // currentQuestionIndex intentionally triggers a reset.
@@ -118,11 +104,11 @@ export function VisualRecognitionExerciseClient({
       console.error(
         "No se pudieron generar las preguntas. Verifica la configuracion y las imagenes disponibles."
       );
+      // oxlint-disable-next-line react/set-state-in-effect -- Publish the client-generated trial or its error after commit, without randomizing during render.
       setQuestionState({
         correctImageIds: [],
         displayedImages: [],
         isAnswerSubmitted: false,
-        pendingResult: null,
         selectedImageIds: [],
         targetTag: "Error",
       });
@@ -137,7 +123,6 @@ export function VisualRecognitionExerciseClient({
         correctImageIds: [],
         displayedImages: [],
         isAnswerSubmitted: false,
-        pendingResult: null,
         selectedImageIds: [],
         targetTag: "Error",
       });
@@ -163,7 +148,6 @@ export function VisualRecognitionExerciseClient({
         correctImageIds: [],
         displayedImages: [],
         isAnswerSubmitted: false,
-        pendingResult: null,
         selectedImageIds: [],
         targetTag: "Error",
       });
@@ -186,7 +170,6 @@ export function VisualRecognitionExerciseClient({
       correctImageIds: correctImages.map((img) => img.id),
       displayedImages: allImages,
       isAnswerSubmitted: false,
-      pendingResult: null,
       selectedImageIds: [],
       targetTag,
     });

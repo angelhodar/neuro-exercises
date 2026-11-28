@@ -34,27 +34,37 @@ export default function FloatingBottomBar() {
   } = useExerciseExecution();
 
   const [isExpanded, setIsExpanded] = useState(false);
+  const showTimer = exerciseState === "executing" && timeLimitSeconds > 0;
   const [timeRemaining, setTimeRemaining] = useState(timeLimitSeconds);
+  const [timerInputs, setTimerInputs] = useState({
+    showTimer,
+    timeLimitSeconds,
+  });
 
-  // Timer effect
-  useEffect(() => {
-    if (exerciseState === "executing" && timeLimitSeconds > 0) {
-      setTimeRemaining(timeLimitSeconds);
-
-      const interval = setInterval(() => {
-        setTimeRemaining((prev) => {
-          if (prev <= 1) {
-            clearInterval(interval);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-
-      return () => clearInterval(interval);
-    }
+  if (
+    timerInputs.showTimer !== showTimer ||
+    timerInputs.timeLimitSeconds !== timeLimitSeconds
+  ) {
+    setTimerInputs({ showTimer, timeLimitSeconds });
     setTimeRemaining(timeLimitSeconds);
-  }, [exerciseState, timeLimitSeconds]);
+  }
+
+  useEffect(() => {
+    if (!showTimer) {
+      return;
+    }
+
+    let remaining = timeLimitSeconds;
+    const interval = setInterval(() => {
+      remaining = Math.max(0, remaining - 1);
+      setTimeRemaining(remaining);
+      if (remaining === 0) {
+        clearInterval(interval);
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [showTimer, timeLimitSeconds]);
 
   if (exerciseState === "finished") {
     return null;
@@ -63,11 +73,8 @@ export default function FloatingBottomBar() {
   // Calculate progress based on end condition type
   const progressPercentage =
     endConditionType === "time"
-      ? ((timeLimitSeconds - timeRemaining) / timeLimitSeconds) * 100
+      ? ((timeLimitSeconds - timeRemaining) / (timeLimitSeconds || 1)) * 100
       : (currentQuestionIndex / totalQuestions) * 100;
-
-  const showTimer = exerciseState === "executing" && timeLimitSeconds > 0;
-  const _isTimeBased = endConditionType === "time";
 
   return (
     <div className="pointer-events-none fixed inset-0">

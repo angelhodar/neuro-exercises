@@ -97,6 +97,7 @@ export function SandboxProvider({
     if (prevGen.current === undefined) {
       prevGen.current = gen;
       if (hasCompletedGeneration) {
+        // oxlint-disable-next-line react/set-state-in-effect -- Synchronizing the URL with a remote preview also starts its loading state.
         void initializePreview();
       }
       return;

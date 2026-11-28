@@ -100,6 +100,7 @@ export function Exercise({ config }: SyllablesExerciseProps) {
     }
 
     questionStartTime.current = Date.now();
+    // oxlint-disable-next-line react/set-state-in-effect -- Generate a fresh shuffled trial after commit without randomizing during render.
     setQuestionState({
       currentWord: word,
       scrambledSyllables: scrambled,

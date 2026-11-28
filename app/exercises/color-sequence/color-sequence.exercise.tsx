@@ -135,6 +135,7 @@ export function Exercise({ config }: ColorSequenceExerciseProps) {
       seq.push(Math.floor(Math.random() * numCells));
     }
 
+    // oxlint-disable-next-line react/set-state-in-effect -- Publish the random sequence before the playback timers begin.
     setQuestionState((prev) => ({
       ...prev,
       isPlaying: true,

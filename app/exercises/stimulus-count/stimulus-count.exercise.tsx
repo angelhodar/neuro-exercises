@@ -56,6 +56,7 @@ export function Exercise({ config }: StimulusCountExerciseProps) {
       shape: shapes[Math.floor(Math.random() * shapes.length)],
     }));
 
+    // oxlint-disable-next-line react/set-state-in-effect -- Generate a fresh randomized trial after commit without randomizing during render.
     setQuestionState({
       questionStart: Date.now(),
       stimuli: newStimuli,

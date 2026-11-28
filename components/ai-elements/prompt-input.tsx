@@ -725,7 +725,8 @@ export const PromptInput = ({
         ? controller.textInput.value
         : (() => {
             const formData = new FormData(form);
-            return (formData.get("message") as string) || "";
+            const message = formData.get("message");
+            return typeof message === "string" ? message : "";
           })();
 
       // Reset form immediately after capturing text to avoid race condition
@@ -860,10 +861,11 @@ export const PromptInputTextarea = ({
 
         // Check if the submit button is disabled before submitting
         const { form } = e.currentTarget;
-        const submitButton = form?.querySelector(
-          'button[type="submit"]'
-        ) as HTMLButtonElement | null;
-        if (submitButton?.disabled) {
+        const submitButton = form?.querySelector('button[type="submit"]');
+        if (
+          submitButton instanceof HTMLButtonElement &&
+          submitButton.disabled
+        ) {
           return;
         }
 
@@ -1111,13 +1113,15 @@ export const PromptInputSubmit = ({
     Icon = <XIcon className="size-4" />;
   }
 
-  const handleClick: NonNullable<typeof onClick> = useCallback(
-    (e) => {
+  const handleClick = useCallback(
+    async (e: Parameters<NonNullable<typeof onClick>>[0]) => {
       if (isGenerating && onStop) {
         e.preventDefault();
-        onStop()?.catch((error: unknown) => {
+        try {
+          await onStop();
+        } catch (error) {
           console.error("Could not stop the chat request", error);
-        });
+        }
         return;
       }
       onClick?.(e);

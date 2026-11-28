@@ -4,6 +4,16 @@ import { Maximize, Minimize } from "lucide-react";
 import { useEffect, useState } from "react";
 import { FloatingBarButton } from "./exercise-floating-bar-button";
 
+async function exitFullscreenOnUnmount() {
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+    }
+  } catch (error) {
+    console.error("Error exiting fullscreen on unmount:", error);
+  }
+}
+
 export function ExerciseFullscreenButton() {
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -30,20 +40,11 @@ export function ExerciseFullscreenButton() {
     };
 
     document.addEventListener("fullscreenchange", onFullscreenChange);
-    return () =>
+    return () => {
       document.removeEventListener("fullscreenchange", onFullscreenChange);
+      void exitFullscreenOnUnmount();
+    };
   }, []);
-
-  useEffect(
-    () => () => {
-      if (document.fullscreenElement) {
-        document.exitFullscreen().catch((error: unknown) => {
-          console.error("Error exiting fullscreen on unmount:", error);
-        });
-      }
-    },
-    []
-  );
 
   return (
     <FloatingBarButton onClick={handleToggleFullscreen}>

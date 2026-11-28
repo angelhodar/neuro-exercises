@@ -137,7 +137,7 @@ export default function MediaSelector(props: MediaSelectorProps) {
                           type="image"
                         >
                           <MultimediaCardThumbnail />
-                          <MultimediaCardTitle className="whitespace-normal text-center text-lg">
+                          <MultimediaCardTitle className="text-center text-lg whitespace-normal">
                             {media.name}
                           </MultimediaCardTitle>
                         </MultimediaCard>

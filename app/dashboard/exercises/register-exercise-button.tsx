@@ -96,7 +96,7 @@ export default function RegisterExerciseButton({
       <DialogContent className="sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>Registrar ejercicio existente</DialogTitle>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             Registra en la base de datos un ejercicio que ya tiene código
             implementado.
           </p>
@@ -192,7 +192,7 @@ export default function RegisterExerciseButton({
                 <FormLabel className="text-base">
                   Miniatura (opcional)
                 </FormLabel>
-                <p className="mb-4 text-muted-foreground text-sm">
+                <p className="mb-4 text-sm text-muted-foreground">
                   Elige si quieres generar una miniatura con IA o subir tu
                   propia imagen
                 </p>
@@ -220,7 +220,7 @@ export default function RegisterExerciseButton({
                             />
                           </FormControl>
                           <FormMessage />
-                          <p className="text-muted-foreground text-xs">
+                          <p className="text-xs text-muted-foreground">
                             Describe en inglés los elementos visuales que
                             quieres en la miniatura
                           </p>
@@ -245,7 +245,7 @@ export default function RegisterExerciseButton({
                             />
                           </FormControl>
                           <FormMessage />
-                          <p className="text-muted-foreground text-xs">
+                          <p className="text-xs text-muted-foreground">
                             Sube una imagen JPG, PNG o similar para usar como
                             miniatura
                           </p>
@@ -256,7 +256,7 @@ export default function RegisterExerciseButton({
                 </Tabs>
               </div>
 
-              {!!error && <div className="text-red-500 text-sm">{error}</div>}
+              {!!error && <div className="text-sm text-red-500">{error}</div>}
 
               <DialogFooter>
                 <Button
@@ -273,7 +273,7 @@ export default function RegisterExerciseButton({
             </form>
           </Form>
         ) : (
-          <p className="py-4 text-muted-foreground text-sm">
+          <p className="py-4 text-sm text-muted-foreground">
             Todos los ejercicios con código ya están registrados en la base de
             datos.
           </p>

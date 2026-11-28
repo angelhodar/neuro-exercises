@@ -19,6 +19,8 @@ export default defineConfig({
     partitionByNewline: true,
   },
   sortPackageJson: false,
-  // Adopt Tailwind class sorting separately from the tooling migration.
-  sortTailwindcss: false,
+  sortTailwindcss: {
+    ...ultracite.sortTailwindcss,
+    stylesheet: "./app/globals.css",
+  },
 });

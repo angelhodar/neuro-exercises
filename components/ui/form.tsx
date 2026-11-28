@@ -145,7 +145,7 @@ const FormDescription = ({
 
   return (
     <p
-      className={cn("text-muted-foreground text-sm", className)}
+      className={cn("text-sm text-muted-foreground", className)}
       id={formDescriptionId}
       ref={ref}
       {...props}
@@ -171,7 +171,7 @@ const FormMessage = ({
 
   return (
     <p
-      className={cn("font-medium text-destructive text-sm", className)}
+      className={cn("text-sm font-medium text-destructive", className)}
       id={formMessageId}
       ref={ref}
       {...props}

@@ -62,7 +62,7 @@ const MediaFile = ({
 };
 
 const AddMediaButton = ({ onClick }: { onClick: () => void }) => (
-  <div className="relative flex aspect-square items-center justify-center rounded-md border-2 border-muted-foreground/25 border-dashed bg-transparent">
+  <div className="relative flex aspect-square items-center justify-center rounded-md border-2 border-dashed border-muted-foreground/25 bg-transparent">
     <Button onClick={onClick} type="button" variant="outline">
       <PlusIcon />
     </Button>
@@ -88,7 +88,7 @@ export default function FileMediaSelector({
     <div className="flex w-full flex-col">
       <div
         className={cn(
-          "relative flex flex-col items-center not-data-[files]:justify-center overflow-hidden rounded-xl border border-dashed transition-colors has-[input:focus]:ring-[3px] has-[input:focus]:ring-ring/50 data-[dragging=true]:bg-accent/50",
+          "relative flex flex-col items-center overflow-hidden rounded-xl border border-dashed transition-colors not-data-[files]:justify-center has-[input:focus]:ring-[3px] has-[input:focus]:ring-ring/50 data-[dragging=true]:bg-accent/50",
           compact ? "p-2" : "min-h-52 p-4",
           className ?? "border-input has-[input:focus]:border-ring"
         )}

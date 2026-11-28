@@ -236,7 +236,7 @@ export function VisualRecognitionExerciseClient({
               >
                 <MultimediaCardThumbnail />
                 {showImageNames && (
-                  <MultimediaCardTitle className="line-clamp-2 whitespace-normal text-center">
+                  <MultimediaCardTitle className="line-clamp-2 text-center whitespace-normal">
                     {image.name}
                   </MultimediaCardTitle>
                 )}

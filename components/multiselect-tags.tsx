@@ -102,7 +102,7 @@ export default function MultiSelectTags({
           </div>
         )}
         {!!error && (
-          <div className="py-2 text-center text-destructive text-sm">
+          <div className="py-2 text-center text-sm text-destructive">
             Error al buscar etiquetas
           </div>
         )}

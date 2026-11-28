@@ -57,7 +57,7 @@ function ImagePreview({
       <div className="flex size-full items-center justify-center rounded-lg border border-dashed">
         <div className="flex flex-col items-center gap-3">
           <Skeleton className="size-48 rounded-lg" />
-          <div className="flex items-center gap-2 text-muted-foreground text-sm">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" />
             <span>Generando imagen...</span>
           </div>
@@ -229,7 +229,7 @@ export default function CreateMediaWithAI({
                       <MessageScrollerItem messageId="empty">
                         <div className="flex size-full flex-col items-center justify-center gap-3 p-8 text-center">
                           <ImageIcon className="size-8 text-muted-foreground" />
-                          <p className="text-muted-foreground text-sm">
+                          <p className="text-sm text-muted-foreground">
                             {sourceMedia
                               ? "Indica qué cambios quieres hacer sobre la imagen original"
                               : "Escribe un prompt para generar tu primera imagen"}

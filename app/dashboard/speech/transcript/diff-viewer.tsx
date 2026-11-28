@@ -46,7 +46,7 @@ export function DiffViewer({ diffWords }: DiffViewerProps) {
       <div className="flex flex-wrap gap-1">
         {diffWords.map((word) => (
           <span
-            className={`rounded px-1 py-0.5 font-medium text-sm ${getWordStyle(word.type)}`}
+            className={`rounded px-1 py-0.5 text-sm font-medium ${getWordStyle(word.type)}`}
             key={`${word.text}-${word.type}`}
             title={getWordLabel(word.type)}
           >

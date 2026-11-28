@@ -83,7 +83,7 @@ export default async function PatientDetailPage({
         <TabsContent value="sessions">
           <div className="mt-4 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-lg">Sesiones</h3>
+              <h3 className="text-lg font-semibold">Sesiones</h3>
               <CreateSessionButton patientId={patient.id} />
             </div>
             <Table>
@@ -154,7 +154,7 @@ export default async function PatientDetailPage({
         <TabsContent value="tests">
           <div className="mt-4 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-lg">Tests</h3>
+              <h3 className="text-lg font-semibold">Tests</h3>
               <CreateTestButton patientId={patient.id} />
             </div>
             <Table>

@@ -168,7 +168,7 @@ export default function CreateLinkButton({
                 </FormItem>
               )}
             />
-            {!!error && <div className="text-red-500 text-sm">{error}</div>}
+            {!!error && <div className="text-sm text-red-500">{error}</div>}
             <DialogFooter>
               <Button className="w-full" disabled={isSubmitting} type="submit">
                 {isSubmitting ? "Creando..." : "Crear enlace"}

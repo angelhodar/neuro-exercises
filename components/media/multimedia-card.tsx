@@ -213,7 +213,7 @@ function MultimediaCardTitle({
 }: React.ComponentProps<"p">) {
   return (
     <p
-      className={cn("truncate px-3 pt-2 pb-2 font-medium text-sm", className)}
+      className={cn("truncate px-3 pt-2 pb-2 text-sm font-medium", className)}
       data-slot="multimedia-card-title"
       {...props}
     />

@@ -25,21 +25,21 @@ const Step: FC<StepProps> = ({ title, description, isCompleted, isActive }) => (
         {isCompleted ? (
           <Check className="h-4 w-4" />
         ) : (
-          <span className="font-medium text-sm">{title[0]}</span>
+          <span className="text-sm font-medium">{title[0]}</span>
         )}
       </div>
     </div>
     <div className="ml-4">
       <p
         className={cn(
-          "font-medium text-sm",
+          "text-sm font-medium",
           isActive || isCompleted ? "text-foreground" : "text-muted-foreground"
         )}
       >
         {title}
       </p>
       {!!description && (
-        <p className="text-muted-foreground text-sm">{description}</p>
+        <p className="text-sm text-muted-foreground">{description}</p>
       )}
     </div>
   </div>

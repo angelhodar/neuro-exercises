@@ -111,7 +111,7 @@ export function OddOneOutExerciseClient({
                 type="image"
               >
                 <MultimediaCardThumbnail />
-                <MultimediaCardTitle className="line-clamp-2 whitespace-normal text-center">
+                <MultimediaCardTitle className="line-clamp-2 text-center whitespace-normal">
                   {media.name}
                 </MultimediaCardTitle>
               </MultimediaCard>

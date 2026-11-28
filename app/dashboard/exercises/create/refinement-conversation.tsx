@@ -57,7 +57,7 @@ function ToolPart({
   const { answerQuestion } = useExerciseCreationActions();
   if (part.state === "input-streaming") {
     return (
-      <div className="flex items-center gap-2 rounded-lg border bg-white p-4 text-muted-foreground text-sm">
+      <div className="flex items-center gap-2 rounded-lg border bg-white p-4 text-sm text-muted-foreground">
         <Loader2 className="size-4 animate-spin" />
         Preparando la siguiente propuesta...
       </div>
@@ -106,7 +106,7 @@ function ToolPart({
   }
   if (part.state === "output-error") {
     return (
-      <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700 text-sm">
+      <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
         {part.errorText}
       </div>
     );
@@ -125,7 +125,7 @@ function AssistantPart({
 }) {
   if (part.type === "text") {
     return part.text.trim() ? (
-      <p className="whitespace-pre-wrap text-muted-foreground text-sm">
+      <p className="text-sm whitespace-pre-wrap text-muted-foreground">
         {part.text}
       </p>
     ) : null;
@@ -191,7 +191,7 @@ function BriefRevisionInput() {
             />
           </PromptInputBody>
           <PromptInputFooter>
-            <p className="text-muted-foreground text-xs">
+            <p className="text-xs text-muted-foreground">
               {creating
                 ? "Creando el ejercicio con esta especificación."
                 : "El documento se actualizará con tu mensaje."}
@@ -284,7 +284,7 @@ export function RefinementConversation() {
               })}
               {busy ? (
                 <MessageScrollerItem messageId="streaming-status">
-                  <div className="flex items-center gap-3 rounded-xl border border-blue-100 bg-blue-50/60 p-4 text-blue-800 text-sm">
+                  <div className="flex items-center gap-3 rounded-xl border border-blue-100 bg-blue-50/60 p-4 text-sm text-blue-800">
                     <Loader2 className="size-4 animate-spin" />
                     Revisando los requisitos...
                   </div>
@@ -293,7 +293,7 @@ export function RefinementConversation() {
               {error ? (
                 <MessageScrollerItem messageId="error">
                   <div
-                    className="flex items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700 text-sm"
+                    className="flex items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
                     role="alert"
                   >
                     <span>No se pudo continuar: {error.message}</span>

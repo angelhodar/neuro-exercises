@@ -1236,7 +1236,7 @@ export const PromptInputTabLabel = ({
   // oxlint-disable-next-line jsx-a11y/heading-has-content -- Consumers provide the heading content through props.
   <h3
     className={cn(
-      "mb-2 px-3 font-medium text-muted-foreground text-xs",
+      "mb-2 px-3 text-xs font-medium text-muted-foreground",
       className
     )}
     {...props}

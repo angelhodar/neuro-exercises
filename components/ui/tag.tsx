@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 const tagVariants = cva(
-  "flex h-[calc(var(--spacing)*5.5)] w-fit items-center justify-center gap-1 whitespace-nowrap rounded-sm px-1.5 font-medium text-sm",
+  "flex h-[calc(var(--spacing)*5.5)] w-fit items-center justify-center gap-1 rounded-sm px-1.5 text-sm font-medium whitespace-nowrap",
   {
     defaultVariants: {
       variant: "default",

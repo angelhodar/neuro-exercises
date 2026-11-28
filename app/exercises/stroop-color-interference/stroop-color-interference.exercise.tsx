@@ -93,7 +93,7 @@ export function Exercise({ config }: StroopColorInterferenceExerciseProps) {
     <div className="flex h-full w-full flex-col items-center justify-center p-8">
       <div className="mb-12 flex flex-grow items-center justify-center">
         <h1
-          className="font-bold text-6xl md:text-8xl"
+          className="text-6xl font-bold md:text-8xl"
           style={{ color: question.color.value }}
         >
           {question.word.name}

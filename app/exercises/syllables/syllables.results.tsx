@@ -118,7 +118,7 @@ export function Results({ results }: SyllablesResultsProps) {
                       <TCell>
                         <div>
                           <div className="font-medium">{result.targetWord}</div>
-                          <div className="text-muted-foreground text-sm">
+                          <div className="text-sm text-muted-foreground">
                             {result.targetSyllables.join(" - ")}
                           </div>
                         </div>

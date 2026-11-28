@@ -75,7 +75,7 @@ export default async function SpeechTranscriptionsPage() {
                       <Tooltip>
                         <TooltipTrigger
                           render={
-                            <div className="max-w-xs truncate text-muted-foreground text-sm" />
+                            <div className="max-w-xs truncate text-sm text-muted-foreground" />
                           }
                         >
                           {transcription.referenceText.referenceText}

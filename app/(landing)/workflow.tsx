@@ -26,7 +26,7 @@ function WorkflowStep({ step, icon: Icon, children }: WorkflowStepProps) {
         </div>
       </div>
 
-      <div className="mb-4 font-bold font-mono text-2xl text-blue-400">
+      <div className="mb-4 font-mono text-2xl font-bold text-blue-400">
         {step}
       </div>
 
@@ -37,13 +37,13 @@ function WorkflowStep({ step, icon: Icon, children }: WorkflowStepProps) {
 
 function WorkflowStepTitle({ children }: PropsWithChildren) {
   return (
-    <h3 className="mb-4 font-semibold text-slate-900 text-xl">{children}</h3>
+    <h3 className="mb-4 text-xl font-semibold text-slate-900">{children}</h3>
   );
 }
 
 function WorkflowStepDescription({ children }: PropsWithChildren) {
   return (
-    <p className="mb-6 text-base text-slate-500 leading-relaxed">{children}</p>
+    <p className="mb-6 text-base leading-relaxed text-slate-500">{children}</p>
   );
 }
 
@@ -58,10 +58,10 @@ export default function WorkflowSection() {
           viewport={{ once: true }}
           whileInView={{ opacity: 1, y: 0 }}
         >
-          <div className="mb-4 inline-block rounded-full border border-blue-200 bg-blue-50 px-3 py-1 font-mono text-blue-500 text-xs uppercase tracking-widest">
+          <div className="mb-4 inline-block rounded-full border border-blue-200 bg-blue-50 px-3 py-1 font-mono text-xs tracking-widest text-blue-500 uppercase">
             Cómo funciona
           </div>
-          <h2 className="font-(family-name:--font-display) mb-4 font-bold text-3xl text-slate-900 sm:text-4xl md:text-5xl lg:text-6xl">
+          <h2 className="mb-4 font-(family-name:--font-display) text-3xl font-bold text-slate-900 sm:text-4xl md:text-5xl lg:text-6xl">
             De idea a terapia
             <br />
             <span className="text-blue-500">en tres pasos</span>

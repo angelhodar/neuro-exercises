@@ -40,16 +40,16 @@ export function Results({ results }: OddOneOutResultsProps) {
 
           <div className="grid gap-3">
             <div className="rounded-lg border p-4 text-center">
-              <p className="text-muted-foreground text-sm">Precisión</p>
-              <p className="font-semibold text-2xl tracking-tight">
+              <p className="text-sm text-muted-foreground">Precisión</p>
+              <p className="text-2xl font-semibold tracking-tight">
                 {accuracy.toFixed(0)}%
               </p>
             </div>
             <div className="rounded-lg border p-4 text-center">
-              <p className="text-muted-foreground text-sm">
+              <p className="text-sm text-muted-foreground">
                 Respuestas Correctas
               </p>
-              <p className="font-semibold text-2xl tracking-tight">
+              <p className="text-2xl font-semibold tracking-tight">
                 {correctAnswers} / {totalQuestions}
               </p>
             </div>

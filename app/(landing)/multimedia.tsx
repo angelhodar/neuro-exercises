@@ -51,7 +51,7 @@ function MultimediaFeatureTitle({ children }: PropsWithChildren) {
 }
 
 function MultimediaFeatureDescription({ children }: PropsWithChildren) {
-  return <p className="text-base text-slate-500 leading-relaxed">{children}</p>;
+  return <p className="text-base leading-relaxed text-slate-500">{children}</p>;
 }
 
 interface MockupThumbnailProps {
@@ -78,10 +78,10 @@ function MockupThumbnail({
 
 function MockupPanel({ children }: PropsWithChildren) {
   return (
-    <div className="relative rounded-2xl border border-slate-200 bg-white p-5 shadow-slate-100/80 shadow-xl">
+    <div className="relative rounded-2xl border border-slate-200 bg-white p-5 shadow-xl shadow-slate-100/80">
       <div className="mb-4 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
         <Search className="h-4 w-4 shrink-0 text-slate-400" />
-        <span className="flex-1 text-slate-400 text-sm">
+        <span className="flex-1 text-sm text-slate-400">
           Buscar: &quot;animales domésticos con fondo blanco&quot;
         </span>
         <span className="rounded-full bg-blue-500 px-2 py-0.5 font-mono text-[10px] text-white">
@@ -94,11 +94,11 @@ function MockupPanel({ children }: PropsWithChildren) {
       <div className="absolute -right-4 -bottom-4 hidden w-52 rounded-xl border border-indigo-100 bg-white p-3 shadow-lg sm:block">
         <div className="mb-1.5 flex items-center gap-1.5">
           <Edit3 className="h-3.5 w-3.5 text-indigo-500" />
-          <span className="font-mono text-[10px] text-indigo-500 uppercase tracking-widest">
+          <span className="font-mono text-[10px] tracking-widest text-indigo-500 uppercase">
             Editando
           </span>
         </div>
-        <p className="text-slate-600 text-xs leading-relaxed">
+        <p className="text-xs leading-relaxed text-slate-600">
           &quot;Cambia el fondo a un jardín y añade un perro&quot;
         </p>
         <div className="mt-2 h-1 rounded-full bg-slate-100">
@@ -123,15 +123,15 @@ export default function MultimediaSection() {
             viewport={{ once: true }}
             whileInView={{ opacity: 1, x: 0 }}
           >
-            <div className="mb-4 inline-block rounded-full border border-blue-200 bg-blue-50 px-3 py-1 font-mono text-blue-500 text-xs uppercase tracking-widest">
+            <div className="mb-4 inline-block rounded-full border border-blue-200 bg-blue-50 px-3 py-1 font-mono text-xs tracking-widest text-blue-500 uppercase">
               Multimedia
             </div>
-            <h2 className="font-(family-name:--font-display) mb-4 font-bold text-3xl text-slate-900 leading-tight sm:text-4xl md:text-5xl lg:text-6xl">
+            <h2 className="mb-4 font-(family-name:--font-display) text-3xl leading-tight font-bold text-slate-900 sm:text-4xl md:text-5xl lg:text-6xl">
               Todo el contenido
               <br />
               <span className="text-blue-500">que necesitas</span>
             </h2>
-            <p className="mb-10 text-slate-600 text-xl leading-relaxed">
+            <p className="mb-10 text-xl leading-relaxed text-slate-600">
               Una biblioteca multimedia integrada donde generas, buscas y editas
               el contenido visual de tus ejercicios sin salir de la plataforma.
             </p>

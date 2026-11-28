@@ -39,7 +39,7 @@ function ColorCell({
     <button
       className={`relative aspect-square w-full rounded-md transition-transform active:scale-95 ${colorClass} ${
         isHighlighted
-          ? "outline outline-4 outline-black outline-offset-[-4px] ring-0"
+          ? "ring-0 outline outline-4 outline-offset-[-4px] outline-black"
           : ""
       }`}
       disabled={disabled}

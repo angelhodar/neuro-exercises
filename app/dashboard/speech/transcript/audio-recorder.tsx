@@ -196,7 +196,7 @@ export const AudioRecorder: React.FC<AudioRecorderProps> = ({
             {fileName ? `Archivo: ${fileName}` : "Audio grabado correctamente"}
           </div>
           <div className="space-y-2">
-            <span className="text-muted-foreground text-sm">
+            <span className="text-sm text-muted-foreground">
               Escucha tu audio antes de transcribir:
             </span>
             {audioUrl && (

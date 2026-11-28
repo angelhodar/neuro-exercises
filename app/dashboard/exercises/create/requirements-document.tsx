@@ -22,7 +22,7 @@ export function RequirementsDocument({
   return (
     <section className="flex h-full min-h-0 flex-col bg-card">
       <div className="min-h-0 flex-1 overflow-y-auto p-6">
-        <div className="prose prose-sm prose-li:my-1 prose-h1:mt-0 prose-headings:mt-6 prose-headings:mb-2 max-w-none">
+        <div className="prose prose-sm max-w-none prose-headings:mt-6 prose-headings:mb-2 prose-h1:mt-0 prose-li:my-1">
           <Markdown remarkPlugins={[remarkGfm]}>
             {formatExerciseBrief(brief)}
           </Markdown>
@@ -41,12 +41,12 @@ export function ExerciseCreationControls() {
   return (
     <footer className="flex items-center justify-between gap-4 border-t p-4">
       {creationError ? (
-        <p className="text-destructive text-sm" role="alert">
+        <p className="text-sm text-destructive" role="alert">
           {creationError}
         </p>
       ) : (
         <p
-          className="text-muted-foreground text-sm"
+          className="text-sm text-muted-foreground"
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- This announces workflow status rather than a form result.
           role="status"
         >

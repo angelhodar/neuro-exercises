@@ -124,7 +124,7 @@ export function ExerciseConfigPresetSelector({
 
   return (
     <div className="space-y-2">
-      <span className="font-medium text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+      <span className="text-sm leading-none font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
         Configuraciones guardadas
       </span>
       <div className="mt-1 flex items-center gap-2">

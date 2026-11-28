@@ -56,7 +56,7 @@ function LandingExerciseCard({ exercise }: { exercise: Exercise }) {
           />
           {exercise.tags[0] ? (
             <Badge
-              className="absolute top-3 right-3 border-blue-300 bg-blue-50 p-3 text-blue-700 text-sm capitalize"
+              className="absolute top-3 right-3 border-blue-300 bg-blue-50 p-3 text-sm text-blue-700 capitalize"
               variant="outline"
             >
               {exercise.tags[0]}
@@ -65,7 +65,7 @@ function LandingExerciseCard({ exercise }: { exercise: Exercise }) {
         </ExerciseCardThumbnail>
 
         <div className="flex flex-1 flex-col p-5">
-          <h3 className="font-(family-name:--font-display) mb-3 font-bold text-slate-900 text-xl">
+          <h3 className="mb-3 font-(family-name:--font-display) text-xl font-bold text-slate-900">
             {exercise.displayName}
           </h3>
 
@@ -95,10 +95,10 @@ export default async function FeaturesSection() {
           viewport={{ once: true }}
           whileInView={{ opacity: 1, y: 0 }}
         >
-          <div className="mb-4 inline-block rounded-full border border-blue-200 bg-blue-50 px-3 py-1 font-mono text-blue-500 text-xs uppercase tracking-widest">
+          <div className="mb-4 inline-block rounded-full border border-blue-200 bg-blue-50 px-3 py-1 font-mono text-xs tracking-widest text-blue-500 uppercase">
             Ejercicios
           </div>
-          <h2 className="font-(family-name:--font-display) mb-4 font-bold text-3xl text-slate-900 leading-tight sm:text-4xl md:text-5xl lg:text-6xl">
+          <h2 className="mb-4 font-(family-name:--font-display) text-3xl leading-tight font-bold text-slate-900 sm:text-4xl md:text-5xl lg:text-6xl">
             Pruébalos ahora{" "}
             <span className="text-blue-500">sin registrarte</span>
           </h2>

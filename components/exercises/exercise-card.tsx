@@ -105,7 +105,7 @@ function ExerciseCardThumbnail({
     >
       <div className="text-center">
         <Play className="mx-auto h-8 w-8 text-primary/60" />
-        <p className="mt-2 text-muted-foreground text-sm">
+        <p className="mt-2 text-sm text-muted-foreground">
           Ejercicio interactivo
         </p>
       </div>
@@ -138,7 +138,7 @@ function ExerciseCardDescription({
 
   return (
     <CardContent className={cn("px-4", className)} {...props}>
-      <p className="line-clamp-2 text-muted-foreground text-sm">
+      <p className="line-clamp-2 text-sm text-muted-foreground">
         {exercise.description}
       </p>
     </CardContent>

@@ -107,10 +107,10 @@ export default function SpeechRecognitionClient() {
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="font-medium text-blue-600 text-sm">
+                      <p className="text-sm font-medium text-blue-600">
                         Precisión
                       </p>
-                      <p className="font-bold text-3xl text-blue-700">
+                      <p className="text-3xl font-bold text-blue-700">
                         {diffResult.accuracy.toFixed(2)}%
                       </p>
                     </div>
@@ -125,10 +125,10 @@ export default function SpeechRecognitionClient() {
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="font-medium text-green-600 text-sm">
+                      <p className="text-sm font-medium text-green-600">
                         Coincidencias
                       </p>
-                      <p className="font-bold text-3xl text-green-700">
+                      <p className="text-3xl font-bold text-green-700">
                         {diffResult.matches}
                       </p>
                     </div>
@@ -143,10 +143,10 @@ export default function SpeechRecognitionClient() {
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="font-medium text-red-600 text-sm">
+                      <p className="text-sm font-medium text-red-600">
                         Diferencias
                       </p>
-                      <p className="font-bold text-3xl text-red-700">
+                      <p className="text-3xl font-bold text-red-700">
                         {diffResult.differences}
                       </p>
                     </div>

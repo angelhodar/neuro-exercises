@@ -71,17 +71,17 @@ export function GenerationHistory({ generations }: GenerationHistoryProps) {
               >
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <div className="flex items-center gap-2">
-                    <span className="font-medium text-xs">
+                    <span className="text-xs font-medium">
                       v{versionNumber}
                     </span>
-                    <span className="text-gray-400 text-xs">
+                    <span className="text-xs text-gray-400">
                       {formatDistanceToNow(generation.createdAt, {
                         addSuffix: true,
                         locale: es,
                       })}
                     </span>
                   </div>
-                  <p className="line-clamp-3 whitespace-pre-wrap text-gray-500 text-xs">
+                  <p className="line-clamp-3 text-xs whitespace-pre-wrap text-gray-500">
                     {generation.prompt}
                   </p>
                 </div>

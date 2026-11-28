@@ -11,13 +11,13 @@ export default function LinkNotFound() {
           <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-red-100">
             <AlertCircle className="h-10 w-10 text-red-600" />
           </div>
-          <CardTitle className="font-bold text-2xl text-red-600">
+          <CardTitle className="text-2xl font-bold text-red-600">
             Enlace no encontrado
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-6 text-center">
           <div className="space-y-2">
-            <p className="text-gray-600 text-lg">
+            <p className="text-lg text-gray-600">
               No se pudo encontrar el enlace compartido que estás buscando.
             </p>
           </div>
@@ -27,7 +27,7 @@ export default function LinkNotFound() {
               <h3 className="mb-2 font-semibold text-blue-900">
                 Posibles causas:
               </h3>
-              <ul className="space-y-1 text-left text-blue-800 text-sm">
+              <ul className="space-y-1 text-left text-sm text-blue-800">
                 <li>• El enlace no existe</li>
                 <li>• El enlace ha sido eliminado</li>
               </ul>
@@ -52,8 +52,8 @@ export default function LinkNotFound() {
             </Button>
           </div>
 
-          <div className="border-gray-200 border-t pt-4">
-            <p className="text-gray-500 text-xs">
+          <div className="border-t border-gray-200 pt-4">
+            <p className="text-xs text-gray-500">
               Si crees que esto es un error, por favor{" "}
               <Link
                 className="text-blue-600 underline hover:text-blue-700"

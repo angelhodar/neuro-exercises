@@ -11,7 +11,7 @@ export function ExerciseHeader({ exercise, generations }: ExerciseHeaderProps) {
   return (
     <div className="bg-white/50 px-4 py-2 backdrop-blur-sm">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="truncate font-semibold text-gray-900 text-lg">
+        <h2 className="truncate text-lg font-semibold text-gray-900">
           {exercise.displayName}
         </h2>
         <div className="flex items-center space-x-3">

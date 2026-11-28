@@ -208,7 +208,7 @@ export default function CreateTemplateForm(props: CreateTemplateFormProps) {
               {/* Exercises Section */}
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <FormLabel className="font-semibold text-lg">
+                  <FormLabel className="text-lg font-semibold">
                     Ejercicios
                   </FormLabel>
                   <AddExerciseButton
@@ -274,7 +274,7 @@ export default function CreateTemplateForm(props: CreateTemplateFormProps) {
                 )}
 
                 {!!form.formState.errors.exercises && (
-                  <p className="font-medium text-destructive text-sm">
+                  <p className="text-sm font-medium text-destructive">
                     {form.formState.errors.exercises.message}
                   </p>
                 )}

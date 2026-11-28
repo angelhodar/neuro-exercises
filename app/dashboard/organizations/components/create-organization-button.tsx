@@ -114,7 +114,7 @@ export default function CreateOrganizationButton() {
                       />
                     </FormControl>
                     <FormMessage />
-                    <p className="text-muted-foreground text-sm">
+                    <p className="text-sm text-muted-foreground">
                       Si no se especifica, se generará automáticamente a partir
                       del nombre.
                     </p>

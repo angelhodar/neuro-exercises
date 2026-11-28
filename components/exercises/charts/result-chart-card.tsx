@@ -38,8 +38,8 @@ export function StatRow({ items }: { items: StatItem[] }) {
     >
       {items.map((item) => (
         <div className="p-4" key={item.label}>
-          <p className="text-muted-foreground text-sm">{item.label}</p>
-          <p className="font-semibold text-2xl tracking-tight">{item.value}</p>
+          <p className="text-sm text-muted-foreground">{item.label}</p>
+          <p className="text-2xl font-semibold tracking-tight">{item.value}</p>
         </div>
       ))}
     </div>
@@ -69,7 +69,7 @@ function AccuracyLabel({
       y={viewBox.cy}
     >
       <tspan
-        className="fill-foreground font-bold text-3xl"
+        className="fill-foreground text-3xl font-bold"
         x={viewBox.cx}
         y={viewBox.cy}
       >

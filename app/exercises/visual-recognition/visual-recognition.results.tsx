@@ -167,7 +167,7 @@ export function Results({ results }: VisualRecognitionResultsProps) {
                             <div className="text-sm">
                               {result.selectedImages.length} total
                             </div>
-                            <div className="text-muted-foreground text-xs">
+                            <div className="text-xs text-muted-foreground">
                               {correctSelections} correctas,{" "}
                               {incorrectSelections} incorrectas
                             </div>

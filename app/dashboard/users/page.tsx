@@ -70,7 +70,7 @@ export default async function UsersPage() {
                     {user.memberships[0].organization.name}
                   </Badge>
                 ) : (
-                  <span className="text-muted-foreground text-sm">
+                  <span className="text-sm text-muted-foreground">
                     Sin organizaciones
                   </span>
                 )}

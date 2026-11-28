@@ -31,10 +31,10 @@ export function ExercisePresentation() {
         </div>
       )}
 
-      <h1 className="mb-4 font-bold text-4xl text-gray-700">
+      <h1 className="mb-4 text-4xl font-bold text-gray-700">
         {exercise.displayName}
       </h1>
-      <p className="mb-8 text-gray-600 text-lg leading-relaxed">
+      <p className="mb-8 text-lg leading-relaxed text-gray-600">
         {exercise.description}
       </p>
 

@@ -43,14 +43,14 @@ export function QuestionAnswer({ answer }: { answer: AskUserQuestionOutput }) {
     <div className="flex flex-wrap gap-2">
       {answer.selected.map((selection) => (
         <span
-          className="rounded-full bg-blue-100 px-2.5 py-1 font-medium text-blue-800 text-xs"
+          className="rounded-full bg-blue-100 px-2.5 py-1 text-xs font-medium text-blue-800"
           key={selection}
         >
           {selection}
         </span>
       ))}
       {answer.freeText ? (
-        <p className="w-full whitespace-pre-wrap text-sm">{answer.freeText}</p>
+        <p className="w-full text-sm whitespace-pre-wrap">{answer.freeText}</p>
       ) : null}
     </div>
   );

@@ -99,7 +99,7 @@ export function MediaGrid() {
             <div className="relative">
               <MultimediaCardThumbnail />
               <MediaActionsDropdown
-                className="absolute top-2 right-2 opacity-0 transition-opacity focus-within:opacity-100 group-hover/card:opacity-100"
+                className="absolute top-2 right-2 opacity-0 transition-opacity group-hover/card:opacity-100 focus-within:opacity-100"
                 media={media}
               />
             </div>

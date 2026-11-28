@@ -53,7 +53,7 @@ function ChatMarkdown({
   return (
     <div
       className={cn(
-        "prose prose-sm prose-headings:my-2 prose-ol:my-1 prose-p:my-1 prose-pre:my-2 prose-ul:my-1 max-w-none prose-a:text-inherit prose-code:text-inherit prose-headings:text-inherit prose-li:text-inherit prose-p:text-inherit prose-strong:text-inherit prose-p:first:mt-0 prose-p:last:mb-0",
+        "prose prose-sm max-w-none prose-headings:my-2 prose-headings:text-inherit prose-p:my-1 prose-p:text-inherit prose-p:first:mt-0 prose-p:last:mb-0 prose-a:text-inherit prose-strong:text-inherit prose-code:text-inherit prose-pre:my-2 prose-ol:my-1 prose-ul:my-1 prose-li:text-inherit",
         invert && "prose-invert"
       )}
     >
@@ -156,8 +156,8 @@ export function Chat({
                   <div className="flex size-full flex-col items-center justify-center gap-3 p-8 text-center">
                     <MessageSquare className="h-8 w-8 text-muted-foreground" />
                     <div className="space-y-1">
-                      <h3 className="font-medium text-sm">No messages yet</h3>
-                      <p className="text-muted-foreground text-sm">
+                      <h3 className="text-sm font-medium">No messages yet</h3>
+                      <p className="text-sm text-muted-foreground">
                         Start a conversation about this exercise. Ask questions,
                         share thoughts, or request help.
                       </p>
@@ -201,11 +201,11 @@ export function Chat({
                 <MessageScrollerItem messageId="error">
                   <div className="rounded-lg border border-red-200 bg-red-50 p-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-red-600 text-sm">
+                      <span className="text-sm text-red-600">
                         Error: {error.message}
                       </span>
                       <button
-                        className="text-red-600 text-sm underline hover:text-red-700"
+                        className="text-sm text-red-600 underline hover:text-red-700"
                         onClick={() => regenerate()}
                         type="button"
                       >

@@ -387,7 +387,7 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
 
           return (
             <div
-              className={`rounded-xl px-4 py-2.5 text-center font-bold text-base tracking-wide transition-opacity duration-300 ${COLUMN_HEADER_COLORS[colIdx]} ${isHighlighted ? "opacity-100" : "opacity-30"}`}
+              className={`rounded-xl px-4 py-2.5 text-center text-base font-bold tracking-wide transition-opacity duration-300 ${COLUMN_HEADER_COLORS[colIdx]} ${isHighlighted ? "opacity-100" : "opacity-30"}`}
               key={key}
             >
               {COLUMN_LABELS[key]}
@@ -427,7 +427,7 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
 
                 return (
                   <button
-                    className={`w-full rounded-xl border-2 px-4 py-3.5 font-semibold text-lg transition-all duration-200 ${cardStyle}`}
+                    className={`w-full rounded-xl border-2 px-4 py-3.5 text-lg font-semibold transition-all duration-200 ${cardStyle}`}
                     disabled={isMatched || !!questionState.pendingPhraseGroup}
                     key={word}
                     onClick={() => handleSelect(colIdx, idx)}
@@ -448,7 +448,7 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
       {/* Phrase input area */}
       {!!questionState.pendingPhraseGroup && (
         <div className="w-full max-w-2xl rounded-xl border-2 border-indigo-200 bg-indigo-50 p-4">
-          <p className="mb-3 text-center font-medium text-base text-indigo-900">
+          <p className="mb-3 text-center text-base font-medium text-indigo-900">
             Escribe una frase combinando las palabras:{" "}
             <span className="font-bold">
               {activeKeys
@@ -485,7 +485,7 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
       {/* Feedback */}
       {questionState.feedbackState !== "none" && (
         <div
-          className={`rounded-xl px-6 py-3 font-semibold text-base ${
+          className={`rounded-xl px-6 py-3 text-base font-semibold ${
             questionState.feedbackState === "correct"
               ? "bg-green-100 text-green-800"
               : "bg-red-100 text-red-800"
@@ -498,7 +498,7 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
       )}
 
       {/* Progress */}
-      <p className="font-medium text-base text-muted-foreground">
+      <p className="text-base font-medium text-muted-foreground">
         {questionState.matchedCount} / {questionState.groups.length} grupos
         emparejados
       </p>

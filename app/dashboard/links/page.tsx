@@ -36,9 +36,9 @@ function TargetUserInfo({ name, email }: { name: string; email: string }) {
         <Target className="h-4 w-4 text-primary" />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate font-medium text-sm">{name || email}</p>
+        <p className="truncate text-sm font-medium">{name || email}</p>
         {!!name && (
-          <p className="truncate text-muted-foreground text-xs">{email}</p>
+          <p className="truncate text-xs text-muted-foreground">{email}</p>
         )}
       </div>
     </div>
@@ -69,8 +69,8 @@ export default async function LinksPage() {
       {links.length === 0 ? (
         <div className="flex flex-col items-center justify-center space-y-4 py-12 text-center">
           <LinkIcon className="h-12 w-12 text-muted-foreground/50" />
-          <h3 className="mt-4 font-semibold text-lg">No hay enlaces creados</h3>
-          <p className="mt-2 text-muted-foreground text-sm">
+          <h3 className="mt-4 text-lg font-semibold">No hay enlaces creados</h3>
+          <p className="mt-2 text-sm text-muted-foreground">
             Comienza creando tu primer enlace compartido para enviar ejercicios
             a tus usuarios.
           </p>
@@ -92,11 +92,11 @@ export default async function LinksPage() {
               <TableRow key={link.id}>
                 <TableCell>
                   <div className="space-y-1">
-                    <p className="font-medium leading-none">
+                    <p className="leading-none font-medium">
                       {link.template?.title}
                     </p>
                     {!!link.template?.description && (
-                      <p className="line-clamp-2 text-muted-foreground text-sm">
+                      <p className="line-clamp-2 text-sm text-muted-foreground">
                         {link.template.description}
                       </p>
                     )}
@@ -118,7 +118,7 @@ export default async function LinksPage() {
                 </TableCell>
                 <TableCell>
                   <time
-                    className="text-muted-foreground text-sm"
+                    className="text-sm text-muted-foreground"
                     dateTime={link.createdAt.toString()}
                   >
                     {format(new Date(link.createdAt), "dd MMM yyyy", {

@@ -75,14 +75,14 @@ export default function FloatingBottomBar() {
         <div className="rounded-2xl border border-blue-200/50 bg-blue-50/90 p-2 shadow-lg backdrop-blur-md transition-all duration-300 ease-in-out hover:shadow-xl">
           {isExpanded ? (
             /* Expanded State - Progress bar + Timer + All buttons */
-            <div className="fade-in slide-in-from-bottom animate-in duration-300">
+            <div className="animate-in duration-300 fade-in slide-in-from-bottom">
               <Progress className="mb-3 h-2" value={progressPercentage} />
 
               {/* Timer in expanded state */}
               {showTimer && (
                 <div className="flex items-center justify-center gap-2 p-2 font-mono text-base">
                   <Clock className="h-5 w-5 text-blue-600" />
-                  <span className="font-bold text-blue-700 text-xl">
+                  <span className="text-xl font-bold text-blue-700">
                     {formatTime(timeRemaining)}
                   </span>
                 </div>
@@ -146,12 +146,12 @@ export default function FloatingBottomBar() {
                   <>
                     <Separator orientation="vertical" />
 
-                    <div className="group fade-in slide-in-from-right relative animate-in duration-300">
+                    <div className="group relative animate-in duration-300 fade-in slide-in-from-right">
                       <Tooltip>
                         <TooltipTrigger
                           render={
                             <FloatingBarButton
-                              className="bg-blue-500 text-white shadow-lg ring-2 ring-blue-300 ring-opacity-50 hover:bg-blue-600"
+                              className="ring-opacity-50 bg-blue-500 text-white shadow-lg ring-2 ring-blue-300 hover:bg-blue-600"
                               onClick={nextQuestion}
                             />
                           }
@@ -178,7 +178,7 @@ export default function FloatingBottomBar() {
                   <Separator orientation="vertical" />
                   <div className="flex items-center gap-2 px-2 font-mono text-base">
                     <Clock className="h-4 w-4 text-blue-600" />
-                    <span className="font-bold text-blue-700 text-lg">
+                    <span className="text-lg font-bold text-blue-700">
                       {formatTime(timeRemaining)}
                     </span>
                   </div>
@@ -195,7 +195,7 @@ export default function FloatingBottomBar() {
                       <TooltipTrigger
                         render={
                           <FloatingBarButton
-                            className="bg-blue-500 text-white shadow-lg ring-2 ring-blue-300 ring-opacity-50 hover:bg-blue-600"
+                            className="ring-opacity-50 bg-blue-500 text-white shadow-lg ring-2 ring-blue-300 hover:bg-blue-600"
                             onClick={nextQuestion}
                           />
                         }

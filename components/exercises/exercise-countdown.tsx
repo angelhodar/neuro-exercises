@@ -81,8 +81,8 @@ export function CountdownDisplay({ children }: PropsWithChildren) {
 
   if (countdown > 0) {
     return (
-      <div className="absolute inset-0 z-10 flex items-center justify-center bg-white bg-opacity-90">
-        <div className="animate-pulse font-bold text-8xl text-blue-600">
+      <div className="bg-opacity-90 absolute inset-0 z-10 flex items-center justify-center bg-white">
+        <div className="animate-pulse text-8xl font-bold text-blue-600">
           {countdown}
         </div>
       </div>

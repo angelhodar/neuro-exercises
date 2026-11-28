@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { exerciseDisplayName, exerciseSlugs } from "../fixtures/exercises";
 import { publicTest as test } from "../support/fixtures";
 
-const COLOR_WORD = /^(Rojo|Azul|Verde|Amarillo|Naranja|Morado|Rosa|Negro)$/;
+const COLOR_WORD = /^(?:Rojo|Azul|Verde|Amarillo|Naranja|Morado|Rosa|Negro)$/;
 const RESULTS_URL = /\/results\?/;
 const CONFIG_URL = /\/stroop-color-interference\/config$/;
 

@@ -8,12 +8,16 @@ AI, Sandbox, and media services are currently shared across environments. A prev
 
 ## Builds and prepared environments
 
+Vercel builds and Sandbox snapshots use the standalone pnpm installer, the version pinned in `package.json`, and a frozen lockfile.
+
 **The build command applies database migrations before building the app.** Review changes, verify the target database, and consider recovery before deployment. Rolling back the application does not automatically roll back its data.
 
 Remote exercise previews start from prepared snapshots of published source code. Snapshot preparation may run during deployment or when needed later. Uncommitted local work is not automatically included.
 
+Build a new base snapshot if the current one was prepared without the standalone pnpm executable.
+
 ```bash
-npm run sandbox:snapshot
+pnpm run sandbox:snapshot
 ```
 
 Confirm source revision and service access before invoking remote operations.
@@ -40,8 +44,8 @@ For a database clone or legacy workspace records:
 
 1. Set the target's unique namespace and verify its database URL.
 2. Stop generation traffic in that target application.
-3. Run `npm run sandbox:reset-references` to display the target without writing.
-4. Run `npm run sandbox:reset-references -- --confirm` deliberately against that target.
+3. Run `pnpm run sandbox:reset-references` to display the target without writing.
+4. Run `pnpm run sandbox:reset-references --confirm` deliberately against that target.
 
 The reset clears editing/session and preview references throughout the selected database. It refuses live generation locks and preserves saved checkpoints, but **loses unfinished editing/resume state**. It does not stop or delete remote sandboxes, and is not a routine deployment migration. Never reset production merely to prepare a clone.
 
@@ -61,9 +65,9 @@ Before running preview tests:
 4. If Deployment Protection is enabled, provide its automation bypass secret to GitHub Actions as `VERCEL_AUTOMATION_BYPASS_SECRET`.
 5. Enable the Vercel GitHub deployment integration and make the **E2E Tests** workflow available on the default branch. In GitHub Actions, choose **Run workflow** and select the current head branch of an open, same-repository PR. The workflow waits for that exact commit's successful Vercel `Preview` deployment, then tests its URL. It rejects forks and non-PR targets before accessing test secrets. Only trusted repository contributors should have access to this secret-bearing workflow.
 
-The wait action expects deployments recorded by Vercel's GitHub bot, the `Preview` environment label, and a default `*.vercel.app` origin. If your integration uses different labels or custom domains, deliberately adapt those checks. The workflow is not triggered by PR commits or deployment events and does not publish a `preview-smoke` commit status. Remove any previously required `preview-smoke` status from branch protection so it does not block merging.
+Preview lookup expects deployments recorded by Vercel's GitHub bot, the `Preview` environment label, and a default `*.vercel.app` origin. If your integration uses different labels or custom domains, deliberately adapt those checks. The workflow is not triggered by PR commits or deployment events and does not publish a `preview-smoke` commit status. Remove any previously required `preview-smoke` status from branch protection so it does not block merging.
 
-For an explicitly authorized preview, set `E2E_BASE_URL` and `E2E_TOKEN` in the test runner's environment, then run `npm test -- e2e`. The runner does not start Docker or migrate a remote database. Do not set `NEUROGRANADA_E2E` in a deployment: that flag is only for the locally mocked application.
+For an explicitly authorized preview, set `E2E_BASE_URL` and `E2E_TOKEN` in the test runner's environment, then run `pnpm test e2e`. The runner does not start Docker or migrate a remote database. Do not set `NEUROGRANADA_E2E` in a deployment: that flag is only for the locally mocked application.
 
 ### Synthetic setup and cleanup
 

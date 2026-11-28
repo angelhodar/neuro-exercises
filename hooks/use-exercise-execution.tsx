@@ -1,14 +1,8 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  createContext,
-  type PropsWithChildren,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import type { PropsWithChildren } from "react";
 import { toast } from "sonner";
 import { saveExerciseResults } from "@/app/actions/links";
 import type { Exercise } from "@/lib/db/schema";
@@ -22,7 +16,7 @@ export type ExerciseExecutionContext = BaseExerciseConfig & {
   exerciseState: ExerciseState;
   waitingForNextQuestionTrigger: boolean;
   addResult: (result: object) => void;
-  nextQuestion: () => void;
+  nextQuestion: () => Promise<void>;
   finishExercise: () => Promise<void>;
   resetExercise: () => void;
   startExercise: () => void;

@@ -16,12 +16,14 @@ import { db } from "@/lib/db";
 import type { Exercise } from "@/lib/db/schema";
 import { exerciseRequirementDrafts, exercises } from "@/lib/db/schema";
 import {
-  type CreateExerciseSchema,
   createExerciseSchema,
-  type RegisterExerciseSchema,
   registerExerciseSchema,
-  type UpdateExerciseSchema,
   updateExerciseSchema,
+} from "@/lib/schemas/exercises";
+import type {
+  CreateExerciseSchema,
+  RegisterExerciseSchema,
+  UpdateExerciseSchema,
 } from "@/lib/schemas/exercises";
 import { uploadBlobPathname } from "@/lib/storage";
 import { createExerciseGeneration } from "./generations";

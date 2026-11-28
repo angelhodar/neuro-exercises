@@ -10,7 +10,6 @@ import {
   Search,
   Video,
 } from "lucide-react";
-// oxlint-disable-next-line import/no-namespace -- Motion exposes animated elements through this namespace.
 import * as motion from "motion/react-client";
 import type { ElementType, PropsWithChildren } from "react";
 

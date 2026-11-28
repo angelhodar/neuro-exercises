@@ -19,18 +19,14 @@ import {
 } from "@/components/ui/resizable";
 import { Textarea } from "@/components/ui/textarea";
 import { useIsMobile } from "@/hooks/use-mobile";
-import {
-  type ExerciseIdeaSchema,
-  exerciseIdeaSchema,
-} from "@/lib/schemas/exercises";
+import { exerciseIdeaSchema } from "@/lib/schemas/exercises";
+import type { ExerciseIdeaSchema } from "@/lib/schemas/exercises";
 import {
   useExerciseCreationActions,
   useExerciseCreationState,
 } from "./exercise-creation-context";
-import {
-  ExerciseCreationProvider,
-  type RequirementDraft,
-} from "./exercise-creation-provider";
+import { ExerciseCreationProvider } from "./exercise-creation-provider";
+import type { RequirementDraft } from "./exercise-creation-provider";
 import { RefinementConversation } from "./refinement-conversation";
 import {
   ExerciseCreationControls,

@@ -1,13 +1,11 @@
 "use client";
 
 import { GripVertical } from "lucide-react";
-import {
-  Group,
-  type GroupProps,
-  Panel,
-  type PanelProps,
-  Separator,
-  type SeparatorProps,
+import { Group, Panel, Separator } from "react-resizable-panels";
+import type {
+  GroupProps,
+  PanelProps,
+  SeparatorProps,
 } from "react-resizable-panels";
 
 import { cn } from "@/lib/utils";

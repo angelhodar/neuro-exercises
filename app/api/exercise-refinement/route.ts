@@ -1,15 +1,13 @@
 import {
   consumeStream,
   createAgentUIStreamResponse,
-  type UIMessage,
   validateUIMessages,
 } from "ai";
+import type { UIMessage } from "ai";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import {
-  type ExerciseRefinementMessage,
-  exerciseRefinementAgent,
-} from "@/lib/ai/refinement/agent";
+import { exerciseRefinementAgent } from "@/lib/ai/refinement/agent";
+import type { ExerciseRefinementMessage } from "@/lib/ai/refinement/agent";
 import {
   findRequirementDraft,
   saveRequirementDraftResponse,

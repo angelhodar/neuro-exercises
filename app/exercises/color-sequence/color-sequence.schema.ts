@@ -24,7 +24,7 @@ export function colorSequenceConfigRefinements(
 ) {
   if (data.sequenceLength > data.numCells) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       message:
         "La longitud de la secuencia no puede ser mayor que el número de celdas",
       path: ["sequenceLength"],
@@ -33,7 +33,7 @@ export function colorSequenceConfigRefinements(
 }
 
 export const configSchema = baseExerciseConfigSchema
-  .merge(colorSequenceSpecificConfigSchema)
+  .extend(colorSequenceSpecificConfigSchema.shape)
   .superRefine(colorSequenceConfigRefinements);
 
 export const defaultConfig: ColorSequenceConfig = {

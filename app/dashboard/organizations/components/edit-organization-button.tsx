@@ -2,7 +2,8 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Building2, Loader2 } from "lucide-react";
-import { type ComponentProps, useState } from "react";
+import { useState } from "react";
+import type { ComponentProps } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -29,7 +30,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { Organization } from "@/lib/db/schema";
 
 const updateOrganizationSchema = z.object({
-  logo: z.string().url("Debe ser una URL válida").optional().or(z.literal("")),
+  logo: z.url("Debe ser una URL válida").optional().or(z.literal("")),
   metadata: z.string().optional(),
   name: z.string().min(2, "El nombre debe tener al menos 2 caracteres"),
   slug: z.string().optional(),

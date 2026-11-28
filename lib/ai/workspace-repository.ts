@@ -1,6 +1,7 @@
 import { and, eq, isNull, lt, or } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { type ExerciseWorkspace, exerciseWorkspaces } from "@/lib/db/schema";
+import { exerciseWorkspaces } from "@/lib/db/schema";
+import type { ExerciseWorkspace } from "@/lib/db/schema";
 import {
   assertWorkspaceIdentity,
   getWorkspaceIdentity,

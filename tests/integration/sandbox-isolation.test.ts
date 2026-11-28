@@ -4,7 +4,6 @@ import { after, before, mock, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { Sandbox, Snapshot } from "@vercel/sandbox";
 import { drizzle } from "drizzle-orm/pglite";
-// oxlint-disable-next-line import/no-namespace -- Drizzle requires the relation schema.
 import * as schema from "../../lib/db/schema";
 import { resetSandboxReferences } from "../../lib/reset-sandbox-references";
 import {

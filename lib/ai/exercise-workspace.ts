@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { Sandbox } from "@vercel/sandbox";
 import { getLatestSnapshot } from "@/app/actions/snapshots";
 import type { Exercise } from "@/lib/db/schema";
@@ -86,9 +87,7 @@ async function waitForUrl(
       // The dev server is still starting.
     }
     // oxlint-disable-next-line no-await-in-loop -- Wait before the next readiness probe.
-    await new Promise((resolve) => {
-      setTimeout(resolve, 2000);
-    });
+    await delay(2000);
   }
 
   throw new Error(errorMessage);

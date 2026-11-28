@@ -3,10 +3,8 @@
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import {
-  exerciseConfigPresets,
-  type NewExerciseConfigPreset,
-} from "@/lib/db/schema";
+import { exerciseConfigPresets } from "@/lib/db/schema";
+import type { NewExerciseConfigPreset } from "@/lib/db/schema";
 import { getCurrentUser } from "./users";
 
 export async function getExercisePresets(exerciseId: number) {

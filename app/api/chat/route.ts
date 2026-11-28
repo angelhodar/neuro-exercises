@@ -6,11 +6,10 @@ import {
   convertToModelMessages,
   createUIMessageStream,
   createUIMessageStreamResponse,
-  type ModelMessage,
   toUIMessageStream,
-  type UIMessage,
   validateUIMessages,
 } from "ai";
+import type { ModelMessage, UIMessage } from "ai";
 import type { NextRequest } from "next/server";
 import { getExerciseBySlug } from "@/app/actions/exercises";
 import {
@@ -39,6 +38,24 @@ function messageText(message: UIMessage) {
     .join("\n");
 }
 
+async function parseChatRequest(request: NextRequest) {
+  try {
+    const input: unknown = await request.json();
+    if (
+      !input ||
+      typeof input !== "object" ||
+      !("slug" in input && typeof input.slug === "string") ||
+      !("messages" in input && Array.isArray(input.messages))
+    ) {
+      return null;
+    }
+    const messages = await validateUIMessages({ messages: input.messages });
+    return { messages, slug: input.slug };
+  } catch {
+    return null;
+  }
+}
+
 export async function POST(req: NextRequest) {
   const session = await auth.api.getSession({
     headers: req.headers,
@@ -48,17 +65,8 @@ export async function POST(req: NextRequest) {
     return new Response("No autorizado", { status: 401 });
   }
 
-  let body: { messages: UIMessage[]; slug: string };
-  try {
-    const input = (await req.json()) as Record<string, unknown>;
-    if (!(typeof input.slug === "string" && Array.isArray(input.messages))) {
-      throw new TypeError("Invalid request body");
-    }
-    body = {
-      messages: await validateUIMessages({ messages: input.messages }),
-      slug: input.slug,
-    };
-  } catch {
+  const body = await parseChatRequest(req);
+  if (!body) {
     return new Response("Solicitud no válida", { status: 400 });
   }
 
@@ -93,8 +101,9 @@ export async function POST(req: NextRequest) {
   }
 
   let generation = generations.at(-1);
+  const lastStatus = generation?.status;
   let createdForRequest = false;
-  if (generation?.status === "COMPLETED" || generation?.status === "ERROR") {
+  if (lastStatus === "COMPLETED" || lastStatus === "ERROR") {
     generation =
       (await createExerciseGeneration({
         exerciseId: exercise.id,
@@ -166,6 +175,7 @@ export async function POST(req: NextRequest) {
             checkpointBlobKey: latestCheckpoint?.codeBlobKey ?? null,
             exercise,
           });
+          // oxlint-disable-next-line typescript/no-deprecated -- This adapter borrows the existing sandbox; the native wrapper takes ownership of its lifecycle.
           const sandboxSession = await createVercelSandbox({
             sandbox,
           }).createSession({ sessionId: workspace.harnessSessionId });

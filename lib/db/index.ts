@@ -5,7 +5,6 @@ import { drizzle as postgresDrizzle } from "drizzle-orm/node-postgres";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { Pool } from "pg";
 import { getDatabaseDriver } from "./driver";
-// oxlint-disable-next-line import/no-namespace -- Drizzle requires the full schema.
 import * as schema from "./schema";
 
 const connectionString = process.env.DATABASE_URL ?? "";

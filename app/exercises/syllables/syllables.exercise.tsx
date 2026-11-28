@@ -4,10 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useExerciseExecution } from "@/hooks/use-exercise-execution";
-import {
-  getWordsBySyllableCount,
-  type SpanishWord,
-} from "./spanish-words-dataset";
+import { getWordsBySyllableCount } from "./spanish-words-dataset";
+import type { SpanishWord } from "./spanish-words-dataset";
 import type {
   SyllablesConfig,
   SyllablesQuestionResult,
@@ -27,7 +25,7 @@ export function Exercise({ config }: SyllablesExerciseProps) {
   const { syllablesCount } = config;
   const { currentQuestionIndex, addResult } = useExerciseExecution();
 
-  const questionStartTime = useRef(Date.now());
+  const questionStartTime = useRef<number | null>(null);
 
   const [questionState, setQuestionState] = useState<QuestionState>({
     currentWord: null,
@@ -60,7 +58,8 @@ export function Exercise({ config }: SyllablesExerciseProps) {
 
     // Check if word is complete
     if (updatedSelected.length === questionState.currentWord.syllables.length) {
-      const timeSpent = Date.now() - questionStartTime.current;
+      const now = Date.now();
+      const timeSpent = now - (questionStartTime.current ?? now);
       const result: SyllablesQuestionResult = {
         selectedSyllables: updatedSelected,
         targetSyllables: questionState.currentWord.syllables,

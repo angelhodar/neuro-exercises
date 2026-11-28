@@ -30,11 +30,7 @@ import { Textarea } from "@/components/ui/textarea";
 const createPatientSchema = z.object({
   dateOfBirth: z.string().optional(),
   diagnosis: z.string().optional(),
-  email: z
-    .string()
-    .email("Introduce un email válido")
-    .optional()
-    .or(z.literal("")),
+  email: z.email("Introduce un email válido").optional().or(z.literal("")),
   firstName: z.string().min(1, "El nombre es obligatorio"),
   lastName: z.string().min(1, "Los apellidos son obligatorios"),
   notes: z.string().optional(),

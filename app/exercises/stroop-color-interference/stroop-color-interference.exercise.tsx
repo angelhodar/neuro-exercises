@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useExerciseExecution } from "@/hooks/use-exercise-execution";
-import {
-  STROOP_COLORS,
-  type StroopColorInterferenceConfig,
-  type StroopColorInterferenceQuestionResult,
+import { STROOP_COLORS } from "./stroop-color-interference.schema";
+import type {
+  StroopColorInterferenceConfig,
+  StroopColorInterferenceQuestionResult,
 } from "./stroop-color-interference.schema";
 
 interface StroopColorInterferenceExerciseProps {

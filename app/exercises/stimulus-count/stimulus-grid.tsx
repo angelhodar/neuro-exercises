@@ -1,8 +1,7 @@
 "use client";
 
 import { Circle, Square, Star, Triangle } from "lucide-react";
-import type React from "react";
-import { useMemo, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { Shape, Stimulus } from "./stimulus-count.schema";
 
 interface StimulusGridProps {
@@ -10,15 +9,16 @@ interface StimulusGridProps {
   stimuli: Stimulus[];
 }
 
+const STIMULUS_SIZE = 64;
+
 function renderShape(shape: Shape, className: string) {
-  const size = 64;
   switch (shape) {
     case "star": {
       return (
         <Star
           className={className}
           fill="currentColor"
-          size={size}
+          size={STIMULUS_SIZE}
           stroke="currentColor"
         />
       );
@@ -28,7 +28,7 @@ function renderShape(shape: Shape, className: string) {
         <Circle
           className={className}
           fill="currentColor"
-          size={size}
+          size={STIMULUS_SIZE}
           stroke="currentColor"
         />
       );
@@ -38,7 +38,7 @@ function renderShape(shape: Shape, className: string) {
         <Square
           className={className}
           fill="currentColor"
-          size={size}
+          size={STIMULUS_SIZE}
           stroke="currentColor"
         />
       );
@@ -48,7 +48,7 @@ function renderShape(shape: Shape, className: string) {
         <Triangle
           className={className}
           fill="currentColor"
-          size={size}
+          size={STIMULUS_SIZE}
           stroke="currentColor"
         />
       );
@@ -61,30 +61,32 @@ function renderShape(shape: Shape, className: string) {
 
 export function StimulusGrid({ stimuli, allowOverlap }: StimulusGridProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [positions, setPositions] = useState<{ x: number; y: number }[]>([]);
 
-  const stimulusElements = useMemo(() => {
+  useLayoutEffect(() => {
     const container = containerRef.current;
-    const placed: { x: number; y: number }[] = [];
-    const elements: React.ReactElement[] = [];
+    if (!container) {
+      return;
+    }
 
-    const containerWidth = container?.clientWidth ?? 400;
-    const containerHeight = container?.clientHeight ?? 256;
-    const stimulusSize = 64;
+    const placed: { x: number; y: number }[] = [];
+    const maxX = Math.max(0, container.clientWidth - STIMULUS_SIZE);
+    const maxY = Math.max(0, container.clientHeight - STIMULUS_SIZE);
 
     function isOverlapping(x: number, y: number): boolean {
       const padding = 8;
       return placed.some(
-        (p) => Math.hypot(p.x - x, p.y - y) < stimulusSize - padding
+        (p) => Math.hypot(p.x - x, p.y - y) < STIMULUS_SIZE - padding
       );
     }
 
-    for (const [idx, stimulus] of stimuli.entries()) {
+    for (const _stimulus of stimuli) {
       let x = 0;
       let y = 0;
       let attempts = 0;
       do {
-        x = Math.random() * (containerWidth - stimulusSize);
-        y = Math.random() * (containerHeight - stimulusSize);
+        x = Math.random() * maxX;
+        y = Math.random() * maxY;
         attempts += 1;
         if (allowOverlap) {
           break;
@@ -92,19 +94,9 @@ export function StimulusGrid({ stimuli, allowOverlap }: StimulusGridProps) {
       } while (attempts < 50 && isOverlapping(x, y));
 
       placed.push({ x, y });
-
-      elements.push(
-        <div
-          className="absolute flex items-center justify-center"
-          key={`${stimulus.shape}-${stimulus.color}-${idx}`}
-          style={{ height: stimulusSize, left: x, top: y, width: stimulusSize }}
-        >
-          {renderShape(stimulus.shape, stimulus.color)}
-        </div>
-      );
     }
 
-    return elements;
+    setPositions(placed);
   }, [stimuli, allowOverlap]);
 
   return (
@@ -112,7 +104,26 @@ export function StimulusGrid({ stimuli, allowOverlap }: StimulusGridProps) {
       className="relative h-[28rem] flex-1 rounded-md border bg-white dark:bg-gray-900"
       ref={containerRef}
     >
-      {stimulusElements}
+      {stimuli.map((stimulus, index) => {
+        const position = positions[index];
+        if (!position) {
+          return null;
+        }
+        return (
+          <div
+            className="absolute flex items-center justify-center"
+            key={`${stimulus.shape}-${stimulus.color}-${index}`}
+            style={{
+              height: STIMULUS_SIZE,
+              left: position.x,
+              top: position.y,
+              width: STIMULUS_SIZE,
+            }}
+          >
+            {renderShape(stimulus.shape, stimulus.color)}
+          </div>
+        );
+      })}
     </div>
   );
 }

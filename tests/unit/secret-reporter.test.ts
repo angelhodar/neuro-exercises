@@ -7,7 +7,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { test } from "node:test";
 import { redactAttachment, redactError } from "../support/secret-reporter";
 
@@ -44,8 +44,8 @@ test("credential redaction tolerates shared or cyclic error causes", () => {
 
 test("generated text attachments are redacted without rewriting source files", (t) => {
   mkdirSync("test-results", { recursive: true });
-  const directory = mkdtempSync(join("test-results", "redaction-"));
-  const path = join(directory, "error-context.md");
+  const directory = mkdtempSync(nodePath.join("test-results", "redaction-"));
+  const path = nodePath.join(directory, "error-context.md");
   t.after(() => {
     unlinkSync(path);
     rmdirSync(directory);

@@ -34,7 +34,7 @@ export function reactionTimeConfigRefinements(
 ) {
   if (data.delayMax <= data.delayMin) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       message: "El retraso máximo debe ser mayor que el retraso mínimo",
       path: ["delayMax"],
     });
@@ -42,7 +42,7 @@ export function reactionTimeConfigRefinements(
 
   if (data.cells > data.gridSize * data.gridSize) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       message:
         "El número de celdas objetivo no puede exceder el total de celdas de la cuadrícula",
       path: ["cells"],
@@ -51,7 +51,7 @@ export function reactionTimeConfigRefinements(
 }
 
 export const configSchema = baseExerciseConfigSchema
-  .merge(reactionTimeSpecificConfigSchema)
+  .extend(reactionTimeSpecificConfigSchema.shape)
   .superRefine(reactionTimeConfigRefinements);
 
 export const resultSchema = z.object({

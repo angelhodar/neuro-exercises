@@ -6,42 +6,56 @@ import { loadClientAssets } from "@/app/exercises/client-loader";
 
 export type { ClientAssets } from "@/app/exercises/assets";
 
+interface LoadResult {
+  slug: string;
+  assets: ClientAssets | null;
+  error: string | null;
+}
+
 export function useExerciseAssetsLoader(slug: string) {
-  const [assets, setAssets] = useState<ClientAssets | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<LoadResult | null>(null);
 
   useEffect(() => {
     if (!slug) {
       return;
     }
 
-    setIsLoading(true);
-    setError(null);
-
+    let cancelled = false;
     async function loadAssets() {
       try {
-        const loadedAssets = await loadClientAssets(slug);
-        if (loadedAssets) {
-          setAssets(loadedAssets);
-        } else {
-          setError(`Failed to load assets for exercise: ${slug}`);
+        const assets = await loadClientAssets(slug);
+        if (!cancelled) {
+          setResult({
+            assets,
+            error: assets
+              ? null
+              : `Failed to load assets for exercise: ${slug}`,
+            slug,
+          });
         }
       } catch (loadError) {
-        const message =
-          loadError instanceof Error ? loadError.message : String(loadError);
-        setError(`Error loading assets: ${message}`);
-      } finally {
-        setIsLoading(false);
+        if (!cancelled) {
+          const message =
+            loadError instanceof Error ? loadError.message : String(loadError);
+          setResult({
+            assets: null,
+            error: `Error loading assets: ${message}`,
+            slug,
+          });
+        }
       }
     }
 
     void loadAssets();
+    return () => {
+      cancelled = true;
+    };
   }, [slug]);
 
+  const currentResult = result?.slug === slug ? result : null;
   return {
-    assets,
-    error,
-    isLoading,
+    assets: currentResult?.assets ?? null,
+    error: currentResult?.error ?? null,
+    isLoading: Boolean(slug) && !currentResult,
   };
 }

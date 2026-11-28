@@ -2,10 +2,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
-import {
-  selectableMediaSchema,
-  type SelectableMediaSchema,
-} from "@/lib/schemas/medias";
+import { selectableMediaSchema } from "@/lib/schemas/medias";
+import type { SelectableMediaSchema } from "@/lib/schemas/medias";
 
 const searchResponseSchema = z.object({
   media: z.array(selectableMediaSchema),

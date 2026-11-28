@@ -41,7 +41,7 @@ export function VisualRecognitionExerciseClient({
 
   // Use ref to prevent multiple submissions for the same question
   const hasSubmittedRef = useRef(false);
-  const questionStartTime = useRef(Date.now());
+  const questionStartTime = useRef<number | null>(null);
 
   const [questionState, setQuestionState] = useState<QuestionState>({
     correctImageIds: [],
@@ -72,12 +72,13 @@ export function VisualRecognitionExerciseClient({
       hasSubmittedRef.current = true;
 
       // Create result immediately
+      const now = Date.now();
       const result = {
         correctImages: questionState.correctImageIds,
         selectedImages: updatedSelected,
         targetTag: questionState.targetTag ?? "",
         timeExpired: false,
-        timeSpent: Date.now() - questionStartTime.current,
+        timeSpent: now - (questionStartTime.current ?? now),
       } as VisualRecognitionQuestionResult;
 
       // Update state with result and submitted flag

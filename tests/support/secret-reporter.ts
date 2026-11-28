@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { isAbsolute, relative, resolve } from "node:path";
+import nodePath from "node:path";
 import type {
   Reporter,
   TestCase,
@@ -33,14 +33,14 @@ export function redactAttachment(
   if (attachment.body) {
     attachment.body = Buffer.from(redact(attachment.body.toString(), secrets));
   }
-  const root = resolve("test-results");
+  const root = nodePath.resolve("test-results");
   if (!(attachment.path && existsSync(attachment.path) && existsSync(root))) {
     return;
   }
   const path = realpathSync(attachment.path);
-  const within = relative(realpathSync(root), path);
+  const within = nodePath.relative(realpathSync(root), path);
   // Only rewrite generated report artifacts, never attached source/user files.
-  if (!within || within.startsWith("..") || isAbsolute(within)) {
+  if (!within || within.startsWith("..") || nodePath.isAbsolute(within)) {
     return;
   }
   writeFileSync(path, redact(readFileSync(path, "utf-8"), secrets));

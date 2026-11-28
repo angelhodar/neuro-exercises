@@ -12,13 +12,8 @@ import {
 } from "@/lib/auth/require-organization";
 import { hasRole } from "@/lib/auth/roles";
 import { db } from "@/lib/db";
-import {
-  invitation,
-  member,
-  organization,
-  type UpdateOrganization,
-  users,
-} from "@/lib/db/schema";
+import { invitation, member, organization, users } from "@/lib/db/schema";
+import type { UpdateOrganization } from "@/lib/db/schema";
 import {
   addOrganizationMemberSchema,
   organizationInputSchema,

@@ -102,12 +102,12 @@ export default function CreateMediaWithAI({
   const [isGenerating, setIsGenerating] = useState(false);
   const [isCommitting, setIsCommitting] = useState(false);
   const firstPromptRef = useRef<string | null>(null);
-  const latestImageRef = useRef<string | null>(null);
+  const [latestImage, setLatestImage] = useState<string | null>(null);
 
   const sourceImageUrl = sourceMedia
     ? createBlobUrl(sourceMedia.blobKey)
     : null;
-  const previewUrl = latestImageRef.current ?? sourceImageUrl;
+  const previewUrl = latestImage ?? sourceImageUrl;
   const busy = isGenerating || isCommitting;
 
   function reset() {
@@ -115,7 +115,7 @@ export default function CreateMediaWithAI({
     setIsGenerating(false);
     setIsCommitting(false);
     firstPromptRef.current = null;
-    latestImageRef.current = null;
+    setLatestImage(null);
   }
 
   function handleClose(isOpen: boolean) {
@@ -144,15 +144,25 @@ export default function CreateMediaWithAI({
 
     try {
       // For image-to-image: use latest generated image, or source media for variants
-      let sourceBase64 = latestImageRef.current;
+      let sourceBase64 = latestImage;
       if (!sourceBase64 && sourceMedia) {
         const res = await fetch(createBlobUrl(sourceMedia.blobKey));
         const blob = await res.blob();
-        sourceBase64 = await new Promise<string>((resolve) => {
-          const reader = new FileReader();
-          reader.onloadend = () => resolve(reader.result as string);
-          reader.readAsDataURL(blob);
-        });
+        const read = Promise.withResolvers<string>();
+        const reader = new FileReader();
+        reader.addEventListener(
+          "loadend",
+          () => {
+            if (typeof reader.result === "string") {
+              read.resolve(reader.result);
+            } else {
+              read.reject(reader.error ?? new Error("Error leyendo la imagen"));
+            }
+          },
+          { once: true }
+        );
+        reader.readAsDataURL(blob);
+        sourceBase64 = await read.promise;
       }
 
       const result = await generateImagePreview(
@@ -160,7 +170,7 @@ export default function CreateMediaWithAI({
         sourceBase64 ?? undefined
       );
 
-      latestImageRef.current = result.imageBase64;
+      setLatestImage(result.imageBase64);
       setMessages((prev) => [
         ...prev,
         {
@@ -185,7 +195,7 @@ export default function CreateMediaWithAI({
   }
 
   async function handleCommit() {
-    const image = latestImageRef.current;
+    const image = latestImage;
     const prompt = firstPromptRef.current;
     if (!(image && prompt)) {
       return;
@@ -306,7 +316,7 @@ export default function CreateMediaWithAI({
             Cancelar
           </Button>
           <Button
-            disabled={!latestImageRef.current || busy}
+            disabled={!latestImage || busy}
             onClick={handleCommit}
             type="button"
           >

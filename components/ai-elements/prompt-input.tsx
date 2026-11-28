@@ -13,13 +13,12 @@ import type {
   ChangeEventHandler,
   ClipboardEventHandler,
   ComponentProps,
-  FormEvent,
-  FormEventHandler,
   HTMLAttributes,
   KeyboardEventHandler,
   PropsWithChildren,
   ReactNode,
   RefObject,
+  SubmitEvent,
 } from "react";
 import {
   Children,
@@ -80,13 +79,17 @@ const convertBlobUrlToDataUrl = async (url: string): Promise<string | null> => {
   try {
     const response = await fetch(url);
     const blob = await response.blob();
-    // FileReader uses callback-based API, wrapping in Promise is necessary
-    return await new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(reader.result as string);
-      reader.addEventListener("error", () => resolve(null), { once: true });
-      reader.readAsDataURL(blob);
-    });
+    const read = Promise.withResolvers<string | null>();
+    const reader = new FileReader();
+    reader.addEventListener(
+      "loadend",
+      () => {
+        read.resolve(typeof reader.result === "string" ? reader.result : null);
+      },
+      { once: true }
+    );
+    reader.readAsDataURL(blob);
+    return await read.promise;
   } catch {
     return null;
   }
@@ -379,7 +382,7 @@ export type PromptInputProps = Omit<
   }) => void;
   onSubmit: (
     message: PromptInputMessage,
-    event: FormEvent<HTMLFormElement>
+    event: SubmitEvent<HTMLFormElement>
   ) => void | Promise<void>;
 };
 
@@ -713,8 +716,8 @@ export const PromptInput = ({
     [referencedSources, clearReferencedSources]
   );
 
-  const handleSubmit: FormEventHandler<HTMLFormElement> = useCallback(
-    async (event) => {
+  const handleSubmit = useCallback(
+    async (event: SubmitEvent<HTMLFormElement>) => {
       event.preventDefault();
 
       const form = event.currentTarget;
@@ -1083,7 +1086,7 @@ export const PromptInputActionMenuItem = ({
 
 export type PromptInputSubmitProps = ComponentProps<typeof InputGroupButton> & {
   status?: ChatStatus;
-  onStop?: () => void;
+  onStop?: () => void | Promise<void>;
 };
 
 export const PromptInputSubmit = ({
@@ -1112,7 +1115,9 @@ export const PromptInputSubmit = ({
     (e) => {
       if (isGenerating && onStop) {
         e.preventDefault();
-        onStop();
+        onStop()?.catch((error: unknown) => {
+          console.error("Could not stop the chat request", error);
+        });
         return;
       }
       onClick?.(e);

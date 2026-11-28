@@ -1,13 +1,7 @@
 "use client";
 
-import {
-  createContext,
-  type PropsWithChildren,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import type { PropsWithChildren } from "react";
 import { useExerciseExecution } from "@/hooks/use-exercise-execution";
 
 interface CountdownContextType {

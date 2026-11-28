@@ -9,15 +9,12 @@ test("clarify, revise, and resume a saved requirements draft", async ({
 }) => {
   await proposeBrief(page);
   const draftUrl = page.url();
-  let releaseResponse!: () => void;
-  const responseGate = new Promise<void>((resolve) => {
-    releaseResponse = resolve;
-  });
+  const responseGate = Promise.withResolvers<undefined>();
   await page.route(
     "**/api/exercise-refinement",
     async (route) => {
       const response = await route.fetch();
-      await responseGate;
+      await responseGate.promise;
       await route.fulfill({ response });
     },
     { times: 1 }
@@ -30,7 +27,7 @@ test("clarify, revise, and resume a saved requirements draft", async ({
     page.getByRole("button", { exact: true, name: "Crear ejercicio" })
   ).toBeDisabled();
   await expect(page.getByLabel("Cambios en los requisitos")).toBeDisabled();
-  releaseResponse();
+  responseGate.resolve(undefined);
   await expect(page.getByText("Tres intentos", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("button", { exact: true, name: "Crear ejercicio" })

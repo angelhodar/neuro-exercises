@@ -32,7 +32,7 @@ export function visualRecognitionConfigRefinements(
   // Validate that correctImagesCount doesn't exceed imagesPerQuestion
   if (data.correctImagesCount >= data.imagesPerQuestion) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       message:
         "El número de imágenes correctas debe ser menor que el total de imágenes por pregunta",
       path: ["correctImagesCount"],
@@ -44,7 +44,7 @@ export function visualRecognitionConfigRefinements(
 
   if (distractorTagsCount === 0) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       message:
         "Se necesitan al menos 2 etiquetas para generar imágenes distractoras",
       path: ["tags"],
@@ -54,7 +54,7 @@ export function visualRecognitionConfigRefinements(
 
 // Complete visual recognition configuration schema - exported as configSchema
 export const configSchema = baseExerciseConfigSchema
-  .merge(visualRecognitionSpecificConfigSchema)
+  .extend(visualRecognitionSpecificConfigSchema.shape)
   .superRefine(visualRecognitionConfigRefinements);
 
 // Question result schema - exported as resultSchema

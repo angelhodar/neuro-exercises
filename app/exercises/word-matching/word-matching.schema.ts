@@ -25,7 +25,7 @@ export function wordMatchingConfigRefinements(
 ) {
   if (data.groupsPerRound > wordGroups.length) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       message: `No hay suficientes grupos de palabras disponibles (necesarios: ${data.groupsPerRound}, disponibles: ${wordGroups.length})`,
       path: ["groupsPerRound"],
     });
@@ -36,7 +36,7 @@ export function wordMatchingConfigRefinements(
     (!data.timeLimitSeconds || data.timeLimitSeconds <= 0)
   ) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       message:
         "El tiempo límite debe ser mayor que 0 cuando la condición de finalización es por tiempo",
       path: ["timeLimitSeconds"],
@@ -46,7 +46,7 @@ export function wordMatchingConfigRefinements(
 
 // Complete config schema
 export const configSchema = baseExerciseConfigSchema
-  .merge(wordMatchingSpecificConfigSchema)
+  .extend(wordMatchingSpecificConfigSchema.shape)
   .superRefine(wordMatchingConfigRefinements);
 
 // Schema for each individual match attempt

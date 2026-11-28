@@ -1,7 +1,8 @@
 "use client";
 
 import { Check, ChevronRight } from "lucide-react";
-import { type FC, Fragment } from "react";
+import { Fragment } from "react";
+import type { FC } from "react";
 import { cn } from "@/lib/utils";
 
 interface StepProps {

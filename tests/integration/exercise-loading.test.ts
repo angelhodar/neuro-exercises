@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import nodePath from "node:path";
 import { test } from "node:test";
 import ts from "typescript";
 
@@ -68,7 +68,7 @@ test("full exercise loading is marked server-only and shared contracts are type-
     assert.ok(
       ts.isInterfaceDeclaration(statement) ||
         (ts.isImportDeclaration(statement) &&
-          statement.importClause?.isTypeOnly),
+          statement.importClause?.phaseModifier === ts.SyntaxKind.TypeKeyword),
       "Shared exercise contracts must not import database code or execute runtime logic"
     );
   }
@@ -79,7 +79,7 @@ test("client components cannot import or re-export the server exercise loader", 
     await Promise.all(["app", "components", "hooks"].map(sourceFiles))
   ).flat();
   const parsed = await Promise.all(paths.map(parseSource));
-  const serverLoader = resolve("app/exercises/loader");
+  const serverLoader = nodePath.resolve("app/exercises/loader");
   for (const source of parsed) {
     const isClient = source.statements.some(
       (statement) =>
@@ -104,7 +104,7 @@ test("client components cannot import or re-export the server exercise loader", 
       }
       if (
         ts.isImportDeclaration(statement) &&
-        statement.importClause?.isTypeOnly
+        statement.importClause?.phaseModifier === ts.SyntaxKind.TypeKeyword
       ) {
         continue;
       }
@@ -113,8 +113,8 @@ test("client components cannot import or re-export the server exercise loader", 
       }
       const specifier = target.text.replace(IMPORT_EXTENSION, "");
       const imported = specifier.startsWith("@/")
-        ? resolve(specifier.slice(2))
-        : resolve(source.fileName, "..", specifier);
+        ? nodePath.resolve(specifier.slice(2))
+        : nodePath.resolve(source.fileName, "..", specifier);
       assert.notEqual(
         imported,
         serverLoader,

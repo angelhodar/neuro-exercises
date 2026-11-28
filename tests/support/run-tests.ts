@@ -7,10 +7,10 @@ function run(args: string[]) {
   const terminate = () => child.kill("SIGTERM");
   process.once("SIGINT", interrupt);
   process.once("SIGTERM", terminate);
-  return new Promise<number>((resolve, reject) => {
-    child.once("error", reject);
-    child.once("exit", (code) => resolve(code ?? 1));
-  }).finally(() => {
+  const exit = Promise.withResolvers<number>();
+  child.once("error", exit.reject);
+  child.once("exit", (code) => exit.resolve(code ?? 1));
+  return exit.promise.finally(() => {
     process.removeListener("SIGINT", interrupt);
     process.removeListener("SIGTERM", terminate);
   });

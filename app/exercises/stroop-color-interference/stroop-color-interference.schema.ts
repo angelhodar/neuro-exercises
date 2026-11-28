@@ -26,8 +26,8 @@ export const stroopColorInterferenceSpecificConfigSchema = z.object({
 });
 
 // 2. Esquema completo de configuración
-export const configSchema = baseExerciseConfigSchema.merge(
-  stroopColorInterferenceSpecificConfigSchema
+export const configSchema = baseExerciseConfigSchema.extend(
+  stroopColorInterferenceSpecificConfigSchema.shape
 );
 
 // 3. Esquema para los resultados de una pregunta individual

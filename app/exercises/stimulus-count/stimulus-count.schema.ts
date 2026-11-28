@@ -18,11 +18,11 @@ const stimulusCountRangeSchema = z.object({
 });
 
 export const stimulusCountConfigSchema = baseExerciseConfigSchema
-  .merge(stimulusCountRangeSchema)
+  .extend(stimulusCountRangeSchema.shape)
   .superRefine((data, ctx) => {
     if (data.maxStimuli < data.minStimuli) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message: "El máximo debe ser mayor o igual al mínimo",
         path: ["maxStimuli"],
       });

@@ -4,14 +4,14 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   Label,
-  type LabelProps,
   Pie,
   PieChart,
+  Rectangle,
   XAxis,
   YAxis,
 } from "recharts";
+import type { BarShapeProps, LabelProps } from "recharts";
 import type { ChartConfig } from "@/components/ui/chart";
 import {
   ChartContainer,
@@ -24,6 +24,19 @@ export const correctIncorrectChartConfig = {
   incorrecto: { color: "var(--chart-1)", label: "Incorrecto" },
   tiempo: { label: "Tiempo (s)" },
 } satisfies ChartConfig;
+
+const renderTimeBar = (props: BarShapeProps) => {
+  const datum: unknown = props.payload;
+  const fill =
+    datum &&
+    typeof datum === "object" &&
+    "fill" in datum &&
+    typeof datum.fill === "string"
+      ? datum.fill
+      : props.fill;
+
+  return <Rectangle {...props} fill={fill} />;
+};
 
 interface StatItem {
   label: string;
@@ -173,11 +186,7 @@ export function ResultBarChart({
           />
         </YAxis>
         <ChartTooltip content={<ChartTooltipContent />} />
-        <Bar dataKey="tiempo" radius={4}>
-          {chartData.map((entry) => (
-            <Cell fill={entry.fill} key={entry.question} />
-          ))}
-        </Bar>
+        <Bar dataKey="tiempo" radius={4} shape={renderTimeBar} />
       </BarChart>
     </ChartContainer>
   );

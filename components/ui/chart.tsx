@@ -1,22 +1,17 @@
 "use client";
 
-import {
-  type ComponentProps,
-  type ComponentType,
-  type CSSProperties,
-  createContext,
-  type ReactNode,
-  useContext,
-  useId,
-  useMemo,
+import { createContext, useContext, useId, useMemo } from "react";
+import type {
+  ComponentProps,
+  ComponentType,
+  CSSProperties,
+  ReactNode,
 } from "react";
-import {
-  type DefaultLegendContentProps,
-  type DefaultTooltipContentProps,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  type TooltipValueType,
+import { Legend, ResponsiveContainer, Tooltip } from "recharts";
+import type {
+  DefaultLegendContentProps,
+  DefaultTooltipContentProps,
+  TooltipValueType,
 } from "recharts";
 
 import { cn } from "@/lib/utils";
@@ -125,6 +120,15 @@ ${colorConfig
 
 const ChartTooltip = Tooltip;
 
+function getDatumFill(datum: unknown) {
+  return datum &&
+    typeof datum === "object" &&
+    "fill" in datum &&
+    typeof datum.fill === "string"
+    ? datum.fill
+    : undefined;
+}
+
 function ChartTooltipContent({
   active,
   payload,
@@ -208,15 +212,8 @@ function ChartTooltipContent({
           .map((item, index) => {
             const key = String(nameKey ?? item.name ?? item.dataKey ?? "value");
             const itemConfig = getPayloadConfigFromPayload(config, item, key);
-            const datum: unknown = item.payload;
-            const fill =
-              datum &&
-              typeof datum === "object" &&
-              "fill" in datum &&
-              typeof datum.fill === "string"
-                ? datum.fill
-                : undefined;
-            const indicatorColor = color ?? fill ?? item.color;
+            const indicatorColor =
+              color ?? getDatumFill(item.payload) ?? item.color;
 
             return (
               <div
@@ -226,7 +223,7 @@ function ChartTooltipContent({
                 )}
                 key={key}
               >
-                {formatter && item?.value !== undefined && item.name ? (
+                {formatter && item.value !== undefined && item.name ? (
                   formatter(item.value, item.name, item, index, payload)
                 ) : (
                   <>
@@ -290,6 +287,7 @@ function ChartLegendContent({
   className,
   hideIcon = false,
   payload,
+  // oxlint-disable-next-line typescript/no-deprecated -- Recharts still forwards this property to legend content.
   verticalAlign = "bottom",
   nameKey,
 }: ComponentProps<"div"> & {

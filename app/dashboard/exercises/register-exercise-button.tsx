@@ -35,10 +35,8 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  type RegisterExerciseSchema,
-  registerExerciseSchema,
-} from "@/lib/schemas/exercises";
+import { registerExerciseSchema } from "@/lib/schemas/exercises";
+import type { RegisterExerciseSchema } from "@/lib/schemas/exercises";
 
 interface RegisterExerciseButtonProps {
   unregisteredSlugs: string[];

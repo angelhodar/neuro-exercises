@@ -1,11 +1,11 @@
 import { DownloadIcon, Share2Icon, Trash2Icon } from "lucide-react";
 import {
-  type MediaType,
   MultimediaCard,
   MultimediaCardActions,
   MultimediaCardThumbnail,
   MultimediaCardTitle,
 } from "@/components/media/multimedia-card";
+import type { MediaType } from "@/components/media/multimedia-card";
 import { Button } from "@/components/ui/button";
 
 interface SampleMedia {

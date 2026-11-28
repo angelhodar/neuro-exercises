@@ -1,31 +1,27 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
 export function useIntersectionObserver(
   callback: (entries: IntersectionObserverEntry[]) => void,
   options?: IntersectionObserverInit
 ) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const callbackRef = useRef(callback);
-  callbackRef.current = callback;
-
-  const optionsRef = useRef(options);
-  optionsRef.current = options;
+  const [element, setElement] = useState<HTMLDivElement | null>(null);
+  const onIntersection = useEffectEvent(callback);
+  const { root, rootMargin, threshold } = options ?? {};
 
   useEffect(() => {
-    const element = ref.current;
     if (!element) {
       return;
     }
 
     const observer = new IntersectionObserver(
-      (entries) => callbackRef.current(entries),
-      optionsRef.current
+      (entries) => onIntersection(entries),
+      { root, rootMargin, threshold }
     );
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [element, root, rootMargin, threshold]);
 
-  return ref;
+  return setElement;
 }

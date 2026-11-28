@@ -1,6 +1,5 @@
 "use client";
 
-// oxlint-disable-next-line import/no-namespace -- Motion exposes animated elements through this namespace.
 import * as m from "motion/react-m";
 import { cn } from "@/lib/utils";
 

@@ -3,13 +3,13 @@
 import { parseAsInteger, useQueryState } from "nuqs";
 import {
   createContext,
-  type PropsWithChildren,
   useCallback,
   useContext,
   useEffect,
   useRef,
   useState,
 } from "react";
+import type { PropsWithChildren } from "react";
 import { initializeExercisePreview } from "@/app/actions/sandbox";
 
 interface SandboxContextType {

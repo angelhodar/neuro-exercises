@@ -1,7 +1,6 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
-// oxlint-disable-next-line import/no-namespace -- Motion exposes animated elements through this namespace.
 import * as motion from "motion/react-client";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";

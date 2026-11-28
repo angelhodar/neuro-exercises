@@ -34,7 +34,7 @@ import {
 } from "@/components/ui/select";
 
 const addMemberSchema = z.object({
-  email: z.string().email("Introduce un email válido"),
+  email: z.email("Introduce un email válido"),
   role: z.enum(["owner", "admin", "member"]),
 });
 

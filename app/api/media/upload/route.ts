@@ -1,4 +1,5 @@
-import { type HandleUploadBody, handleUpload } from "@vercel/blob/client";
+import { handleUpload } from "@vercel/blob/client";
+import type { HandleUploadBody } from "@vercel/blob/client";
 import { NextResponse } from "next/server";
 import { AuthError, requireAuth } from "@/lib/auth/require-auth";
 

@@ -30,11 +30,11 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from "@/components/ui/message-scroller";
-import {
-  type AskQuestionPart,
-  getPendingSiblingBriefs,
-  type ProposeBriefPart,
-  type RefinementTextPart,
+import { getPendingSiblingBriefs } from "@/lib/ai/refinement/conversation";
+import type {
+  AskQuestionPart,
+  ProposeBriefPart,
+  RefinementTextPart,
 } from "@/lib/ai/refinement/conversation";
 import {
   exerciseRevisionSchema,

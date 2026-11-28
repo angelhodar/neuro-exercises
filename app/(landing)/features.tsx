@@ -1,5 +1,4 @@
 import { Play } from "lucide-react";
-// oxlint-disable-next-line import/no-namespace -- Motion exposes animated elements through this namespace.
 import * as motion from "motion/react-client";
 import { unstable_cache } from "next/cache";
 import Image from "next/image";

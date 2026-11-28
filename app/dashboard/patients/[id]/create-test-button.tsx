@@ -55,7 +55,7 @@ export default function CreateTestButton({ patientId }: CreateTestButtonProps) {
 
   const form = useForm<CreateTestFormValues>({
     defaultValues: {
-      date: new Date().toISOString().split("T")[0],
+      date: "",
       evaluatedProcess: "",
       observations: "",
       score: "",
@@ -88,7 +88,15 @@ export default function CreateTestButton({ patientId }: CreateTestButtonProps) {
   };
 
   return (
-    <Dialog onOpenChange={setOpen} open={open}>
+    <Dialog
+      onOpenChange={(nextOpen) => {
+        if (nextOpen && !form.getValues("date")) {
+          form.setValue("date", new Date().toISOString().slice(0, 10));
+        }
+        setOpen(nextOpen);
+      }}
+      open={open}
+    >
       <DialogTrigger render={<Button size="sm" />}>
         <Plus className="mr-2 h-4 w-4" />
         Nuevo test

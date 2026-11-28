@@ -23,7 +23,7 @@ export const oddOneOutConfigSchema = baseExerciseConfigSchema
     // Refine 1: The number of questions must match the array length
     if (data.questions.length !== data.totalQuestions) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message:
           "El número total de preguntas debe coincidir con las preguntas configuradas.",
         path: ["totalQuestions"],
@@ -33,7 +33,7 @@ export const oddOneOutConfigSchema = baseExerciseConfigSchema
     // Refine 2: Cada pregunta debe tener un outlier definido (ya forzado por el schema)
     if (data.questions.some((question) => question.outlierMedia.length !== 1)) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message: "Cada pregunta debe tener un outlier definido.",
         path: ["questions"],
       });
@@ -42,7 +42,7 @@ export const oddOneOutConfigSchema = baseExerciseConfigSchema
     // Refine 3: Cada pregunta debe tener al menos 2 imágenes de patrón
     if (data.questions.some((question) => question.patternMedias.length < 2)) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message: "Cada pregunta debe tener al menos 2 imágenes de patrón.",
         path: ["questions"],
       });

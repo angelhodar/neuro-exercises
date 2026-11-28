@@ -17,11 +17,8 @@ import {
 } from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form";
 import { SessionFormFields } from "../session-form-fields";
-import {
-  type SessionFormValues,
-  sessionFormInput,
-  sessionFormSchema,
-} from "../session-form-schema";
+import { sessionFormInput, sessionFormSchema } from "../session-form-schema";
+import type { SessionFormValues } from "../session-form-schema";
 
 export default function CreateSessionButton({
   patientId,
@@ -32,7 +29,7 @@ export default function CreateSessionButton({
   const [isLoading, setIsLoading] = useState(false);
   const form = useForm<SessionFormValues>({
     defaultValues: {
-      date: new Date().toISOString().split("T")[0],
+      date: "",
       discipline: "",
       observations: "",
       type: "",
@@ -56,7 +53,15 @@ export default function CreateSessionButton({
   };
 
   return (
-    <Dialog onOpenChange={setOpen} open={open}>
+    <Dialog
+      onOpenChange={(nextOpen) => {
+        if (nextOpen && !form.getValues("date")) {
+          form.setValue("date", new Date().toISOString().slice(0, 10));
+        }
+        setOpen(nextOpen);
+      }}
+      open={open}
+    >
       <DialogTrigger render={<Button size="sm" />}>
         <Plus className="mr-2 h-4 w-4" />
         Nueva sesión

@@ -3,14 +3,14 @@ import { readFile } from "node:fs/promises";
 import { createRequire, Module } from "node:module";
 import { after, before, mock, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
-import { type BetterAuthOptions, betterAuth } from "better-auth";
+import { betterAuth } from "better-auth";
+import type { BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { admin } from "better-auth/plugins/admin";
 import { organization as organizationPlugin } from "better-auth/plugins/organization";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import type { ExerciseRefinementMessage } from "../../lib/ai/refinement/agent";
-// oxlint-disable-next-line import/no-namespace -- Drizzle requires the relation schema.
 import * as schema from "../../lib/db/schema";
 
 const require = createRequire(`${process.cwd()}/package.json`);

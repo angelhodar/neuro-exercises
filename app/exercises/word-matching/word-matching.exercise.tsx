@@ -9,8 +9,8 @@ import {
   COLUMN_KEYS,
   COLUMN_LABELS,
   getRandomGroups,
-  type WordGroup,
 } from "./word-groups-dataset";
+import type { WordGroup } from "./word-groups-dataset";
 import type {
   MatchAttempt,
   WordMatchingConfig,
@@ -108,7 +108,7 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
 
   const activeKeys = COLUMN_KEYS.slice(0, numberOfColumns);
 
-  const questionStartTime = useRef(Date.now());
+  const questionStartTime = useRef<number | null>(null);
   const feedbackTimeout = useRef<NodeJS.Timeout | null>(null);
   const phraseInputRef = useRef<HTMLInputElement>(null);
 
@@ -140,7 +140,7 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
       shuffleArray(groups.map((g) => g[key]))
     );
 
-    questionStartTime.current = Date.now();
+    questionStartTime.current = performance.now();
     setQuestionState({
       currentStep: 0,
       feedbackState: "none",
@@ -165,9 +165,13 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
   function completeRound(
     state: QuestionState,
     newMatchedCount: number,
-    newTotalAttempts: number
+    newTotalAttempts: number,
+    now: number
   ) {
-    const timeSpent = Date.now() - questionStartTime.current;
+    const timeSpent = Math.max(
+      0,
+      Math.round(now - (questionStartTime.current ?? now))
+    );
     const result: WordMatchingQuestionResult = {
       correctMatches: newMatchedCount,
       expectedGroups: state.groups,
@@ -192,7 +196,8 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
     newMatchedCount: number,
     newTotalAttempts: number,
     matchedGroup: WordGroup,
-    attempt: MatchAttempt
+    attempt: MatchAttempt,
+    now: number
   ) {
     const emptySelections = Array.from({ length: numberOfColumns }, () => null);
 
@@ -236,12 +241,12 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
           ...questionState,
           matchAttempts: newAttempts,
         };
-        completeRound(stateForResult, newMatchedCount, newTotalAttempts);
+        completeRound(stateForResult, newMatchedCount, newTotalAttempts, now);
       }
     }
   }
 
-  function tryMatch(selections: (number | null)[]) {
+  function tryMatch(selections: (number | null)[], now: number) {
     if (!selections.every((selection) => selection !== null)) {
       return;
     }
@@ -284,12 +289,13 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
         questionState.matchedCount + 1,
         questionState.totalAttempts + 1,
         questionState.groups[groupIdx],
-        attempt
+        attempt,
+        now
       );
     }
   }
 
-  function handleSelect(columnIndex: number, wordIndex: number) {
+  function handleSelect(columnIndex: number, wordIndex: number, now: number) {
     const word = questionState.shuffledColumns[columnIndex][wordIndex];
     if (questionState.matchedWords.has(word)) {
       return;
@@ -320,7 +326,7 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
         currentStep: nextStep,
         selections: newSelections,
       }));
-      tryMatch(newSelections);
+      tryMatch(newSelections, now);
     } else {
       // Advance to next column
       setQuestionState((prev) => ({
@@ -331,7 +337,7 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
     }
   }
 
-  function handlePhraseSubmit() {
+  function handlePhraseSubmit(now: number) {
     if (!questionState.pendingPhraseGroup) {
       return;
     }
@@ -356,7 +362,8 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
       completeRound(
         updatedState,
         questionState.matchedCount,
-        questionState.totalAttempts
+        questionState.totalAttempts,
+        now
       );
     }
   }
@@ -364,7 +371,7 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
   function handlePhraseKeyDown(e: React.KeyboardEvent) {
     if (e.key === "Enter") {
       e.preventDefault();
-      handlePhraseSubmit();
+      handlePhraseSubmit(e.timeStamp);
     }
   }
 
@@ -430,7 +437,9 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
                     className={`w-full rounded-xl border-2 px-4 py-3.5 text-lg font-semibold transition-all duration-200 ${cardStyle}`}
                     disabled={isMatched || !!questionState.pendingPhraseGroup}
                     key={word}
-                    onClick={() => handleSelect(colIdx, idx)}
+                    onClick={(event) =>
+                      handleSelect(colIdx, idx, event.timeStamp)
+                    }
                     type="button"
                   >
                     <span className="flex items-center justify-center gap-2">
@@ -472,7 +481,7 @@ export function Exercise({ config }: WordMatchingExerciseProps) {
             />
             <Button
               disabled={!questionState.phraseInput.trim()}
-              onClick={handlePhraseSubmit}
+              onClick={(event) => handlePhraseSubmit(event.timeStamp)}
               size="lg"
             >
               <Send className="mr-2 h-4 w-4" />

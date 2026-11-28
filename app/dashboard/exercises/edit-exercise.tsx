@@ -27,10 +27,8 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import type { Exercise } from "@/lib/db/schema";
-import {
-  type UpdateExerciseSchema,
-  updateExerciseSchema,
-} from "@/lib/schemas/exercises";
+import { updateExerciseSchema } from "@/lib/schemas/exercises";
+import type { UpdateExerciseSchema } from "@/lib/schemas/exercises";
 
 interface EditExerciseButtonProps {
   exercise: Exercise;

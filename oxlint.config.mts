@@ -9,11 +9,6 @@ export default defineConfig({
   ignorePatterns: core.ignorePatterns,
   options: { typeAware: true },
   rules: {
-    // Biome exempted React namespace imports, which the UI primitives use.
-    "import/no-namespace": ["error", { ignore: ["react"] }],
-    // The compiler handles mixed imports; require type modifiers, but allow
-    // both inline specifiers and standalone type imports.
-    "import/consistent-type-specifier-style": "off",
     "jsx-a11y/label-has-associated-control": [
       "error",
       {
@@ -44,23 +39,16 @@ export default defineConfig({
       {
         checksVoidReturn: {
           attributes: false,
-          properties: false,
-          variables: false,
         },
       },
     ],
-    // Keep the complexity check without splitting the chat flow or chart render.
-    complexity: ["error", 25],
-
-    // Allow declarations, local handlers, and named Node imports.
+    // Allow declarations and local handlers.
     "func-style": "off",
     "no-use-before-define": ["error", { functions: false }],
     "react/jsx-handler-names": "off",
-    "unicorn/import-style": "off",
 
-    // Keep callback APIs and explicit promise bridges readable. Returning an
+    // Keep callback APIs readable. Returning an
     // existing promise or forwarding a setter does not require another wrapper.
-    "promise/avoid-new": "off",
     "promise/prefer-await-to-callbacks": "off",
     "typescript/consistent-return": "off",
     "typescript/no-confusing-void-expression": "off",
@@ -77,12 +65,9 @@ export default defineConfig({
     // Context memoization is a performance decision for each provider.
     "react/jsx-no-constructed-context-values": "off",
 
-    // Follow-up refactors: exercise render/reset timing, dependency API
-    // migrations, and assertions at dynamic data and module boundaries.
-    "react/purity": "off",
-    "react/refs": "off",
+    // Follow-up refactors: exercise reset timing and assertions at dynamic
+    // data and module boundaries.
     "react/set-state-in-effect": "off",
-    "typescript/no-deprecated": "off",
     "typescript/no-unsafe-type-assertion": "off",
   },
 });

@@ -23,7 +23,7 @@ import { Input } from "@/components/ui/input";
 import { signIn } from "@/lib/auth/auth.client";
 
 const loginSchema = z.object({
-  email: z.string().email("Introduce un email válido"),
+  email: z.email("Introduce un email válido"),
   password: z.string().min(6, "La contraseña debe tener al menos 6 caracteres"),
 });
 

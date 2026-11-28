@@ -1,11 +1,10 @@
 "use server";
 
 import { db } from "@/lib/db";
-import {
-  exerciseTemplateItems,
-  exerciseTemplates,
-  type NewExerciseTemplate,
-  type NewExerciseTemplateItem,
+import { exerciseTemplateItems, exerciseTemplates } from "@/lib/db/schema";
+import type {
+  NewExerciseTemplate,
+  NewExerciseTemplateItem,
 } from "@/lib/db/schema";
 import { getCurrentUser } from "./users";
 

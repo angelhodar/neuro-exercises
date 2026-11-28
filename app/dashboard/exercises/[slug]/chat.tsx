@@ -96,7 +96,7 @@ export function Chat({
       if (isAbort || isDisconnect || isError) {
         return;
       }
-      return initializeLatestPreview();
+      void initializeLatestPreview();
     },
     transport: new DefaultChatTransport({
       api: "/api/chat",

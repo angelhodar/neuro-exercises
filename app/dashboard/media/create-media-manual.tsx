@@ -28,7 +28,7 @@ import { uploadBlobFromFile } from "@/lib/storage";
 
 const schema = z.object({
   description: z.string().min(1, "La descripción es obligatoria"),
-  file: z.instanceof(File, { message: "El archivo es obligatorio" }),
+  file: z.instanceof(File, { error: "El archivo es obligatorio" }),
   name: z.string().min(1, "El nombre es obligatorio"),
   tags: z.array(z.string()).min(1, "Escribe al menos una etiqueta"),
   thumbnail: z.instanceof(File).optional(),

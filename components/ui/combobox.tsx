@@ -2,7 +2,8 @@
 
 import { Combobox as ComboboxPrimitive } from "@base-ui/react";
 import { CheckIcon, ChevronDownIcon, XIcon } from "lucide-react";
-import { type ComponentPropsWithRef, useRef } from "react";
+import { useRef } from "react";
+import type { ComponentPropsWithRef } from "react";
 import { Button } from "@/components/ui/button";
 import {
   InputGroup,

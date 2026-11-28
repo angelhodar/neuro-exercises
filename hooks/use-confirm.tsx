@@ -1,11 +1,7 @@
 "use client";
 
-import {
-  createContext,
-  type PropsWithChildren,
-  useContext,
-  useState,
-} from "react";
+import { createContext, useContext, useState } from "react";
+import type { PropsWithChildren } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,11 +22,6 @@ interface ConfirmContextProps {
   confirm: (options: ConfirmOptions) => Promise<boolean>;
 }
 
-interface PendingPromise {
-  reject: (reason?: unknown) => void;
-  resolve: (value: boolean) => void;
-}
-
 const ConfirmContext = createContext<ConfirmContextProps | undefined>(
   undefined
 );
@@ -40,15 +31,15 @@ export function ConfirmProvider({ children }: PropsWithChildren) {
     description: "",
     title: "",
   });
-  const [pendingPromise, setPendingPromise] = useState<PendingPromise | null>(
-    null
-  );
+  const [pendingPromise, setPendingPromise] =
+    useState<PromiseWithResolvers<boolean> | null>(null);
 
-  const confirm = (confirmOptions: ConfirmOptions): Promise<boolean> =>
-    new Promise((resolve, reject) => {
-      setOptions(confirmOptions);
-      setPendingPromise({ reject, resolve });
-    });
+  const confirm = (confirmOptions: ConfirmOptions) => {
+    const pending = Promise.withResolvers<boolean>();
+    setOptions(confirmOptions);
+    setPendingPromise(pending);
+    return pending.promise;
+  };
 
   const handleConfirm = () => {
     if (pendingPromise) {

@@ -6,11 +6,11 @@ import { headers } from "next/headers";
 import { auth } from "@/lib/auth/auth.server";
 import {
   AuthError,
-  type AuthUser,
   getAuthSession,
   requireAdmin,
   requireAuth,
 } from "@/lib/auth/require-auth";
+import type { AuthUser } from "@/lib/auth/require-auth";
 import { hasRole } from "@/lib/auth/roles";
 import { db } from "@/lib/db";
 import { member, users } from "@/lib/db/schema";

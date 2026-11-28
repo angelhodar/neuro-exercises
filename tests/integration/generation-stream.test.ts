@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  type TextStreamPart,
-  type ToolSet,
-  toUIMessageStream,
-  type UIMessageChunk,
-} from "ai";
+import { setImmediate } from "node:timers/promises";
+import { toUIMessageStream } from "ai";
+import type { TextStreamPart, ToolSet, UIMessageChunk } from "ai";
 import { createGenerationSummaryStream } from "../../lib/ai/generation-summary-stream";
 
 function text(id: string, delta: string): UIMessageChunk[] {
@@ -89,9 +86,7 @@ test("finish is held until upstream persistence completes and the stream closes"
     finished = true;
     return result;
   });
-  await new Promise<void>((resolve) => {
-    setImmediate(resolve);
-  });
+  await setImmediate();
   assert.equal(finished, false);
   // Upstream closes only after its awaited onEnd callback has persisted state.
   close();
@@ -111,14 +106,8 @@ test("stream buffers are request-local and empty streams are safe", async () => 
 });
 
 test("the installed SDK awaits onEnd before the filtered finish reaches the client", async () => {
-  let startPersistence!: () => void;
-  let finishPersistence!: () => void;
-  const persistenceStarted = new Promise<void>((resolve) => {
-    startPersistence = resolve;
-  });
-  const persistenceFinished = new Promise<void>((resolve) => {
-    finishPersistence = resolve;
-  });
+  const persistenceStarted = Promise.withResolvers<undefined>();
+  const persistenceFinished = Promise.withResolvers<undefined>();
   const chunks: TextStreamPart<ToolSet>[] = [
     { type: "start" },
     { id: "summary", type: "text-start" },
@@ -161,8 +150,8 @@ test("the installed SDK awaits onEnd before the filtered finish reaches the clie
           type: "text",
         },
       ]);
-      startPersistence();
-      await persistenceFinished;
+      persistenceStarted.resolve(undefined);
+      await persistenceFinished.promise;
     },
     stream,
   })
@@ -174,12 +163,12 @@ test("the installed SDK awaits onEnd before the filtered finish reaches the clie
         },
       })
     );
-  await persistenceStarted;
+  await persistenceStarted.promise;
   assert.equal(
     received.some((chunk) => chunk.type === "finish"),
     false
   );
-  finishPersistence();
+  persistenceFinished.resolve(undefined);
   await consuming;
   assert.equal(received.at(-1)?.type, "finish");
 });

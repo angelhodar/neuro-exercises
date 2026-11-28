@@ -3,6 +3,8 @@ overrides:
   "@ai-sdk/sandbox-vercel@1.0.196>@vercel/sandbox": 5.0.0
   # Only install Ultracite's Oxlint and Oxfmt backend.
   "ultracite>@biomejs/biome": "-"
+  # Use tsrs as Oxlint's only type-aware linting engine.
+  "oxlint>oxlint-tsgolint": "-"
 
 # Sandbox snapshots need dependencies that can be resolved from their checkout.
 enableGlobalVirtualStore: false

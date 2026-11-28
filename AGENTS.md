@@ -4,7 +4,7 @@ NeuroGranada helps rehabilitation professionals create and configure cognitive e
 
 ## Working in the project
 
-- Use the Node version in `.nvmrc`, npm, and the committed lockfile.
+- Use the Node version in `.nvmrc`, the pnpm version in `package.json`, and the committed lockfile.
 - Follow nearby code and existing components, forms, validation, and exercise lifecycle conventions. Inspect the implementation rather than relying on a fixed source-location map.
 - Prefer server-rendered components; keep browser-only behavior and interactivity on the client.
 - Enforce authentication, ownership, and organization permissions on the server. Navigation checks are not authorization.
@@ -14,9 +14,9 @@ NeuroGranada helps rehabilitation professionals create and configure cognitive e
 
 ## Validation and operational safety
 
-- Run `npm run check`, `npm run ts-check`, and relevant regression tests listed in `package.json`.
-- Apply formatting only to changed paths with `npm run fix -- <paths>`.
-- **Do not use `npm run build` as routine validation:** it applies migrations and may create a remote snapshot during deployment.
+- Run `pnpm run check`, `pnpm run ts-check`, and relevant regression tests listed in `package.json`.
+- Apply formatting only to changed paths with `pnpm run fix <paths>`.
+- **Do not use `pnpm run build` as routine validation:** it applies migrations and may create a remote snapshot during deployment.
 - Confirm the target and authorization before database maintenance, administrator provisioning, reference resets, destructive media operations, or paid service calls.
 - Public sign-up is disabled. Initial-admin provisioning is an operator action, not a public endpoint or account-recovery mechanism.
 - Never place secrets in browser-visible configuration, generated exercises, logs, or documentation.

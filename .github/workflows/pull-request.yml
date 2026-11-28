@@ -14,13 +14,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
+      - uses: pnpm/setup@v3
         with:
           node-version-file: .nvmrc
-          cache: npm
+          cache: true
+          require-lockfile: true
 
-      - run: npm ci
-      - run: npm run check
-      - run: npm run ts-check
-      - run: npm test -- unit
-      - run: npm test -- integration
+      - run: pnpm run check
+      - run: pnpm run ts-check
+      - run: pnpm test unit
+      - run: pnpm test integration

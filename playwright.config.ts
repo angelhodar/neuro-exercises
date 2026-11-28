@@ -36,7 +36,7 @@ export default defineConfig({
   webServer: preview
     ? undefined
     : {
-        command: "npm run dev -- --turbopack --hostname 127.0.0.1 --port 3100",
+        command: "pnpm run dev --turbopack --hostname 127.0.0.1 --port 3100",
         reuseExistingServer: false,
         timeout: 120_000,
         url: `${appUrl}/login`,

@@ -25,6 +25,8 @@ The bootstrap creates credentials safely without overwriting an existing account
 
 Organization membership does not automatically make every resource shared with that organization, nor does it establish complete tenant isolation.
 
+New organizations record who created them. Management permissions still follow membership roles. Existing organizations without a recorded creator keep their current permissions, and removing a creator's account does not delete the organization.
+
 ## Server-side checks
 
 Sensitive actions revalidate sessions and permissions rather than trusting a navigation redirect or cached role alone. Logged-in access to a page is not sufficient authorization for every operation behind it.

@@ -78,6 +78,13 @@
       "when": 1791725517352,
       "tag": "0010_exercise_requirement_drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795956254673,
+      "tag": "0011_organization_creator",
+      "breakpoints": true
     }
   ]
 }

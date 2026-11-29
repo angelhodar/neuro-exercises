@@ -20,7 +20,7 @@ pnpm test:integration
 
 ### Browser tests
 
-Set `E2E_BASE_URL` to the HTTPS Vercel preview origin and provide its `E2E_TOKEN`. Add `VERCEL_AUTOMATION_BYPASS_SECRET` if Deployment Protection requires it. The preview must have its own database with synthetic data and a populated exercise catalog. See [preview setup](../docs/deployment.md#manual-pr-preview-smoke-tests).
+Set `E2E_BASE_URL` to the HTTPS Vercel preview origin and provide its `E2E_TOKEN`. Add `VERCEL_AUTOMATION_BYPASS_SECRET` if Deployment Protection requires it. The preview must have its own database with synthetic data. Register Color Sequence for the general exercise smoke tests, or register the exercises covered by the specific gameplay specs you select. See [preview setup](../docs/deployment.md#manual-pr-preview-smoke-tests).
 
 `pnpm test:e2e` runs both Chromium projects. Use Playwright's options to select a project or a file:
 
@@ -34,7 +34,7 @@ On Linux, install browser system dependencies with `pnpm exec playwright install
 
 Every browser test provisions two ordinary synthetic accounts through the protected setup endpoint and cleans its run through the cleanup endpoint in fixture teardown. Setup and cleanup use Node fetch: `E2E_TOKEN` is never attached to browser requests or Playwright request traces. Run IDs are recorded as `e2e-run` annotations for recovery after forced termination. Browser contexts and accounts are isolated between tests.
 
-The `general` project covers authentication, configuration and runtime routing, patients, and reuse. The `exercises` project covers gameplay and results. Authoring and service failure cases are covered by unit and integration tests.
+The `general` project covers authentication, organizations, patients, and shared exercise flows. It uses Color Sequence to check configuration, runtime startup and redirects, and reuse without playing the activity. The `exercises` project covers exercise-specific behavior, gameplay, and results. Authoring and service failure cases are covered by unit and integration tests.
 
 PR CI runs lint, type checks, unit tests, and integration tests. The manual **E2E Tests** workflow runs only the `general` project. Select an open, same-repository PR's current head branch; the workflow waits for that commit's preview before running Playwright.
 

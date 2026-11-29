@@ -102,6 +102,9 @@ before(async () => {
   await postgres.exec(
     await readFile("drizzle/0010_exercise_requirement_drafts.sql", "utf-8")
   );
+  await postgres.exec(
+    await readFile("drizzle/0011_organization_creator.sql", "utf-8")
+  );
 
   const nextHeaders = require("next/headers") as typeof import("next/headers");
   const nextCache = require("next/cache") as typeof import("next/cache");
@@ -284,6 +287,10 @@ test("organization APIs enforce ownership, membership, and last-owner protection
   });
   assert.ok(created);
   const organizationId = created.id;
+  const storedOrganization = await database.query.organization.findFirst({
+    where: eq(schema.organization.id, organizationId),
+  });
+  assert.equal(storedOrganization?.creatorId, ownerId);
   const creator = await database.query.member.findFirst({
     where: eq(schema.member.organizationId, organizationId),
   });
@@ -368,6 +375,10 @@ test("organization APIs enforce ownership, membership, and last-owner protection
   await organizationsActions.updateOrganization(organizationId, {
     name: "Managed by admin",
   });
+  const updatedOrganization = await database.query.organization.findFirst({
+    where: eq(schema.organization.id, organizationId),
+  });
+  assert.equal(updatedOrganization?.creatorId, ownerId);
   await assert.rejects(organizationsActions.deleteOrganization(organizationId));
 
   setRequestCookie(ownerCookie);

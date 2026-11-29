@@ -50,7 +50,7 @@ Preview-specific and deployment-provided settings are managed by the runtime. Do
 | Variable | Purpose |
 | --- | --- |
 | `E2E_TOKEN` | Server-only random secret of at least 32 characters, shared with the trusted test runner. Configure only in the deployment's **Preview** scope and as a GitHub Actions secret. Never use a public-prefixed variable or configure this in production. |
-| `E2E_BASE_URL` | Test-runner-only HTTPS origin of the deployed PR preview. Omit for local browser testing. |
+| `E2E_BASE_URL` | Required test-runner-only HTTPS origin of the deployed PR preview. |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | Optional test-runner-only secret for Vercel Deployment Protection. This bypasses deployment protection, not application login or fixture authorization. |
 
-Generate `E2E_TOKEN` with `openssl rand -hex 32`. Deployed fixture endpoints also require the platform's `VERCEL_ENV=preview` and a namespace beginning with `preview-`, either automatically derived or explicitly configured. The local runner supplies its own isolated token automatically. See [deployment](deployment.md) for setup, cleanup, and manually running the preview workflow.
+Generate `E2E_TOKEN` with `openssl rand -hex 32`. Deployed fixture endpoints also require the platform's `VERCEL_ENV=preview` and a namespace beginning with `preview-`, either automatically derived or explicitly configured. See [deployment](deployment.md) for setup, cleanup, and manually running the preview workflow.

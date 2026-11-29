@@ -121,14 +121,26 @@ export const verifications = pgTable("verifications", {
   ...timestamps,
 });
 
-export const organization = pgTable("organizations", {
-  id: text("id").primaryKey(),
-  logo: text("logo"),
-  metadata: text("metadata"),
-  name: text("name").notNull(),
-  slug: text("slug").notNull().unique(),
-  ...timestamps,
-});
+export const organization = pgTable(
+  "organizations",
+  {
+    creatorId: text("creator_id"),
+    id: text("id").primaryKey(),
+    logo: text("logo"),
+    metadata: text("metadata"),
+    name: text("name").notNull(),
+    slug: text("slug").notNull().unique(),
+    ...timestamps,
+  },
+  (table) => [
+    index("organizations_creator_idx").on(table.creatorId),
+    foreignKey({
+      columns: [table.creatorId],
+      foreignColumns: [users.id],
+      name: "organizations_creator_fk",
+    }).onDelete("set null"),
+  ]
+);
 
 export const rateLimit = pgTable("auth_rate_limits", {
   count: integer().notNull(),

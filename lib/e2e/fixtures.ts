@@ -10,22 +10,10 @@ const identitySchema = z.object({
   password: z.string(),
 });
 export const e2eSetupSchema = z.object({
-  exercises: z.array(z.object({ displayName: z.string(), slug: z.string() })),
   professional: identitySchema,
   runId: z.uuid(),
   stranger: identitySchema,
 });
-
-export const smokeExerciseSlugs = [
-  "color-sequence",
-  "odd-one-out",
-  "reaction-time-grid",
-  "stimulus-count",
-  "stroop-color-interference",
-  "syllables",
-  "visual-recognition",
-  "word-matching",
-] as const;
 
 export function e2eIdentities(runId: string, namespace: string, token: string) {
   const identity = (slot: "professional" | "stranger") => {

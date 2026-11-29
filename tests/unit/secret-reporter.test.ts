@@ -7,6 +7,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import { test } from "node:test";
 import { redactAttachment, redactError } from "../support/secret-reporter";
@@ -55,8 +56,16 @@ test("generated text attachments are redacted without rewriting source files", (
     "synthetic-bypass-secret",
   ]);
   assert.equal(readFileSync(path, "utf-8"), "Header: [redacted]");
-  const source = "tests/unit/secret-reporter.test.ts";
-  const original = readFileSync(source, "utf-8");
+  const sourceFolder = mkdtempSync(
+    nodePath.join(tmpdir(), "redaction-source-")
+  );
+  const source = nodePath.join(sourceFolder, "source.txt");
+  t.after(() => {
+    unlinkSync(source);
+    rmdirSync(sourceFolder);
+  });
+  const original = "Header: synthetic-bypass-secret";
+  writeFileSync(source, original);
   redactAttachment({ contentType: "text/plain", path: source }, [
     "synthetic-bypass-secret",
   ]);

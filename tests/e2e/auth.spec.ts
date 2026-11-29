@@ -10,6 +10,23 @@ test("anonymous dashboard access redirects to login", async ({ page }) => {
   await expect(page).toHaveURL(LOGIN_URL);
 });
 
+test("public signup is disabled at the auth endpoint", async ({
+  request,
+  testRun,
+}) => {
+  const response = await request.post("/api/auth/sign-up/email", {
+    data: {
+      email: testRun.professional.email,
+      name: "Synthetic signup",
+      password: testRun.professional.password,
+    },
+  });
+  expect(response.ok()).toBe(false);
+  expect(await response.json()).toMatchObject({
+    code: "EMAIL_PASSWORD_SIGN_UP_DISABLED",
+  });
+});
+
 test("invalid credentials, login, logout, and restricted administration", async ({
   page,
   testRun,

@@ -3,6 +3,7 @@ import { test } from "../support/fixtures";
 import { proposeBrief } from "../support/requirements";
 
 const DRAFT_LINK = /Crear un ejercicio de atención con colores/;
+const INITIAL_IDEA = "Crear un ejercicio de atención con colores.";
 
 test("clarify, revise, and resume a saved requirements draft", async ({
   page,
@@ -23,11 +24,14 @@ test("clarify, revise, and resume a saved requirements draft", async ({
     .getByLabel("Cambios en los requisitos")
     .fill("Aumentar a tres intentos");
   await page.getByLabel("Cambios en los requisitos").press("Enter");
-  await expect(
-    page.getByRole("button", { exact: true, name: "Crear ejercicio" })
-  ).toBeDisabled();
-  await expect(page.getByLabel("Cambios en los requisitos")).toBeDisabled();
-  responseGate.resolve(undefined);
+  try {
+    await expect(
+      page.getByRole("button", { exact: true, name: "Crear ejercicio" })
+    ).toBeDisabled();
+    await expect(page.getByLabel("Cambios en los requisitos")).toBeDisabled();
+  } finally {
+    responseGate.resolve(undefined);
+  }
   await expect(page.getByText("Tres intentos", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("button", { exact: true, name: "Crear ejercicio" })
@@ -59,7 +63,7 @@ test("an interrupted requirements request can be retried", async ({ page }) => {
   await page.goto("/dashboard/exercises/create");
   await page
     .getByPlaceholder("Por ejemplo:", { exact: false })
-    .fill("Crear un ejercicio de atención con colores.");
+    .fill(INITIAL_IDEA);
   await page.getByRole("button", { name: "Afinar idea" }).click();
   await expect(
     page.getByRole("button", { exact: true, name: "Reintentar" })
@@ -71,4 +75,5 @@ test("an interrupted requirements request can be retried", async ({ page }) => {
   await expect(
     page.getByText("¿Cuántos intentos?", { exact: true })
   ).toBeVisible();
+  await expect(page.getByText(INITIAL_IDEA, { exact: true })).toHaveCount(1);
 });

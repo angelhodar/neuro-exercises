@@ -4,10 +4,7 @@ import { createRequire, Module } from "node:module";
 import { after, before, mock, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { betterAuth } from "better-auth";
-import type { BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { admin } from "better-auth/plugins/admin";
-import { organization as organizationPlugin } from "better-auth/plugins/organization";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import type { ExerciseRefinementMessage } from "../../lib/ai/refinement/agent";
@@ -27,13 +24,13 @@ let memberCookie: string;
 let adminCookie: string;
 let ownerId: string;
 let memberId: string;
-let organizationId: string;
-let ownerPatientId: number;
 
 function createLocalAuth(
-  options: Pick<BetterAuthOptions, "emailAndPassword" | "session">
+  options: typeof import("../../lib/auth/auth.server").auth.options
 ) {
+  const [organizationPlugin, adminPlugin] = options.plugins;
   return betterAuth({
+    ...options,
     baseURL: "http://localhost:3000",
     database: drizzleAdapter(database, {
       provider: "pg",
@@ -47,16 +44,9 @@ function createLocalAuth(
     }),
     emailAndPassword: options.emailAndPassword,
     logger: { disabled: true },
-    plugins: [
-      organizationPlugin({
-        invitationExpiresIn: 7 * 24 * 60 * 60,
-        requireEmailVerificationOnInvitation: true,
-      }),
-      admin(),
-    ],
-    rateLimit: { enabled: true, storage: "database" },
-    secret: process.env.BETTER_AUTH_SECRET,
-    session: options.session,
+    // These calls run without a Next request store.
+    plugins: [organizationPlugin, adminPlugin],
+    rateLimit: { enabled: true, ...options.rateLimit },
   });
 }
 
@@ -293,7 +283,7 @@ test("organization APIs enforce ownership, membership, and last-owner protection
     slug: "audit-org",
   });
   assert.ok(created);
-  organizationId = created.id;
+  const organizationId = created.id;
   const creator = await database.query.member.findFirst({
     where: eq(schema.member.organizationId, organizationId),
   });
@@ -396,6 +386,13 @@ test("organization APIs enforce ownership, membership, and last-owner protection
 });
 
 test("accepting an invitation requires verified ownership of the recipient email", async () => {
+  setRequestCookie(ownerCookie);
+  const organization = await organizationsActions.createOrganization({
+    name: "Invitation test",
+    slug: "invitation-test",
+  });
+  assert.ok(organization);
+  const organizationId = organization.id;
   const invitation = await localAuth.api.createInvitation({
     body: { email: "member@example.invalid", organizationId, role: "member" },
     headers: new Headers({ cookie: ownerCookie }),
@@ -408,7 +405,11 @@ test("accepting an invitation requires verified ownership of the recipient email
   );
   assert.equal(
     await database.query.member.findFirst({
-      where: eq(schema.member.userId, memberId),
+      where: (member, { and, eq: equals }) =>
+        and(
+          equals(member.userId, memberId),
+          equals(member.organizationId, organizationId)
+        ),
     }),
     undefined
   );
@@ -561,7 +562,6 @@ test("patient data and child records cannot be accessed or mutated by another us
     firstName: "Private",
     lastName: "Patient",
   });
-  ownerPatientId = patient.id;
   const session = await patientsActions.createPatientSession({
     discipline: "speech",
     patientId: patient.id,
@@ -641,6 +641,92 @@ test("patient data and child records cannot be accessed or mutated by another us
   });
   await patientsActions.updatePatientTest(result.id, patient.id, {
     score: "Updated",
+  });
+  const updated = await patientsActions.getPatientById(patient.id);
+  assert.equal(updated?.firstName, "Updated");
+  assert.equal(
+    (
+      await database.query.patientSessions.findFirst({
+        where: eq(schema.patientSessions.id, session.id),
+      })
+    )?.observations,
+    "Updated"
+  );
+  assert.equal(
+    (
+      await database.query.patientTests.findFirst({
+        where: eq(schema.patientTests.id, result.id),
+      })
+    )?.score,
+    "Updated"
+  );
+});
+
+test("presets can be read and deleted only by their creator", async () => {
+  const { createExercisePreset, deleteExercisePreset, getExercisePresets } =
+    await import("../../app/actions/presets");
+  const [exercise] = await database
+    .insert(schema.exercises)
+    .values({ displayName: "Preset privacy", slug: "preset-privacy" })
+    .returning();
+  setRequestCookie(ownerCookie);
+  const preset = await createExercisePreset({
+    config: {
+      automaticNextQuestion: true,
+      endConditionType: "questions",
+      timeLimitSeconds: 0,
+      totalQuestions: 2,
+    },
+    exerciseId: exercise.id,
+    name: "Owner preset",
+  });
+  setRequestCookie(memberCookie);
+  assert.deepEqual(await getExercisePresets(exercise.id), []);
+  await deleteExercisePreset(preset.id);
+  setRequestCookie(ownerCookie);
+  assert.deepEqual(
+    (await getExercisePresets(exercise.id)).map(({ id }) => id),
+    [preset.id]
+  );
+  await deleteExercisePreset(preset.id);
+  assert.deepEqual(await getExercisePresets(exercise.id), []);
+});
+
+test("a preview cannot be opened by a stranger or use another exercise's saved version", async () => {
+  const { initializeExercisePreview } =
+    await import("../../app/actions/sandbox");
+  const [first, second] = await database
+    .insert(schema.exercises)
+    .values([
+      {
+        creatorId: ownerId,
+        displayName: "First preview",
+        slug: "first-preview",
+      },
+      {
+        creatorId: ownerId,
+        displayName: "Second preview",
+        slug: "second-preview",
+      },
+    ])
+    .returning();
+  const [generation] = await database
+    .insert(schema.exerciseChatGeneration)
+    .values({
+      codeBlobKey: "generations/not-used.zip",
+      exerciseId: second.id,
+      prompt: "Preview fixture",
+      status: "COMPLETED",
+      userId: ownerId,
+    })
+    .returning();
+  setRequestCookie(memberCookie);
+  await assert.rejects(initializeExercisePreview(second.id, generation.id), {
+    message: "No tienes permisos para editar este ejercicio",
+  });
+  setRequestCookie(ownerCookie);
+  await assert.rejects(initializeExercisePreview(first.id, generation.id), {
+    message: "No se encontró una versión completa del ejercicio",
   });
 });
 
@@ -810,6 +896,11 @@ test("requirements API rejects foreign and stale drafts before calling the agent
 });
 
 test("revoked sessions are rejected even with an unexpired cookie cache", async () => {
+  setRequestCookie(ownerCookie);
+  const patient = await patientsActions.createPatient({
+    firstName: "Revoked session",
+    lastName: "Test",
+  });
   const response = await localAuth.api.signInEmail({
     asResponse: true,
     body: { email: "owner@example.invalid", password },
@@ -835,11 +926,25 @@ test("revoked sessions are rejected even with an unexpired cookie cache", async 
   setRequestCookie(cachedCookie);
   assert.equal(await usersActions.getCurrentUser(), null);
   await assert.rejects(
-    patientsActions.updatePatient(ownerPatientId, { firstName: "Revoked" })
+    patientsActions.updatePatient(patient.id, { firstName: "Revoked" })
   );
+  const { NextRequest } = await import("next/server");
+  const { POST } = await import("../../app/api/exercise-refinement/route");
+  const refinement = await POST(
+    new NextRequest("http://localhost:3000/api/exercise-refinement", {
+      headers: { cookie: cachedCookie },
+      method: "POST",
+    })
+  );
+  assert.equal(refinement.status, 401);
 });
 
 test("demoted administrators lose privileged access despite cached admin data", async () => {
+  const cached = await localAuth.api.getSession({
+    headers: new Headers({ cookie: adminCookie }),
+  });
+  assert.ok(adminCookie.includes("session_data="));
+  assert.equal(cached?.user.role, "admin");
   const user = await database.query.users.findFirst({
     where: eq(schema.users.email, "admin@example.invalid"),
   });
@@ -867,7 +972,8 @@ test("demoted administrators lose privileged access despite cached admin data", 
 });
 
 test("database-backed rate limiting bounds concurrent login attempts", async () => {
-  const secondInstance = createLocalAuth(localAuth.options);
+  const { auth } = await import("../../lib/auth/auth.server");
+  const secondInstance = createLocalAuth(auth.options);
   const responses = await Promise.all(
     Array.from({ length: 6 }, (_, index) =>
       (index % 2 === 0 ? localAuth : secondInstance).handler(
@@ -884,8 +990,10 @@ test("database-backed rate limiting bounds concurrent login attempts", async () 
     )
   );
   assert.ok(responses.some((response) => response.status === 429));
-  assert.ok(
-    responses.filter((response) => response.status !== 429).length <= 3
-  );
+  const admitted = responses.filter((response) => response.status !== 429);
+  assert.ok(admitted.length > 0 && admitted.length <= 3);
+  for (const response of admitted) {
+    assert.equal(response.status, 401);
+  }
   assert.ok((await database.select().from(schema.rateLimit)).length > 0);
 });

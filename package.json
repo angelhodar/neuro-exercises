@@ -78,7 +78,6 @@
     "@types/pg": "8.23.1",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "@typescript/typescript6": "6.0.2",
     "babel-plugin-react-compiler": "1.0.0",
     "drizzle-kit": "0.31.11",
     "oxfmt": "0.79.0",

@@ -72,8 +72,8 @@ export default function SearchImagesDialog({
       } else {
         toast.info("No se encontraron imágenes para tu búsqueda");
       }
-    } catch (e) {
-      console.error(e);
+    } catch (error) {
+      console.error(error);
       toast.error("Error buscando imágenes");
     } finally {
       setIsSearching(false);
@@ -133,8 +133,8 @@ export default function SearchImagesDialog({
       if (errorCount === 0) {
         setOpen(false);
       }
-    } catch (e) {
-      console.error(e);
+    } catch (error) {
+      console.error(error);
       toast.error("Error descargando las imágenes");
     } finally {
       setIsDownloading(false);
@@ -186,7 +186,7 @@ export default function SearchImagesDialog({
         {searchResults.length > 0 && (
           <div className="flex min-h-0 flex-1 flex-col">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-muted-foreground text-sm">
+              <span className="text-sm text-muted-foreground">
                 {selectedImages.size} de {searchResults.length} seleccionadas
               </span>
               {selectedImages.size > 0 && (
@@ -219,10 +219,10 @@ export default function SearchImagesDialog({
                     type="image"
                   >
                     <MultimediaCardThumbnail />
-                    <MultimediaCardTitle className="line-clamp-2 whitespace-normal pb-1">
+                    <MultimediaCardTitle className="line-clamp-2 pb-1 whitespace-normal">
                       {image.title}
                     </MultimediaCardTitle>
-                    <p className="truncate px-3 pb-2 text-muted-foreground text-xs">
+                    <p className="truncate px-3 pb-2 text-xs text-muted-foreground">
                       {image.source}
                     </p>
                   </MultimediaCard>
@@ -232,7 +232,7 @@ export default function SearchImagesDialog({
           </div>
         )}
 
-        {!!isSearching && (
+        {isSearching && (
           <div className="flex items-center justify-center py-8">
             <Loader2 className="mr-2 h-6 w-6 animate-spin" />
             <span>Buscando imágenes...</span>

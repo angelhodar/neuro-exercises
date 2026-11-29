@@ -160,7 +160,7 @@ export function AppSidebar({
             src="/logo.png"
             width={32}
           />
-          <span className="font-bold text-blue-900 text-lg">NeuroGranada</span>
+          <span className="text-lg font-bold text-blue-900">NeuroGranada</span>
         </Link>
       </SidebarHeader>
       <SidebarContent>

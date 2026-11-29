@@ -25,7 +25,12 @@ async function main() {
       return;
     }
 
-    const texts = batch.map((row) => row.description as string);
+    const texts = batch.map(({ description }) => {
+      if (description === null) {
+        throw new Error("The backfill query returned a null description.");
+      }
+      return description;
+    });
 
     const embeddings = await generateEmbeddings(texts);
 
@@ -50,7 +55,7 @@ async function main() {
   console.log("Done");
 }
 
-main().catch((error) => {
+main().catch((error: unknown) => {
   console.error(error);
   process.exit(1);
 });

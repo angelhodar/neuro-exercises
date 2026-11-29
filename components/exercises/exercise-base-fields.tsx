@@ -24,12 +24,22 @@ interface ExerciseFieldsBaseProps {
   basePath?: string;
 }
 
+type ExerciseBaseFormFields = Record<
+  `${string}enableTimeLimit` | `${string}automaticNextQuestion`,
+  boolean | undefined
+> &
+  Record<`${string}endConditionType`, "questions" | "time" | undefined> &
+  Record<
+    `${string}timeLimitSeconds` | `${string}totalQuestions`,
+    number | string | undefined
+  >;
+
 export function ExerciseIntrinsicGoalFields(props: ExerciseFieldsBaseProps) {
   const { basePath = "" } = props;
-  const { control, watch, setValue } = useFormContext();
+  const { control, watch, setValue } = useFormContext<ExerciseBaseFormFields>();
 
-  const enableTimeLimitPath = `${basePath}enableTimeLimit`;
-  const timeLimitSecondsPath = `${basePath}timeLimitSeconds`;
+  const enableTimeLimitPath = `${basePath}enableTimeLimit` as const;
+  const timeLimitSecondsPath = `${basePath}timeLimitSeconds` as const;
 
   const enableTimeLimit = watch(enableTimeLimitPath);
 
@@ -95,13 +105,13 @@ export function ExerciseIntrinsicGoalFields(props: ExerciseFieldsBaseProps) {
 
 export function ExerciseExplicitGoalFields(props: ExerciseFieldsBaseProps) {
   const { basePath = "" } = props;
-  const { control, watch, setValue } = useFormContext();
+  const { control, watch, setValue } = useFormContext<ExerciseBaseFormFields>();
 
-  const endConditionTypePath = `${basePath}endConditionType`;
-  const totalQuestionsPath = `${basePath}totalQuestions`;
-  const automaticNextQuestionPath = `${basePath}automaticNextQuestion`;
-  const enableTimeLimitPath = `${basePath}enableTimeLimit`;
-  const timeLimitSecondsPath = `${basePath}timeLimitSeconds`;
+  const endConditionTypePath = `${basePath}endConditionType` as const;
+  const totalQuestionsPath = `${basePath}totalQuestions` as const;
+  const automaticNextQuestionPath = `${basePath}automaticNextQuestion` as const;
+  const enableTimeLimitPath = `${basePath}enableTimeLimit` as const;
+  const timeLimitSecondsPath = `${basePath}timeLimitSeconds` as const;
 
   const endConditionType = watch(endConditionTypePath);
   const enableTimeLimit = watch(enableTimeLimitPath);

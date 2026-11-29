@@ -57,7 +57,7 @@ function ImagePreview({
       <div className="flex size-full items-center justify-center rounded-lg border border-dashed">
         <div className="flex flex-col items-center gap-3">
           <Skeleton className="size-48 rounded-lg" />
-          <div className="flex items-center gap-2 text-muted-foreground text-sm">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" />
             <span>Generando imagen...</span>
           </div>
@@ -69,7 +69,7 @@ function ImagePreview({
   if (imageUrl) {
     return (
       <div className="flex size-full items-center justify-center overflow-hidden rounded-lg border">
-        {/* biome-ignore lint/performance/noImgElement: base64 data URLs cannot use next/image */}
+        {/* oxlint-disable-next-line nextjs/no-img-element -- Generated images use base64 data URLs. */}
         <img
           alt="Vista previa de imagen generada"
           className="size-full object-contain"
@@ -102,12 +102,12 @@ export default function CreateMediaWithAI({
   const [isGenerating, setIsGenerating] = useState(false);
   const [isCommitting, setIsCommitting] = useState(false);
   const firstPromptRef = useRef<string | null>(null);
-  const latestImageRef = useRef<string | null>(null);
+  const [latestImage, setLatestImage] = useState<string | null>(null);
 
   const sourceImageUrl = sourceMedia
     ? createBlobUrl(sourceMedia.blobKey)
     : null;
-  const previewUrl = latestImageRef.current ?? sourceImageUrl;
+  const previewUrl = latestImage ?? sourceImageUrl;
   const busy = isGenerating || isCommitting;
 
   function reset() {
@@ -115,7 +115,7 @@ export default function CreateMediaWithAI({
     setIsGenerating(false);
     setIsCommitting(false);
     firstPromptRef.current = null;
-    latestImageRef.current = null;
+    setLatestImage(null);
   }
 
   function handleClose(isOpen: boolean) {
@@ -131,7 +131,7 @@ export default function CreateMediaWithAI({
       return;
     }
 
-    const firstPrompt = firstPromptRef.current as string | null;
+    const firstPrompt = firstPromptRef.current;
     if (!firstPrompt) {
       firstPromptRef.current = prompt;
     }
@@ -144,15 +144,25 @@ export default function CreateMediaWithAI({
 
     try {
       // For image-to-image: use latest generated image, or source media for variants
-      let sourceBase64 = latestImageRef.current;
+      let sourceBase64 = latestImage;
       if (!sourceBase64 && sourceMedia) {
         const res = await fetch(createBlobUrl(sourceMedia.blobKey));
         const blob = await res.blob();
-        sourceBase64 = await new Promise<string>((resolve) => {
-          const reader = new FileReader();
-          reader.onloadend = () => resolve(reader.result as string);
-          reader.readAsDataURL(blob);
-        });
+        const read = Promise.withResolvers<string>();
+        const reader = new FileReader();
+        reader.addEventListener(
+          "loadend",
+          () => {
+            if (typeof reader.result === "string") {
+              read.resolve(reader.result);
+            } else {
+              read.reject(reader.error ?? new Error("Error leyendo la imagen"));
+            }
+          },
+          { once: true }
+        );
+        reader.readAsDataURL(blob);
+        sourceBase64 = await read.promise;
       }
 
       const result = await generateImagePreview(
@@ -160,7 +170,7 @@ export default function CreateMediaWithAI({
         sourceBase64 ?? undefined
       );
 
-      latestImageRef.current = result.imageBase64;
+      setLatestImage(result.imageBase64);
       setMessages((prev) => [
         ...prev,
         {
@@ -170,11 +180,11 @@ export default function CreateMediaWithAI({
           role: "assistant",
         },
       ]);
-    } catch (e) {
+    } catch (error) {
       setMessages((prev) => [
         ...prev,
         {
-          content: `Error: ${e instanceof Error ? e.message : "Error generando la imagen"}`,
+          content: `Error: ${error instanceof Error ? error.message : "Error generando la imagen"}`,
           id: crypto.randomUUID(),
           role: "assistant",
         },
@@ -185,8 +195,8 @@ export default function CreateMediaWithAI({
   }
 
   async function handleCommit() {
-    const image = latestImageRef.current as string | null;
-    const prompt = firstPromptRef.current as string | null;
+    const image = latestImage;
+    const prompt = firstPromptRef.current;
     if (!(image && prompt)) {
       return;
     }
@@ -229,7 +239,7 @@ export default function CreateMediaWithAI({
                       <MessageScrollerItem messageId="empty">
                         <div className="flex size-full flex-col items-center justify-center gap-3 p-8 text-center">
                           <ImageIcon className="size-8 text-muted-foreground" />
-                          <p className="text-muted-foreground text-sm">
+                          <p className="text-sm text-muted-foreground">
                             {sourceMedia
                               ? "Indica qué cambios quieres hacer sobre la imagen original"
                               : "Escribe un prompt para generar tu primera imagen"}
@@ -248,7 +258,7 @@ export default function CreateMediaWithAI({
                               >
                                 <BubbleContent>
                                   {m.imageBase64 ? (
-                                    // biome-ignore lint/performance/noImgElement: base64 data URLs cannot use next/image
+                                    // oxlint-disable-next-line nextjs/no-img-element -- Generated images use base64 data URLs.
                                     <img
                                       alt="Imagen generada"
                                       className="max-w-48 rounded-md"
@@ -306,7 +316,7 @@ export default function CreateMediaWithAI({
             Cancelar
           </Button>
           <Button
-            disabled={!(latestImageRef.current as string | null) || busy}
+            disabled={!latestImage || busy}
             onClick={handleCommit}
             type="button"
           >

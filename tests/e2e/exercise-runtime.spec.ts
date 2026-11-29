@@ -67,8 +67,38 @@ test("missing and invalid runtime configuration return to configuration", async 
   page,
 }) => {
   for (const suffix of ["", "?config=invalid", "?config=%7B%7D"]) {
-    // biome-ignore lint/performance/noAwaitInLoops: test redirects sequentially in the same browser
+    // oxlint-disable-next-line no-await-in-loop -- Test each redirect sequentially in the same browser.
     await page.goto(`/exercises/stroop-color-interference${suffix}`);
+    // oxlint-disable-next-line no-await-in-loop -- Verify the redirect before navigating again.
     await expect(page).toHaveURL(CONFIG_URL);
   }
+});
+
+test("reaction time records one result for an answered trial and one for a timeout", async ({
+  page,
+}) => {
+  const params = new URLSearchParams({
+    config: JSON.stringify({
+      automaticNextQuestion: true,
+      cellDisplayDuration: 3000,
+      cells: 1,
+      delayMax: 201,
+      delayMin: 200,
+      endConditionType: "questions",
+      gridSize: 3,
+      timeLimitSeconds: 0,
+      totalQuestions: 2,
+    }),
+  });
+  await page.goto(`/exercises/reaction-time-grid?${params}`);
+  await page.getByRole("button", { exact: true, name: "Empezar" }).click();
+  await page
+    .getByRole("button", { exact: true, name: "Celda objetivo" })
+    .click();
+
+  await expect(page).toHaveURL(RESULTS_URL);
+  await expect(
+    page.getByText("Resultados: Tiempo de Reacción", { exact: true })
+  ).toBeVisible();
+  await expect(page.getByText("1/2", { exact: true })).toBeVisible();
 });

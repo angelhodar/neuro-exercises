@@ -1,9 +1,6 @@
 import { z } from "zod";
 import { baseExerciseConfigSchema } from "@/lib/schemas/base-schemas";
-import {
-  getWordsBySyllableCount,
-  type SyllableCount,
-} from "./spanish-words-dataset";
+import { getWordsBySyllableCount } from "./spanish-words-dataset";
 
 // Syllables specific configuration schema (in Spanish)
 export const syllablesSpecificConfigSchema = z.object({
@@ -20,12 +17,10 @@ export function syllablesConfigRefinements(
   ctx: z.RefinementCtx
 ) {
   // Validate that we have words available for the selected syllable count
-  const availableWords = getWordsBySyllableCount(
-    data.syllablesCount as SyllableCount
-  );
+  const availableWords = getWordsBySyllableCount(data.syllablesCount);
   if (availableWords.length === 0) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       message: `No hay palabras disponibles para ${data.syllablesCount} sílabas`,
       path: ["syllablesCount"],
     });
@@ -34,7 +29,7 @@ export function syllablesConfigRefinements(
   // Validate that we have enough words for the total questions
   if (availableWords.length < 5) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       message: `No hay suficientes palabras disponibles para ${data.syllablesCount} sílabas (mínimo 5 necesarias)`,
       path: ["syllablesCount"],
     });
@@ -43,7 +38,7 @@ export function syllablesConfigRefinements(
 
 // Complete syllables configuration schema - exported as configSchema
 export const configSchema = baseExerciseConfigSchema
-  .merge(syllablesSpecificConfigSchema)
+  .extend(syllablesSpecificConfigSchema.shape)
   .superRefine(syllablesConfigRefinements);
 
 // Updated question result schema - exported as resultSchema

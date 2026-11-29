@@ -4,9 +4,6 @@ import { and, desc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import {
-  type NewPatient,
-  type NewPatientSession,
-  type NewPatientTest,
   patientInsertSchema,
   patientSessionInsertSchema,
   patientSessions,
@@ -16,6 +13,11 @@ import {
   patientTests,
   patientTestUpdateSchema,
   patientUpdateSchema,
+} from "@/lib/db/schema";
+import type {
+  NewPatient,
+  NewPatientSession,
+  NewPatientTest,
 } from "@/lib/db/schema";
 import { getCurrentUser } from "./users";
 

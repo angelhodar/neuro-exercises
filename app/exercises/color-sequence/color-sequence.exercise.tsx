@@ -35,10 +35,11 @@ function ColorCell({
   disabled,
 }: CellProps) {
   return (
+    // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- Color is the visual stimulus used by the exercise.
     <button
       className={`relative aspect-square w-full rounded-md transition-transform active:scale-95 ${colorClass} ${
         isHighlighted
-          ? "outline outline-4 outline-black outline-offset-[-4px] ring-0"
+          ? "ring-0 outline outline-4 outline-offset-[-4px] outline-black"
           : ""
       }`}
       disabled={disabled}
@@ -120,7 +121,7 @@ export function Exercise({ config }: ColorSequenceExerciseProps) {
   }
 
   // Efecto para iniciar pregunta al cambiar de pregunta
-  // biome-ignore lint/correctness/useExhaustiveDependencies: currentQuestionIndex is intentionally used as a trigger to reset the question
+  // currentQuestionIndex intentionally triggers a reset.
   useEffect(() => {
     // Clear previous timeouts
     for (const t of timeoutsRef.current) {
@@ -134,6 +135,7 @@ export function Exercise({ config }: ColorSequenceExerciseProps) {
       seq.push(Math.floor(Math.random() * numCells));
     }
 
+    // oxlint-disable-next-line react/set-state-in-effect -- Publish the random sequence before the playback timers begin.
     setQuestionState((prev) => ({
       ...prev,
       isPlaying: true,
@@ -152,9 +154,7 @@ export function Exercise({ config }: ColorSequenceExerciseProps) {
             ...prev,
             highlightedIndex: cellIndex,
           }));
-        }, i * highlightInterval)
-      );
-      newTimeouts.push(
+        }, i * highlightInterval),
         setTimeout(
           () => {
             setQuestionState((prev) => ({ ...prev, highlightedIndex: null }));

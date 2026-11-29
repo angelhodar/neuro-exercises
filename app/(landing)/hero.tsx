@@ -1,7 +1,6 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
-// biome-ignore lint/performance/noNamespaceImport: motion uses namespace proxy for motion.div, motion.span etc.
 import * as motion from "motion/react-client";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -14,7 +13,7 @@ export default function HeroSection() {
         {/* Headline */}
         <motion.h1
           animate={{ opacity: 1 }}
-          className="font-(family-name:--font-display) mb-8 font-bold text-5xl leading-[0.92] tracking-tight md:text-6xl xl:text-7xl"
+          className="mb-8 font-(family-name:--font-display) text-5xl leading-[0.92] font-bold tracking-tight md:text-6xl xl:text-7xl"
           initial={{ opacity: 0 }}
           transition={{ delay: 0.2, duration: 1 }}
         >
@@ -29,7 +28,7 @@ export default function HeroSection() {
         {/* Description */}
         <motion.p
           animate={{ opacity: 1, y: 0 }}
-          className="mb-10 max-w-3xl text-slate-600 text-xl leading-relaxed"
+          className="mb-10 max-w-3xl text-xl leading-relaxed text-slate-600"
           initial={{ opacity: 0, y: 20 }}
           transition={{ delay: 0.35, duration: 0.7 }}
         >
@@ -46,7 +45,7 @@ export default function HeroSection() {
           transition={{ delay: 0.5, duration: 0.7 }}
         >
           <Button
-            className="h-auto bg-blue-600 px-6 py-3 text-base text-white shadow-blue-200 shadow-lg transition-all hover:bg-blue-700 hover:shadow-blue-200 hover:shadow-xl sm:px-8 sm:py-4 sm:text-lg"
+            className="h-auto bg-blue-600 px-6 py-3 text-base text-white shadow-lg shadow-blue-200 transition-all hover:bg-blue-700 hover:shadow-xl hover:shadow-blue-200 sm:px-8 sm:py-4 sm:text-lg"
             render={<Link href="/login" />}
             size="lg"
           >

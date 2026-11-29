@@ -1,9 +1,11 @@
-import { type HandleUploadBody, handleUpload } from "@vercel/blob/client";
+import { handleUpload } from "@vercel/blob/client";
+import type { HandleUploadBody } from "@vercel/blob/client";
 import { NextResponse } from "next/server";
 import { AuthError, requireAuth } from "@/lib/auth/require-auth";
 
 export async function POST(request: Request): Promise<NextResponse> {
   try {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Pass through the original SDK event; callback signature verification covers the full serialized body.
     const body = (await request.json()) as HandleUploadBody;
     // The SDK resolves Blob credentials before onBeforeGenerateToken. Reject
     // anonymous token requests first, even when storage is not configured.

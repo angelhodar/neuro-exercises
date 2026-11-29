@@ -8,7 +8,7 @@ function detectGitBranch(): string | null {
   try {
     const branch = execSync("git rev-parse --abbrev-ref HEAD", {
       cwd: process.cwd(),
-      encoding: "utf8",
+      encoding: "utf-8",
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
     return branch || null;
@@ -27,7 +27,7 @@ export const SANDBOX_PROJECT_DIR = "/vercel/neuro-exercises";
 
 export function getBaseSandboxName() {
   const revision = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ?? BRANCH;
-  return `exercise-base-${revision}`.replace(/[^a-zA-Z0-9_-]/g, "-");
+  return `exercise-base-${revision}`.replaceAll(/[^a-zA-Z0-9_-]/g, "-");
 }
 
 async function copySandboxVariants(sandbox: Sandbox) {

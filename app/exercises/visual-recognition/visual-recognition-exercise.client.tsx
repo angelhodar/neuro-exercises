@@ -25,7 +25,6 @@ interface QuestionState {
   correctImageIds: string[];
   displayedImages: ImageData[];
   isAnswerSubmitted: boolean;
-  pendingResult: VisualRecognitionQuestionResult | null;
   selectedImageIds: string[];
   targetTag: string | null;
 }
@@ -41,13 +40,12 @@ export function VisualRecognitionExerciseClient({
 
   // Use ref to prevent multiple submissions for the same question
   const hasSubmittedRef = useRef(false);
-  const questionStartTime = useRef(Date.now());
+  const questionStartTime = useRef<number | null>(null);
 
   const [questionState, setQuestionState] = useState<QuestionState>({
     correctImageIds: [],
     displayedImages: [],
     isAnswerSubmitted: false,
-    pendingResult: null,
     selectedImageIds: [],
     targetTag: null,
   });
@@ -72,21 +70,21 @@ export function VisualRecognitionExerciseClient({
       hasSubmittedRef.current = true;
 
       // Create result immediately
-      const result = {
+      const now = Date.now();
+      const result: VisualRecognitionQuestionResult = {
         correctImages: questionState.correctImageIds,
         selectedImages: updatedSelected,
         targetTag: questionState.targetTag ?? "",
         timeExpired: false,
-        timeSpent: Date.now() - questionStartTime.current,
-      } as VisualRecognitionQuestionResult;
+        timeSpent: now - (questionStartTime.current ?? now),
+      };
 
-      // Update state with result and submitted flag
       setQuestionState((prev) => ({
         ...prev,
         isAnswerSubmitted: true,
-        pendingResult: result,
         selectedImageIds: updatedSelected,
       }));
+      addResult(result);
     } else {
       // Just update selected images
       setQuestionState((prev) => ({
@@ -96,19 +94,8 @@ export function VisualRecognitionExerciseClient({
     }
   }
 
-  // Process pending results
-  useEffect(() => {
-    if (questionState.pendingResult) {
-      addResult(questionState.pendingResult);
-      setQuestionState((prev) => ({
-        ...prev,
-        pendingResult: null,
-      }));
-    }
-  }, [questionState.pendingResult, addResult]);
-
   // Setup question when question changes
-  // biome-ignore lint/correctness/useExhaustiveDependencies: currentQuestionIndex is intentionally used as a trigger to reset the question
+  // currentQuestionIndex intentionally triggers a reset.
   useEffect(() => {
     hasSubmittedRef.current = false;
     questionStartTime.current = Date.now();
@@ -117,11 +104,11 @@ export function VisualRecognitionExerciseClient({
       console.error(
         "No se pudieron generar las preguntas. Verifica la configuracion y las imagenes disponibles."
       );
+      // oxlint-disable-next-line react/set-state-in-effect -- Publish the client-generated trial or its error after commit, without randomizing during render.
       setQuestionState({
         correctImageIds: [],
         displayedImages: [],
         isAnswerSubmitted: false,
-        pendingResult: null,
         selectedImageIds: [],
         targetTag: "Error",
       });
@@ -136,25 +123,24 @@ export function VisualRecognitionExerciseClient({
         correctImageIds: [],
         displayedImages: [],
         isAnswerSubmitted: false,
-        pendingResult: null,
         selectedImageIds: [],
         targetTag: "Error",
       });
       return;
     }
 
-    const shuffledTargetImages = [...targetImages].sort(
+    const shuffledTargetImages = targetImages.toSorted(
       () => 0.5 - Math.random()
     );
     const correctImages = shuffledTargetImages.slice(0, correctImagesCount);
 
-    const distractorTags = tags.filter((t) => t !== targetTag);
+    const distractorTags = new Set(tags.filter((t) => t !== targetTag));
     const distractorImagesNeeded = imagesPerQuestion - correctImagesCount;
 
     const potentialDistractors = images.filter(
       (img) =>
         !img.tags.includes(targetTag) &&
-        img.tags.some((t) => distractorTags.includes(t))
+        img.tags.some((t) => distractorTags.has(t))
     );
 
     if (potentialDistractors.length < distractorImagesNeeded) {
@@ -162,14 +148,13 @@ export function VisualRecognitionExerciseClient({
         correctImageIds: [],
         displayedImages: [],
         isAnswerSubmitted: false,
-        pendingResult: null,
         selectedImageIds: [],
         targetTag: "Error",
       });
       return;
     }
 
-    const shuffledDistractors = [...potentialDistractors].sort(
+    const shuffledDistractors = potentialDistractors.toSorted(
       () => 0.5 - Math.random()
     );
     const distractorImages = shuffledDistractors.slice(
@@ -177,7 +162,7 @@ export function VisualRecognitionExerciseClient({
       distractorImagesNeeded
     );
 
-    const allImages = [...correctImages, ...distractorImages].sort(
+    const allImages = [...correctImages, ...distractorImages].toSorted(
       () => 0.5 - Math.random()
     );
 
@@ -185,7 +170,6 @@ export function VisualRecognitionExerciseClient({
       correctImageIds: correctImages.map((img) => img.id),
       displayedImages: allImages,
       isAnswerSubmitted: false,
-      pendingResult: null,
       selectedImageIds: [],
       targetTag,
     });
@@ -235,8 +219,8 @@ export function VisualRecognitionExerciseClient({
                 type="image"
               >
                 <MultimediaCardThumbnail />
-                {!!showImageNames && (
-                  <MultimediaCardTitle className="line-clamp-2 whitespace-normal text-center">
+                {showImageNames && (
+                  <MultimediaCardTitle className="line-clamp-2 text-center whitespace-normal">
                     {image.name}
                   </MultimediaCardTitle>
                 )}

@@ -22,7 +22,7 @@ export function getRefinementState({
   hasError: boolean;
 }) {
   let displayBrief: CompleteBriefPart | undefined;
-  for (const message of [...messages].reverse()) {
+  for (const message of messages.toReversed()) {
     if (message.role !== "assistant") {
       continue;
     }

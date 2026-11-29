@@ -20,6 +20,8 @@ export async function optimizeImage(
 
     return processedBuffer;
   } catch (error) {
-    throw new Error(`Sharp processing failed: ${error}`, { cause: error });
+    throw new Error(`Sharp processing failed: ${String(error)}`, {
+      cause: error,
+    });
   }
 }

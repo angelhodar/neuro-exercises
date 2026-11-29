@@ -28,7 +28,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
 const createOrganizationSchema = z.object({
-  logo: z.string().url("Debe ser una URL válida").optional().or(z.literal("")),
+  logo: z.url("Debe ser una URL válida").optional().or(z.literal("")),
   metadata: z.string().optional(),
   name: z.string().min(2, "El nombre debe tener al menos 2 caracteres"),
   slug: z.string().optional(),
@@ -114,7 +114,7 @@ export default function CreateOrganizationButton() {
                       />
                     </FormControl>
                     <FormMessage />
-                    <p className="text-muted-foreground text-sm">
+                    <p className="text-sm text-muted-foreground">
                       Si no se especifica, se generará automáticamente a partir
                       del nombre.
                     </p>

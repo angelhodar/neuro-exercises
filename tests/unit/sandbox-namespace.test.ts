@@ -62,7 +62,7 @@ test("preview derivation fails closed when metadata is missing", (t) => {
     const original = process.env[key];
     for (const value of [undefined, "", " "]) {
       if (value === undefined) {
-        delete process.env[key];
+        Reflect.deleteProperty(process.env, key);
       } else {
         process.env[key] = value;
       }

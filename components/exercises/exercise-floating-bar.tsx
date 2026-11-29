@@ -34,27 +34,37 @@ export default function FloatingBottomBar() {
   } = useExerciseExecution();
 
   const [isExpanded, setIsExpanded] = useState(false);
+  const showTimer = exerciseState === "executing" && timeLimitSeconds > 0;
   const [timeRemaining, setTimeRemaining] = useState(timeLimitSeconds);
+  const [timerInputs, setTimerInputs] = useState({
+    showTimer,
+    timeLimitSeconds,
+  });
 
-  // Timer effect
-  useEffect(() => {
-    if (exerciseState === "executing" && timeLimitSeconds > 0) {
-      setTimeRemaining(timeLimitSeconds);
-
-      const interval = setInterval(() => {
-        setTimeRemaining((prev) => {
-          if (prev <= 1) {
-            clearInterval(interval);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-
-      return () => clearInterval(interval);
-    }
+  if (
+    timerInputs.showTimer !== showTimer ||
+    timerInputs.timeLimitSeconds !== timeLimitSeconds
+  ) {
+    setTimerInputs({ showTimer, timeLimitSeconds });
     setTimeRemaining(timeLimitSeconds);
-  }, [exerciseState, timeLimitSeconds]);
+  }
+
+  useEffect(() => {
+    if (!showTimer) {
+      return;
+    }
+
+    let remaining = timeLimitSeconds;
+    const interval = setInterval(() => {
+      remaining = Math.max(0, remaining - 1);
+      setTimeRemaining(remaining);
+      if (remaining === 0) {
+        clearInterval(interval);
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [showTimer, timeLimitSeconds]);
 
   if (exerciseState === "finished") {
     return null;
@@ -63,11 +73,8 @@ export default function FloatingBottomBar() {
   // Calculate progress based on end condition type
   const progressPercentage =
     endConditionType === "time"
-      ? ((timeLimitSeconds - timeRemaining) / timeLimitSeconds) * 100
+      ? ((timeLimitSeconds - timeRemaining) / (timeLimitSeconds || 1)) * 100
       : (currentQuestionIndex / totalQuestions) * 100;
-
-  const showTimer = exerciseState === "executing" && timeLimitSeconds > 0;
-  const _isTimeBased = endConditionType === "time";
 
   return (
     <div className="pointer-events-none fixed inset-0">
@@ -75,14 +82,14 @@ export default function FloatingBottomBar() {
         <div className="rounded-2xl border border-blue-200/50 bg-blue-50/90 p-2 shadow-lg backdrop-blur-md transition-all duration-300 ease-in-out hover:shadow-xl">
           {isExpanded ? (
             /* Expanded State - Progress bar + Timer + All buttons */
-            <div className="fade-in slide-in-from-bottom animate-in duration-300">
+            <div className="animate-in duration-300 fade-in slide-in-from-bottom">
               <Progress className="mb-3 h-2" value={progressPercentage} />
 
               {/* Timer in expanded state */}
-              {!!showTimer && (
+              {showTimer && (
                 <div className="flex items-center justify-center gap-2 p-2 font-mono text-base">
                   <Clock className="h-5 w-5 text-blue-600" />
-                  <span className="font-bold text-blue-700 text-xl">
+                  <span className="text-xl font-bold text-blue-700">
                     {formatTime(timeRemaining)}
                   </span>
                 </div>
@@ -142,16 +149,16 @@ export default function FloatingBottomBar() {
                   <TooltipContent>Configurar ejercicio</TooltipContent>
                 </Tooltip>
 
-                {!!waitingForNextQuestionTrigger && (
+                {waitingForNextQuestionTrigger && (
                   <>
                     <Separator orientation="vertical" />
 
-                    <div className="group fade-in slide-in-from-right relative animate-in duration-300">
+                    <div className="group relative animate-in duration-300 fade-in slide-in-from-right">
                       <Tooltip>
                         <TooltipTrigger
                           render={
                             <FloatingBarButton
-                              className="bg-blue-500 text-white shadow-lg ring-2 ring-blue-300 ring-opacity-50 hover:bg-blue-600"
+                              className="ring-opacity-50 bg-blue-500 text-white shadow-lg ring-2 ring-blue-300 hover:bg-blue-600"
                               onClick={nextQuestion}
                             />
                           }
@@ -173,12 +180,12 @@ export default function FloatingBottomBar() {
               </FloatingBarButton>
 
               {/* Timer in collapsed state */}
-              {!!showTimer && (
+              {showTimer && (
                 <>
                   <Separator orientation="vertical" />
                   <div className="flex items-center gap-2 px-2 font-mono text-base">
                     <Clock className="h-4 w-4 text-blue-600" />
-                    <span className="font-bold text-blue-700 text-lg">
+                    <span className="text-lg font-bold text-blue-700">
                       {formatTime(timeRemaining)}
                     </span>
                   </div>
@@ -186,7 +193,7 @@ export default function FloatingBottomBar() {
               )}
 
               {/* Next Question Button in collapsed state */}
-              {!!waitingForNextQuestionTrigger && (
+              {waitingForNextQuestionTrigger && (
                 <>
                   <Separator orientation="vertical" />
 
@@ -195,7 +202,7 @@ export default function FloatingBottomBar() {
                       <TooltipTrigger
                         render={
                           <FloatingBarButton
-                            className="bg-blue-500 text-white shadow-lg ring-2 ring-blue-300 ring-opacity-50 hover:bg-blue-600"
+                            className="ring-opacity-50 bg-blue-500 text-white shadow-lg ring-2 ring-blue-300 hover:bg-blue-600"
                             onClick={nextQuestion}
                           />
                         }

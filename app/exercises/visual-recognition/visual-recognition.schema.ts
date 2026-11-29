@@ -32,18 +32,19 @@ export function visualRecognitionConfigRefinements(
   // Validate that correctImagesCount doesn't exceed imagesPerQuestion
   if (data.correctImagesCount >= data.imagesPerQuestion) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       message:
         "El número de imágenes correctas debe ser menor que el total de imágenes por pregunta",
       path: ["correctImagesCount"],
     });
   }
 
-  const distractorTagsCount = data.tags.length - 1; // Exclude target tag
+  // Exclude the target tag.
+  const distractorTagsCount = data.tags.length - 1;
 
   if (distractorTagsCount === 0) {
     ctx.addIssue({
-      code: z.ZodIssueCode.custom,
+      code: "custom",
       message:
         "Se necesitan al menos 2 etiquetas para generar imágenes distractoras",
       path: ["tags"],
@@ -53,13 +54,14 @@ export function visualRecognitionConfigRefinements(
 
 // Complete visual recognition configuration schema - exported as configSchema
 export const configSchema = baseExerciseConfigSchema
-  .merge(visualRecognitionSpecificConfigSchema)
+  .extend(visualRecognitionSpecificConfigSchema.shape)
   .superRefine(visualRecognitionConfigRefinements);
 
 // Question result schema - exported as resultSchema
 export const resultSchema = z.object({
-  correctImages: z.array(z.string()), // Image IDs
-  selectedImages: z.array(z.string()), // Image IDs
+  // Both arrays store image IDs.
+  correctImages: z.array(z.string()),
+  selectedImages: z.array(z.string()),
   targetTag: z.string(),
   timeExpired: z.boolean(),
   timeSpent: z.number().min(0),

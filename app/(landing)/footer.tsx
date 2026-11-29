@@ -1,9 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
 
+const copyrightYear = new Date().getFullYear();
+
 export function Footer() {
   return (
-    <footer className="border-slate-200 border-t bg-white px-6 py-10 lg:px-10">
+    <footer className="border-t border-slate-200 bg-white px-6 py-10 lg:px-10">
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-8 sm:flex-row">
         <div className="flex items-center gap-2.5">
           <Image
@@ -16,7 +18,7 @@ export function Footer() {
           <span className="font-(family-name:--font-display) font-semibold text-slate-700">
             NeuroGranada
           </span>
-          <span className="text-slate-400">© {new Date().getFullYear()}</span>
+          <span className="text-slate-400">© {copyrightYear}</span>
         </div>
 
         <nav className="flex items-center gap-6">

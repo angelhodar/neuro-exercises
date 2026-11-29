@@ -15,7 +15,7 @@ export class AuthError extends Error {
 }
 
 export async function getAuthSession(requestHeaders?: Headers) {
-  return auth.api.getSession({
+  return await auth.api.getSession({
     headers: requestHeaders ?? (await headers()),
     query: { disableCookieCache: true },
   });

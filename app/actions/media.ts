@@ -16,12 +16,11 @@ import { generateEmbedding, generateQueryEmbedding } from "@/lib/ai/embedding";
 import { translatePromptToEnglish } from "@/lib/ai/translate";
 import { requireAuth } from "@/lib/auth/require-auth";
 import { db } from "@/lib/db";
-import { type Media, medias } from "@/lib/db/schema";
+import { medias } from "@/lib/db/schema";
+import type { Media } from "@/lib/db/schema";
 import { optimizeImage } from "@/lib/media/optimize";
-import {
-  type DownloadableImage,
-  searchImages as searchImagesFromSerper,
-} from "@/lib/media/serper";
+import { searchImages as searchImagesFromSerper } from "@/lib/media/serper";
+import type { DownloadableImage } from "@/lib/media/serper";
 import type { CreateManualMediaSchema } from "@/lib/schemas/medias";
 import { mediaMetadataSchema } from "@/lib/schemas/medias";
 import { deleteBlobs, uploadBlob } from "@/lib/storage";
@@ -79,7 +78,7 @@ async function generateOptimizedImage(
     throw new Error("Error generating image");
   }
 
-  return optimizeImage(Buffer.from(image.uint8Array));
+  return await optimizeImage(Buffer.from(image.uint8Array));
 }
 
 async function uploadAndInsertMedia(
@@ -124,7 +123,7 @@ export async function getMedias(searchTerm?: string, limit = 20, offset = 0) {
     ? sql<number>`1 - (${cosineDistance(medias.embedding, queryEmbedding)})`
     : null;
 
-  return db
+  return await db
     .select({ ...columns, ...(similarity ? { similarity } : {}) })
     .from(medias)
     .where(similarity ? gt(similarity, 0.3) : undefined)
@@ -183,9 +182,9 @@ export async function uploadManualMedia(data: CreateManualMediaSchema) {
 }
 
 export async function deleteMedia(media: Media) {
-  const blobKeys = [media.blobKey, media.thumbnailKey].filter(
-    Boolean
-  ) as string[];
+  const blobKeys = [media.blobKey, media.thumbnailKey].flatMap((key) =>
+    key ? [key] : []
+  );
 
   await db.delete(medias).where(eq(medias.id, media.id));
   await deleteBlobs(blobKeys);

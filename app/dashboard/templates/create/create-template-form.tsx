@@ -43,7 +43,7 @@ const templateSchema = z.object({
   exercises: z
     .array(
       z.object({
-        config: z.any(),
+        config: z.record(z.string(), z.unknown()),
         exerciseId: z.number(),
         slug: z.string(),
       })
@@ -56,6 +56,11 @@ type TemplateFormData = z.infer<typeof templateSchema>;
 
 interface CreateTemplateFormProps {
   exercises: Exercise[];
+}
+
+function onSubmitError(errors: Record<string, unknown>) {
+  console.log("Form errors:", errors);
+  toast.error("Por favor, verifica los campos requeridos");
 }
 
 export default function CreateTemplateForm(props: CreateTemplateFormProps) {
@@ -137,11 +142,6 @@ export default function CreateTemplateForm(props: CreateTemplateFormProps) {
     }
   };
 
-  const onSubmitError = (errors: Record<string, unknown>) => {
-    console.log("Form errors:", errors);
-    toast.error("Por favor, verifica los campos requeridos");
-  };
-
   const selectableExercises = exercises.filter(
     (exercise) => !fields.some((field) => field.exerciseId === exercise.id)
   );
@@ -208,9 +208,7 @@ export default function CreateTemplateForm(props: CreateTemplateFormProps) {
               {/* Exercises Section */}
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <FormLabel className="font-semibold text-lg">
-                    Ejercicios
-                  </FormLabel>
+                  <h2 className="text-lg font-semibold">Ejercicios</h2>
                   <AddExerciseButton
                     exercises={selectableExercises}
                     onAddExercise={addExercise}
@@ -223,7 +221,7 @@ export default function CreateTemplateForm(props: CreateTemplateFormProps) {
                       <div className="text-center text-muted-foreground">
                         <p>No has incluido ningún ejercicio aún</p>
                         <p className="text-sm">
-                          Haz click en "Añadir ejercicio" para empezar
+                          Haz click en &quot;Añadir ejercicio&quot; para empezar
                         </p>
                       </div>
                     </CardContent>
@@ -274,7 +272,7 @@ export default function CreateTemplateForm(props: CreateTemplateFormProps) {
                 )}
 
                 {!!form.formState.errors.exercises && (
-                  <p className="font-medium text-destructive text-sm">
+                  <p className="text-sm font-medium text-destructive">
                     {form.formState.errors.exercises.message}
                   </p>
                 )}

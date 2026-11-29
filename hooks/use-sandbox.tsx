@@ -3,13 +3,13 @@
 import { parseAsInteger, useQueryState } from "nuqs";
 import {
   createContext,
-  type PropsWithChildren,
   useCallback,
   useContext,
   useEffect,
   useRef,
   useState,
 } from "react";
+import type { PropsWithChildren } from "react";
 import { initializeExercisePreview } from "@/app/actions/sandbox";
 
 interface SandboxContextType {
@@ -97,14 +97,15 @@ export function SandboxProvider({
     if (prevGen.current === undefined) {
       prevGen.current = gen;
       if (hasCompletedGeneration) {
-        initializePreview();
+        // oxlint-disable-next-line react/set-state-in-effect -- Synchronizing the URL with a remote preview also starts its loading state.
+        void initializePreview();
       }
       return;
     }
 
     if (gen !== prevGen.current) {
       prevGen.current = gen;
-      initializePreview();
+      void initializePreview();
     }
   }, [gen, hasCompletedGeneration, initializePreview]);
 

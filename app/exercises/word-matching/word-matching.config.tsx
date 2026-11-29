@@ -38,11 +38,18 @@ export function ConfigFields({ basePath = "" }: WordMatchingConfigFieldsProps) {
           render={({ field }) => (
             <FormItem>
               <FormLabel>Grupos por ronda</FormLabel>
-              <Select
-                onValueChange={(value) =>
-                  field.onChange(Number.parseInt(value, 10))
+              <Select<string>
+                onValueChange={(value) => {
+                  if (value !== null) {
+                    field.onChange(Number.parseInt(value, 10));
+                  }
+                }}
+                value={
+                  typeof field.value === "number" ||
+                  typeof field.value === "string"
+                    ? String(field.value)
+                    : undefined
                 }
-                value={field.value?.toString()}
               >
                 <FormControl>
                   <SelectTrigger>
@@ -70,11 +77,18 @@ export function ConfigFields({ basePath = "" }: WordMatchingConfigFieldsProps) {
           render={({ field }) => (
             <FormItem>
               <FormLabel>Columnas</FormLabel>
-              <Select
-                onValueChange={(value) =>
-                  field.onChange(Number.parseInt(value, 10))
+              <Select<string>
+                onValueChange={(value) => {
+                  if (value !== null) {
+                    field.onChange(Number.parseInt(value, 10));
+                  }
+                }}
+                value={
+                  typeof field.value === "number" ||
+                  typeof field.value === "string"
+                    ? String(field.value)
+                    : undefined
                 }
-                value={field.value?.toString()}
               >
                 <FormControl>
                   <SelectTrigger>
@@ -109,7 +123,10 @@ export function ConfigFields({ basePath = "" }: WordMatchingConfigFieldsProps) {
               </FormDescription>
             </div>
             <FormControl>
-              <Switch checked={field.value} onCheckedChange={field.onChange} />
+              <Switch
+                checked={field.value === true}
+                onCheckedChange={field.onChange}
+              />
             </FormControl>
           </FormItem>
         )}

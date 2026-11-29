@@ -2,6 +2,7 @@
 
 import { Pause, Volume2 } from "lucide-react";
 import { useRef, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
 interface ExerciseAudioButtonProps {
@@ -16,8 +17,8 @@ export function ExerciseAudioButton({ audioSrc }: ExerciseAudioButtonProps) {
     return null;
   }
 
-  const handleToggleAudio = () => {
-    const audio = audioRef.current as HTMLAudioElement | null;
+  const handleToggleAudio = async () => {
+    const audio = audioRef.current;
     if (!audio) {
       return;
     }
@@ -25,9 +26,12 @@ export function ExerciseAudioButton({ audioSrc }: ExerciseAudioButtonProps) {
     if (isPlayingAudio) {
       audio.pause();
       setIsPlayingAudio(false);
-    } else {
-      audio.play();
-      setIsPlayingAudio(true);
+      return;
+    }
+    try {
+      await audio.play();
+    } catch {
+      toast.error("No se pudo reproducir el audio");
     }
   };
 
@@ -55,8 +59,13 @@ export function ExerciseAudioButton({ audioSrc }: ExerciseAudioButtonProps) {
         )}
       </Button>
 
-      {/* biome-ignore lint/a11y/useMediaCaption: exercise audio instructions do not have captions available */}
-      <audio onEnded={handleAudioEnded} preload="none" ref={audioRef}>
+      {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- Exercise audio instructions have no captions available. */}
+      <audio
+        onEnded={handleAudioEnded}
+        onPlay={() => setIsPlayingAudio(true)}
+        preload="none"
+        ref={audioRef}
+      >
         <source src={audioSrc} type="audio/mpeg" />
         Tu navegador no soporta el elemento de audio.
       </audio>

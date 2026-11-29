@@ -1,6 +1,7 @@
 import type { HarnessAgentSession } from "@ai-sdk/harness/agent";
 import type { Sandbox } from "@vercel/sandbox";
 import type { UIMessage } from "ai";
+import { z } from "zod";
 import type { updateExerciseGeneration } from "@/app/actions/generations";
 import type { releaseExerciseWorkspace } from "./workspace-repository";
 
@@ -23,15 +24,15 @@ interface GenerationDependencies {
 type GenerationSession = Pick<HarnessAgentSession, "detach" | "destroy">;
 
 function serializableResumeState(state: unknown) {
-  return JSON.parse(JSON.stringify(state)) as Record<string, unknown>;
+  // oxlint-disable-next-line unicorn/prefer-structured-clone -- Match the JSON encoding of the persisted checkpoint.
+  const serialized: unknown = JSON.parse(JSON.stringify(state));
+  return z.record(z.string(), z.unknown()).parse(serialized);
 }
 
 // The agent may emit intermediate commentary between tool calls; the summary
 // is the last text block it produces.
 function summaryText(message: UIMessage) {
-  return (
-    message.parts.filter((part) => part.type === "text").at(-1)?.text ?? ""
-  );
+  return message.parts.findLast((part) => part.type === "text")?.text ?? "";
 }
 
 export function createGenerationLifecycle(
@@ -48,12 +49,15 @@ export function createGenerationLifecycle(
 ) {
   // Keep session and heartbeat ownership local to this generation request.
   let session: GenerationSession | null = null;
+  async function refreshHeartbeat() {
+    try {
+      await dependencies.refreshLock(exerciseId, generationId);
+    } catch (error) {
+      console.error("Error refreshing workspace lock:", error);
+    }
+  }
   const heartbeat = setInterval(() => {
-    dependencies
-      .refreshLock(exerciseId, generationId)
-      .catch((error: unknown) =>
-        console.error("Error refreshing workspace lock:", error)
-      );
+    void refreshHeartbeat();
   }, 60_000);
 
   function stopHeartbeat() {

@@ -1,8 +1,8 @@
 import { readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import path from "node:path";
 import { exerciseHasAssets } from "./loader";
 
-const EXERCISES_DIR = join(process.cwd(), "app/exercises");
+const EXERCISES_DIR = path.join(process.cwd(), "app/exercises");
 const IGNORED_DIRS = new Set(["[slug]"]);
 
 function getExerciseDirectories(): string[] {
@@ -15,7 +15,7 @@ function getExerciseDirectories(): string[] {
     ) {
       return false;
     }
-    const fullPath = join(EXERCISES_DIR, entry);
+    const fullPath = path.join(EXERCISES_DIR, entry);
     return statSync(fullPath).isDirectory();
   });
 }

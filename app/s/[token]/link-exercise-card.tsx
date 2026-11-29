@@ -40,8 +40,8 @@ export function LinkExerciseCard(props: LinkExerciseCardProps) {
               )}
             </div>
             <div>
-              <h3 className="font-semibold text-lg">{exercise.displayName}</h3>
-              <p className="mb-2 text-gray-600 text-sm">
+              <h3 className="text-lg font-semibold">{exercise.displayName}</h3>
+              <p className="mb-2 text-sm text-gray-600">
                 {exercise.description}
               </p>
             </div>

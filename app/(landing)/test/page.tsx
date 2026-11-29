@@ -1,11 +1,11 @@
 import { DownloadIcon, Share2Icon, Trash2Icon } from "lucide-react";
 import {
-  type MediaType,
   MultimediaCard,
   MultimediaCardActions,
   MultimediaCardThumbnail,
   MultimediaCardTitle,
 } from "@/components/media/multimedia-card";
+import type { MediaType } from "@/components/media/multimedia-card";
 import { Button } from "@/components/ui/button";
 
 interface SampleMedia {
@@ -65,8 +65,8 @@ const SAMPLE_MEDIA: SampleMedia[] = [
 export default function TestMultimediaPage() {
   return (
     <main className="mx-auto max-w-4xl px-6 py-16">
-      <h1 className="mb-2 font-semibold text-2xl">Multimedia Card</h1>
-      <p className="mb-10 text-muted-foreground text-sm">
+      <h1 className="mb-2 text-2xl font-semibold">Multimedia Card</h1>
+      <p className="mb-10 text-sm text-muted-foreground">
         Click any thumbnail to preview the media.
       </p>
 

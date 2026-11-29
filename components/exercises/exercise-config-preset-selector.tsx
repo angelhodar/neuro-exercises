@@ -28,10 +28,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import type {
-  ExerciseConfigPreset,
-  NewExerciseConfigPreset,
-} from "@/lib/db/schema";
+import type { ExerciseConfigPreset } from "@/lib/db/schema";
 
 const TRAILING_DOT = /\.$/;
 
@@ -55,11 +52,11 @@ export function ExerciseConfigPresetSelector({
   const [isPending, startTransition] = useTransition();
 
   function handlePresetChange(value: unknown) {
-    const name = value as string;
-    const preset = presets.find((p) => p.name === name) ?? null;
+    const preset = presets.find((p) => p.name === value) ?? null;
     setSelectedPreset(preset);
     if (preset) {
-      const config = preset.config as Record<string, unknown>;
+      // Older presets may omit the automatic advance setting.
+      const config: Record<string, unknown> = preset.config;
       if (basePath) {
         for (const [key, val] of Object.entries(config)) {
           setValue(`${basePath}${key}`, val);
@@ -77,12 +74,14 @@ export function ExerciseConfigPresetSelector({
     }
 
     const configPath = basePath?.replace(TRAILING_DOT, "");
-    const currentValues = configPath ? getValues(configPath) : getValues();
+    const currentValues: unknown = configPath
+      ? getValues(configPath)
+      : getValues();
 
     startTransition(async () => {
       try {
         const preset = await createExercisePreset({
-          config: currentValues as NewExerciseConfigPreset["config"],
+          config: currentValues,
           exerciseId,
           name,
         });
@@ -122,7 +121,7 @@ export function ExerciseConfigPresetSelector({
 
   return (
     <div className="space-y-2">
-      <span className="font-medium text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+      <span className="text-sm leading-none font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
         Configuraciones guardadas
       </span>
       <div className="mt-1 flex items-center gap-2">

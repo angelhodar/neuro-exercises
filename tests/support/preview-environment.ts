@@ -6,7 +6,7 @@ export function previewBaseUrl() {
   try {
     url = new URL(process.env.E2E_BASE_URL);
   } catch {
-    // biome-ignore lint/style/useErrorCause: invalid URL errors retain the input, which may contain credentials
+    // Invalid URL errors retain the input, which may contain credentials.
     throw new Error("E2E_BASE_URL must be a valid HTTPS preview origin");
   }
   if (

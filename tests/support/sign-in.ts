@@ -18,7 +18,7 @@ export async function signInUser(
   wait: (milliseconds: number) => Promise<unknown> = setTimeout
 ) {
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    // biome-ignore lint/performance/noAwaitInLoops: retry only after the real server's rate-limit response
+    // oxlint-disable-next-line no-await-in-loop -- Retry only after the server's rate-limit response.
     const response = await client.post("/api/auth/sign-in/email", {
       data: credentials,
     });
@@ -37,7 +37,7 @@ export async function signInUser(
     ) {
       throw new Error(`Synthetic account login failed (${status})`);
     }
-    // This is server-directed backoff, not a fixed browser synchronization sleep.
+    // oxlint-disable-next-line no-await-in-loop -- Wait for the server-directed backoff before retrying.
     await wait(seconds * 1000);
   }
 }

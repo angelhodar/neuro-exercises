@@ -28,7 +28,6 @@ async function request(
     });
   } catch {
     // Do not retain request/invalid-header errors that may contain credentials.
-    // biome-ignore lint/style/useErrorCause: the original error may disclose privileged request headers
     throw new Error(`E2E ${method} ${path} request failed; run ${runId}`);
   }
   if (!response.ok) {

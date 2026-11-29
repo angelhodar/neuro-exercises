@@ -35,30 +35,30 @@ interface VisualRecognitionResultsProps {
   results: VisualRecognitionQuestionResult[];
 }
 
+function calculateAccuracy(result: VisualRecognitionQuestionResult): number {
+  const correctSelections = result.selectedImages.filter((id) =>
+    result.correctImages.includes(id)
+  ).length;
+  const incorrectSelections = result.selectedImages.filter(
+    (id) => !result.correctImages.includes(id)
+  ).length;
+
+  const totalPossiblePoints = result.correctImages.length;
+  const earnedPoints = Math.max(0, correctSelections - incorrectSelections);
+
+  return totalPossiblePoints > 0
+    ? (earnedPoints / totalPossiblePoints) * 100
+    : 0;
+}
+
+function isPerfectMatch(result: VisualRecognitionQuestionResult): boolean {
+  return (
+    result.selectedImages.length === result.correctImages.length &&
+    result.selectedImages.every((id) => result.correctImages.includes(id))
+  );
+}
+
 export function Results({ results }: VisualRecognitionResultsProps) {
-  function calculateAccuracy(result: VisualRecognitionQuestionResult): number {
-    const correctSelections = result.selectedImages.filter((id) =>
-      result.correctImages.includes(id)
-    ).length;
-    const incorrectSelections = result.selectedImages.filter(
-      (id) => !result.correctImages.includes(id)
-    ).length;
-
-    const totalPossiblePoints = result.correctImages.length;
-    const earnedPoints = Math.max(0, correctSelections - incorrectSelections);
-
-    return totalPossiblePoints > 0
-      ? (earnedPoints / totalPossiblePoints) * 100
-      : 0;
-  }
-
-  function isPerfectMatch(result: VisualRecognitionQuestionResult): boolean {
-    return (
-      result.selectedImages.length === result.correctImages.length &&
-      result.selectedImages.every((id) => result.correctImages.includes(id))
-    );
-  }
-
   const totalQuestions = results.length;
   const perfectMatches = results.filter(isPerfectMatch).length;
   const overallAccuracy =
@@ -167,7 +167,7 @@ export function Results({ results }: VisualRecognitionResultsProps) {
                             <div className="text-sm">
                               {result.selectedImages.length} total
                             </div>
-                            <div className="text-muted-foreground text-xs">
+                            <div className="text-xs text-muted-foreground">
                               {correctSelections} correctas,{" "}
                               {incorrectSelections} incorrectas
                             </div>

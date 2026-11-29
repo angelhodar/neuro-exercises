@@ -3,6 +3,10 @@ import { getSandboxNamespace } from "../sandbox-identity";
 
 const headers = { "cache-control": "no-store" };
 
+function digest(value: string) {
+  return createHash("sha256").update(value).digest();
+}
+
 export function e2eResponse(body: unknown, status = 200) {
   return Response.json(body, { headers, status });
 }
@@ -43,7 +47,6 @@ export function authorizeE2E(request: Request) {
   if (authorization.length > 4096 || !authorization.startsWith("Bearer ")) {
     return e2eResponse({ error: "Unauthorized" }, 401);
   }
-  const digest = (value: string) => createHash("sha256").update(value).digest();
   if (!timingSafeEqual(digest(authorization.slice(7)), digest(token))) {
     return e2eResponse({ error: "Unauthorized" }, 401);
   }

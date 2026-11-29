@@ -1,14 +1,8 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  createContext,
-  type PropsWithChildren,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import type { PropsWithChildren } from "react";
 import { toast } from "sonner";
 import { saveExerciseResults } from "@/app/actions/links";
 import type { Exercise } from "@/lib/db/schema";
@@ -22,7 +16,7 @@ export type ExerciseExecutionContext = BaseExerciseConfig & {
   exerciseState: ExerciseState;
   waitingForNextQuestionTrigger: boolean;
   addResult: (result: object) => void;
-  nextQuestion: () => void;
+  nextQuestion: () => Promise<void>;
   finishExercise: () => Promise<void>;
   resetExercise: () => void;
   startExercise: () => void;
@@ -74,7 +68,7 @@ export function ExerciseProvider({
   function addResult(result: object) {
     results.current.push(result);
     if (config.automaticNextQuestion) {
-      nextQuestion();
+      void nextQuestion();
     } else {
       setWaitingForNextQuestionTrigger(true);
     }
@@ -95,7 +89,7 @@ export function ExerciseProvider({
         await saveExerciseResults(
           numericLinkId,
           numericItemId,
-          results.current as unknown as Record<string, unknown>
+          results.current
         );
 
         setExerciseState("finished");
@@ -130,7 +124,7 @@ export function ExerciseProvider({
       !timerRef.current
     ) {
       timerRef.current = setTimeout(() => {
-        finishExercise();
+        void finishExercise();
       }, config.timeLimitSeconds * 1000);
     }
   }

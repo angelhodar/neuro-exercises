@@ -1,29 +1,31 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { type ChatAddToolOutputFunction, DefaultChatTransport } from "ai";
+import { DefaultChatTransport } from "ai";
+import type { ChatAddToolOutputFunction } from "ai";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { createRequirementDraft } from "@/app/actions/exercise-requirement-drafts";
 import { createExercise } from "@/app/actions/exercises";
 import type { ExerciseRefinementMessage } from "@/lib/ai/refinement/agent";
 import {
   getRequirementsStatus,
-  type ProposeBriefPart,
   shouldContinueRefinement,
   withoutUnfinishedStep,
 } from "@/lib/ai/refinement/conversation";
+import type { ProposeBriefPart } from "@/lib/ai/refinement/conversation";
 import { getRefinementState } from "@/lib/ai/refinement/state";
-import {
-  type AskUserQuestionOutput,
-  exerciseRevisionSchema,
-} from "@/lib/schemas/exercise-refinement";
+import { exerciseRevisionSchema } from "@/lib/schemas/exercise-refinement";
+import type { AskUserQuestionOutput } from "@/lib/schemas/exercise-refinement";
 import type { ExerciseIdeaSchema } from "@/lib/schemas/exercises";
 import {
-  type ExerciseCreationActions,
   ExerciseCreationActionsContext,
-  type ExerciseCreationState,
   ExerciseCreationStateContext,
+} from "./exercise-creation-context";
+import type {
+  ExerciseCreationActions,
+  ExerciseCreationState,
 } from "./exercise-creation-context";
 
 export interface RequirementDraft {
@@ -60,6 +62,7 @@ export function ExerciseCreationProvider({
   } = useChat<ExerciseRefinementMessage>({
     messages: initialDraft?.messages,
     sendAutomaticallyWhen: shouldContinueRefinement,
+    // oxlint-disable-next-line react/refs -- The transport invokes these callbacks on requests, not during construction.
     transport: new DefaultChatTransport({
       api: "/api/exercise-refinement",
       body: () => ({

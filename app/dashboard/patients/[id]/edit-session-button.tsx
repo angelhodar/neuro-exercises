@@ -18,11 +18,8 @@ import {
 import { Form } from "@/components/ui/form";
 import type { PatientSession } from "@/lib/db/schema";
 import { SessionFormFields } from "../session-form-fields";
-import {
-  type SessionFormValues,
-  sessionFormInput,
-  sessionFormSchema,
-} from "../session-form-schema";
+import { sessionFormInput, sessionFormSchema } from "../session-form-schema";
+import type { SessionFormValues } from "../session-form-schema";
 
 export default function EditSessionButton({
   session,

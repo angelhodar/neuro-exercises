@@ -72,7 +72,7 @@ export default async function DashboardPage({
               key={exercise.id}
             >
               <ExerciseCard
-                className="h-full transition-all hover:-translate-y-0.5 hover:shadow-lg group-focus:ring-2 group-focus:ring-primary/40"
+                className="h-full transition-all group-focus:ring-2 group-focus:ring-primary/40 hover:-translate-y-0.5 hover:shadow-lg"
                 exercise={exercise}
               >
                 <div className="relative">

@@ -14,14 +14,21 @@ import {
   FormItem,
   FormMessage,
 } from "@/components/ui/form";
+import type { SelectableMediaSchema } from "@/lib/schemas/medias";
 
 interface OddOneOutConfigFieldsProps {
   basePath?: string;
 }
 
+type OddOneOutFields = Record<
+  `${string}.patternMedias` | `${string}.outlierMedia`,
+  SelectableMediaSchema[] | undefined
+> &
+  Record<`${string}totalQuestions`, number | string | undefined>;
+
 export function ConfigFields({ basePath = "" }: OddOneOutConfigFieldsProps) {
-  const { control, watch } = useFormContext();
-  const totalQuestions: number = watch(`${basePath}totalQuestions`) || 0;
+  const { control, watch } = useFormContext<OddOneOutFields>();
+  const totalQuestions = Number(watch(`${basePath}totalQuestions`));
 
   return (
     <Accordion className="h-96 space-y-2 overflow-y-auto" multiple>

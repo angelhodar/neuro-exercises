@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { z } from "zod";
 import {
   Combobox,
   ComboboxChip,
@@ -18,12 +19,15 @@ import {
 import { useDebounce } from "@/hooks/use-debounce";
 import { cn } from "@/lib/utils";
 
+const EMPTY_TAGS: string[] = [];
+const tagsSchema = z.array(z.string());
+
 async function fetchTags(query: string): Promise<string[]> {
   const res = await fetch(`/api/media/tags?query=${query}`);
   if (!res.ok) {
     throw new Error("Network error");
   }
-  return res.json();
+  return tagsSchema.parse(await res.json());
 }
 
 export interface MultiSelectTagsProps {
@@ -34,7 +38,7 @@ export interface MultiSelectTagsProps {
 }
 
 export default function MultiSelectTags({
-  value = [],
+  value = EMPTY_TAGS,
   onChange,
   className,
   placeholder = "Buscar etiquetas...",
@@ -44,7 +48,7 @@ export default function MultiSelectTags({
   const anchor = useComboboxAnchor();
 
   const {
-    data: tags = [],
+    data: tags = EMPTY_TAGS,
     error,
     isLoading,
   } = useQuery<string[]>({
@@ -98,7 +102,7 @@ export default function MultiSelectTags({
           </div>
         )}
         {!!error && (
-          <div className="py-2 text-center text-destructive text-sm">
+          <div className="py-2 text-center text-sm text-destructive">
             Error al buscar etiquetas
           </div>
         )}

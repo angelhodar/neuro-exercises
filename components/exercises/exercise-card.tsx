@@ -83,7 +83,7 @@ function ExerciseCardThumbnail({
         className={cn("aspect-video w-full overflow-hidden", className)}
         data-slot="exercise-card-thumbnail"
       >
-        {/* biome-ignore lint/performance/noImgElement: dynamic blob URL from storage */}
+        {/* oxlint-disable-next-line nextjs/no-img-element -- The image has a dynamic blob URL from storage. */}
         <img
           alt={`Thumbnail de ${displayName}`}
           className="h-full w-full object-cover"
@@ -105,7 +105,7 @@ function ExerciseCardThumbnail({
     >
       <div className="text-center">
         <Play className="mx-auto h-8 w-8 text-primary/60" />
-        <p className="mt-2 text-muted-foreground text-sm">
+        <p className="mt-2 text-sm text-muted-foreground">
           Ejercicio interactivo
         </p>
       </div>
@@ -138,7 +138,7 @@ function ExerciseCardDescription({
 
   return (
     <CardContent className={cn("px-4", className)} {...props}>
-      <p className="line-clamp-2 text-muted-foreground text-sm">
+      <p className="line-clamp-2 text-sm text-muted-foreground">
         {exercise.description}
       </p>
     </CardContent>

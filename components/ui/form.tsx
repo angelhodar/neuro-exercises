@@ -1,24 +1,19 @@
 "use client";
 
-import {
-  type ComponentPropsWithoutRef,
-  cloneElement,
-  createContext,
-  type HTMLAttributes,
-  type ReactElement,
-  type RefObject,
-  useContext,
-  useId,
+import { cloneElement, createContext, useContext, useId } from "react";
+import type {
+  ComponentPropsWithoutRef,
+  HTMLAttributes,
+  ReactElement,
+  RefObject,
 } from "react";
 import {
   Controller,
-  type ControllerProps,
-  type FieldPath,
-  type FieldValues,
   FormProvider,
   useFormContext,
   useFormState,
 } from "react-hook-form";
+import type { ControllerProps, FieldPath, FieldValues } from "react-hook-form";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
@@ -31,9 +26,13 @@ interface FormFieldContextValue<
   name: TName;
 }
 
-const FormFieldContext = createContext<FormFieldContextValue>(
-  {} as FormFieldContextValue
-);
+const FormFieldContext = createContext<FormFieldContextValue | null>(null);
+
+interface FormItemContextValue {
+  id: string;
+}
+
+const FormItemContext = createContext<FormItemContextValue | null>(null);
 
 const FormField = <
   TFieldValues extends FieldValues = FieldValues,
@@ -50,15 +49,17 @@ const useFormField = () => {
   const fieldContext = useContext(FormFieldContext);
   const itemContext = useContext(FormItemContext);
   const { getFieldState } = useFormContext();
-  const formState = useFormState({ name: fieldContext.name });
-
-  const fieldState = getFieldState(fieldContext.name, formState);
+  const formState = useFormState({ name: fieldContext?.name });
 
   if (!fieldContext) {
     throw new Error("useFormField should be used within <FormField>");
   }
+  if (!itemContext) {
+    throw new Error("useFormField should be used within <FormItem>");
+  }
 
   const { id } = itemContext;
+  const fieldState = getFieldState(fieldContext.name, formState);
 
   return {
     formDescriptionId: `${id}-form-item-description`,
@@ -69,14 +70,6 @@ const useFormField = () => {
     ...fieldState,
   };
 };
-
-interface FormItemContextValue {
-  id: string;
-}
-
-const FormItemContext = createContext<FormItemContextValue>(
-  {} as FormItemContextValue
-);
 
 const FormItem = ({
   className,
@@ -123,6 +116,7 @@ function FormControl({
   const { error, formItemId, formDescriptionId, formMessageId } =
     useFormField();
 
+  // oxlint-disable-next-line react/no-clone-element -- Pass accessibility props through to the existing control without adding a wrapper.
   return cloneElement(children, {
     "aria-describedby": error
       ? `${formDescriptionId} ${formMessageId}`
@@ -144,7 +138,7 @@ const FormDescription = ({
 
   return (
     <p
-      className={cn("text-muted-foreground text-sm", className)}
+      className={cn("text-sm text-muted-foreground", className)}
       id={formDescriptionId}
       ref={ref}
       {...props}
@@ -170,7 +164,7 @@ const FormMessage = ({
 
   return (
     <p
-      className={cn("font-medium text-destructive text-sm", className)}
+      className={cn("text-sm font-medium text-destructive", className)}
       id={formMessageId}
       ref={ref}
       {...props}

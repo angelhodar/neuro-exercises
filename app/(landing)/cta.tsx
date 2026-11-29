@@ -2,7 +2,6 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight } from "lucide-react";
-// biome-ignore lint/performance/noNamespaceImport: motion uses namespace proxy for motion.div, motion.span etc.
 import * as motion from "motion/react-client";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -57,11 +56,11 @@ export default function CtaSection() {
           viewport={{ once: true }}
           whileInView={{ opacity: 1, y: 0 }}
         >
-          <div className="mb-6 inline-block rounded-full border border-blue-200 bg-blue-50 px-3 py-1 font-mono text-blue-500 text-xs uppercase tracking-widest shadow-sm">
+          <div className="mb-6 inline-block rounded-full border border-blue-200 bg-blue-50 px-3 py-1 font-mono text-xs tracking-widest text-blue-500 uppercase shadow-sm">
             Empieza hoy
           </div>
 
-          <h2 className="font-(family-name:--font-display) mb-6 font-bold text-3xl text-slate-900 leading-tight sm:text-4xl md:text-5xl lg:text-7xl">
+          <h2 className="mb-6 font-(family-name:--font-display) text-3xl leading-tight font-bold text-slate-900 sm:text-4xl md:text-5xl lg:text-7xl">
             Transforma tu
             <br />
             <span className="bg-linear-to-r from-blue-600 via-cyan-500 to-blue-600 bg-clip-text text-transparent">
@@ -69,18 +68,18 @@ export default function CtaSection() {
             </span>
           </h2>
 
-          <p className="mx-auto mb-12 max-w-2xl text-lg text-slate-600 leading-relaxed sm:text-xl">
+          <p className="mx-auto mb-12 max-w-2xl text-lg leading-relaxed text-slate-600 sm:text-xl">
             Únete a los profesionales de neurología que ya usan NeuroGranada
             para crear rehabilitación cognitiva de vanguardia. Sin curva de
             aprendizaje, sin límites creativos.
           </p>
 
           {submitted ? (
-            <div className="fade-in mx-auto flex max-w-md animate-in items-center justify-center gap-3 rounded-2xl border border-blue-100 bg-blue-50 px-6 py-5 duration-500">
+            <div className="mx-auto flex max-w-md animate-in items-center justify-center gap-3 rounded-2xl border border-blue-100 bg-blue-50 px-6 py-5 duration-500 fade-in">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-600">
                 <ArrowRight className="h-4 w-4 text-white" />
               </div>
-              <p className="text-blue-700 text-sm leading-snug">
+              <p className="text-sm leading-snug text-blue-700">
                 ¡Apuntado! Te avisaremos en cuanto tengas acceso.
               </p>
             </div>
@@ -108,7 +107,7 @@ export default function CtaSection() {
                   )}
                 />
                 <Button
-                  className="h-auto rounded-xl bg-blue-600 px-6 py-3.5 shadow-blue-200 shadow-lg hover:bg-blue-700 hover:shadow-blue-200 hover:shadow-xl"
+                  className="h-auto rounded-xl bg-blue-600 px-6 py-3.5 shadow-lg shadow-blue-200 hover:bg-blue-700 hover:shadow-xl hover:shadow-blue-200"
                   type="submit"
                 >
                   Unirse

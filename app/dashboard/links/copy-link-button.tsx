@@ -9,10 +9,14 @@ interface CopyLinkButtonProps {
 }
 
 export function CopyLinkButton({ token }: CopyLinkButtonProps) {
-  const handleCopy = () => {
+  const handleCopy = async () => {
     const url = `${window.location.origin}/s/${token}`;
-    navigator.clipboard.writeText(url);
-    toast.success("Enlace copiado al portapapeles");
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Enlace copiado al portapapeles");
+    } catch {
+      toast.error("No se pudo copiar el enlace");
+    }
   };
 
   return (

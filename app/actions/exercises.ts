@@ -16,12 +16,14 @@ import { db } from "@/lib/db";
 import type { Exercise } from "@/lib/db/schema";
 import { exerciseRequirementDrafts, exercises } from "@/lib/db/schema";
 import {
-  type CreateExerciseSchema,
   createExerciseSchema,
-  type RegisterExerciseSchema,
   registerExerciseSchema,
-  type UpdateExerciseSchema,
   updateExerciseSchema,
+} from "@/lib/schemas/exercises";
+import type {
+  CreateExerciseSchema,
+  RegisterExerciseSchema,
+  UpdateExerciseSchema,
 } from "@/lib/schemas/exercises";
 import { uploadBlobPathname } from "@/lib/storage";
 import { createExerciseGeneration } from "./generations";
@@ -101,7 +103,7 @@ export async function createExercise(
         );
       }
       if (draft.createdExerciseId) {
-        return getExerciseById(draft.createdExerciseId);
+        return await getExerciseById(draft.createdExerciseId);
       }
       const { pendingBrief, canUseBrief } = getRefinementState({
         creating: false,
@@ -162,9 +164,8 @@ export async function createExercise(
 
 export async function getUnregisteredExerciseSlugs(): Promise<string[]> {
   try {
-    const { getImplementedExerciseSlugs } = await import(
-      "@/app/exercises/scanner"
-    );
+    const { getImplementedExerciseSlugs } =
+      await import("@/app/exercises/scanner");
     const [implementedSlugs, dbExercises] = await Promise.all([
       getImplementedExerciseSlugs(),
       db.query.exercises.findMany({ columns: { slug: true } }),

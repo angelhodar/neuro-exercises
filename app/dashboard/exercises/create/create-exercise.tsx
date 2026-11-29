@@ -19,18 +19,14 @@ import {
 } from "@/components/ui/resizable";
 import { Textarea } from "@/components/ui/textarea";
 import { useIsMobile } from "@/hooks/use-mobile";
-import {
-  type ExerciseIdeaSchema,
-  exerciseIdeaSchema,
-} from "@/lib/schemas/exercises";
+import { exerciseIdeaSchema } from "@/lib/schemas/exercises";
+import type { ExerciseIdeaSchema } from "@/lib/schemas/exercises";
 import {
   useExerciseCreationActions,
   useExerciseCreationState,
 } from "./exercise-creation-context";
-import {
-  ExerciseCreationProvider,
-  type RequirementDraft,
-} from "./exercise-creation-provider";
+import { ExerciseCreationProvider } from "./exercise-creation-provider";
+import type { RequirementDraft } from "./exercise-creation-provider";
 import { RefinementConversation } from "./refinement-conversation";
 import {
   ExerciseCreationControls,
@@ -77,7 +73,7 @@ function ExerciseCreationScreen({ drafts }: { drafts: DraftSummary[] }) {
       <main className={started ? "h-full w-full" : "mx-auto w-full max-w-4xl"}>
         {started ? (
           <div className="flex h-full min-h-0 flex-col">
-            <div className="flex shrink-0 items-center justify-between gap-4 border-b px-5 py-2 text-muted-foreground text-xs">
+            <div className="flex shrink-0 items-center justify-between gap-4 border-b px-5 py-2 text-xs text-muted-foreground">
               <span>El borrador se guarda al enviar cada respuesta.</span>
               <Link
                 className="text-primary hover:underline"
@@ -127,10 +123,10 @@ function ExerciseCreationScreen({ drafts }: { drafts: DraftSummary[] }) {
         ) : (
           <div className="mt-12 md:mt-20">
             <div className="mb-10 text-center">
-              <div className="mx-auto mb-5 flex size-12 items-center justify-center rounded-2xl bg-blue-700 text-white shadow-blue-700/20 shadow-lg">
+              <div className="mx-auto mb-5 flex size-12 items-center justify-center rounded-2xl bg-blue-700 text-white shadow-lg shadow-blue-700/20">
                 <Brain className="size-6" />
               </div>
-              <h1 className="font-bold text-3xl text-blue-950 tracking-tight md:text-5xl">
+              <h1 className="text-3xl font-bold tracking-tight text-blue-950 md:text-5xl">
                 ¿Qué ejercicio quieres crear?
               </h1>
               <p className="mx-auto mt-4 max-w-xl text-base text-blue-900/65 md:text-lg">
@@ -144,7 +140,7 @@ function ExerciseCreationScreen({ drafts }: { drafts: DraftSummary[] }) {
                 onSubmit={form.handleSubmit(actions.startRefinement)}
               >
                 {state.draftError ? (
-                  <p className="text-destructive text-sm" role="alert">
+                  <p className="text-sm text-destructive" role="alert">
                     {state.draftError}
                   </p>
                 ) : null}
@@ -154,7 +150,7 @@ function ExerciseCreationScreen({ drafts }: { drafts: DraftSummary[] }) {
                   render={({ field }) => (
                     <FormItem>
                       <FormControl>
-                        <div className="relative rounded-2xl border border-blue-200 bg-white shadow-blue-900/5 shadow-xl transition focus-within:border-blue-400 focus-within:ring-4 focus-within:ring-blue-100">
+                        <div className="relative rounded-2xl border border-blue-200 bg-white shadow-xl shadow-blue-900/5 transition focus-within:border-blue-400 focus-within:ring-4 focus-within:ring-blue-100">
                           <Textarea
                             {...field}
                             className="min-h-52 resize-none border-0 bg-transparent p-5 pb-16 text-base shadow-none focus-visible:ring-0 md:text-lg"
@@ -195,7 +191,7 @@ function ExerciseCreationScreen({ drafts }: { drafts: DraftSummary[] }) {
                       key={draft.id}
                     >
                       <p className="line-clamp-2 font-medium">{draft.title}</p>
-                      <p className="mt-1 text-muted-foreground text-xs">
+                      <p className="mt-1 text-xs text-muted-foreground">
                         Actualizado{" "}
                         {new Date(draft.updatedAt).toLocaleDateString("es-ES")}
                       </p>

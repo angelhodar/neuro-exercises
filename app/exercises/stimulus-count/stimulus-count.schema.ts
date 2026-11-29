@@ -18,11 +18,11 @@ const stimulusCountRangeSchema = z.object({
 });
 
 export const stimulusCountConfigSchema = baseExerciseConfigSchema
-  .merge(stimulusCountRangeSchema)
+  .extend(stimulusCountRangeSchema.shape)
   .superRefine((data, ctx) => {
     if (data.maxStimuli < data.minStimuli) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         message: "El máximo debe ser mayor o igual al mínimo",
         path: ["maxStimuli"],
       });
@@ -34,7 +34,8 @@ export const stimulusCountSpecificConfigSchema = stimulusCountRangeSchema;
 export const stimulusCountQuestionResultSchema = z.object({
   isCorrect: z.boolean(),
   shownStimuli: z.number().int(),
-  timeSpent: z.number().int(), // ms
+  // Milliseconds.
+  timeSpent: z.number().int(),
   userAnswer: z.number().int(),
 });
 

@@ -34,7 +34,7 @@ export interface ExerciseCreationActions {
   reviseBrief: (feedback: string) => Promise<void>;
   showDrafts: () => void;
   startRefinement: (values: ExerciseIdeaSchema) => Promise<void>;
-  stop: () => void;
+  stop: () => Promise<void>;
 }
 
 export const ExerciseCreationStateContext =

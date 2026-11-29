@@ -118,7 +118,7 @@ export function Results({ results }: WordMatchingResultsProps) {
                         <Badge variant={isPerfect ? "default" : "destructive"}>
                           {isPerfect ? "Perfecto" : "Con errores"}
                         </Badge>
-                        <span className="text-muted-foreground text-sm">
+                        <span className="text-sm text-muted-foreground">
                           {(result.timeSpent / 1000).toFixed(1)}s
                         </span>
                       </div>
@@ -126,7 +126,7 @@ export function Results({ results }: WordMatchingResultsProps) {
                     <AccordionContent className="space-y-4 px-4">
                       {/* Expected groups */}
                       <div>
-                        <h4 className="mb-2 font-semibold text-sm">
+                        <h4 className="mb-2 text-sm font-semibold">
                           Grupos esperados
                         </h4>
                         <div className="space-y-1">
@@ -136,7 +136,7 @@ export function Results({ results }: WordMatchingResultsProps) {
                               key={group.object}
                             >
                               {Object.values(group)
-                                .filter((v) => v)
+                                .filter(Boolean)
                                 .map((word) => (
                                   <span
                                     className="rounded-md bg-muted px-2 py-0.5 text-sm"
@@ -154,7 +154,7 @@ export function Results({ results }: WordMatchingResultsProps) {
                       {result.matchAttempts &&
                         result.matchAttempts.length > 0 && (
                           <div>
-                            <h4 className="mb-2 font-semibold text-sm">
+                            <h4 className="mb-2 text-sm font-semibold">
                               Intentos realizados
                             </h4>
                             <div className="space-y-1.5">
@@ -191,7 +191,7 @@ export function Results({ results }: WordMatchingResultsProps) {
                       {/* Phrases if present */}
                       {result.phrases && result.phrases.length > 0 && (
                         <div>
-                          <h4 className="mb-2 font-semibold text-sm">
+                          <h4 className="mb-2 text-sm font-semibold">
                             Frases escritas
                           </h4>
                           <div className="space-y-1.5">

@@ -4,10 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useExerciseExecution } from "@/hooks/use-exercise-execution";
-import {
-  getWordsBySyllableCount,
-  type SpanishWord,
-} from "./spanish-words-dataset";
+import { getWordsBySyllableCount } from "./spanish-words-dataset";
+import type { SpanishWord } from "./spanish-words-dataset";
 import type {
   SyllablesConfig,
   SyllablesQuestionResult,
@@ -27,7 +25,7 @@ export function Exercise({ config }: SyllablesExerciseProps) {
   const { syllablesCount } = config;
   const { currentQuestionIndex, addResult } = useExerciseExecution();
 
-  const questionStartTime = useRef(Date.now());
+  const questionStartTime = useRef<number | null>(null);
 
   const [questionState, setQuestionState] = useState<QuestionState>({
     currentWord: null,
@@ -37,7 +35,7 @@ export function Exercise({ config }: SyllablesExerciseProps) {
 
   // Get available words for the selected syllable count
   const availableWords = useMemo(
-    () => getWordsBySyllableCount(syllablesCount as 3 | 4 | 5 | 6),
+    () => getWordsBySyllableCount(syllablesCount),
     [syllablesCount]
   );
 
@@ -60,7 +58,8 @@ export function Exercise({ config }: SyllablesExerciseProps) {
 
     // Check if word is complete
     if (updatedSelected.length === questionState.currentWord.syllables.length) {
-      const timeSpent = Date.now() - questionStartTime.current;
+      const now = Date.now();
+      const timeSpent = now - (questionStartTime.current ?? now);
       const result: SyllablesQuestionResult = {
         selectedSyllables: updatedSelected,
         targetSyllables: questionState.currentWord.syllables,
@@ -87,11 +86,11 @@ export function Exercise({ config }: SyllablesExerciseProps) {
   }
 
   // Setup question when question changes
-  // biome-ignore lint/correctness/useExhaustiveDependencies: currentQuestionIndex is intentionally used as a trigger to reset the question
+  // currentQuestionIndex intentionally triggers a reset.
   useEffect(() => {
     // Select a random word
     const randomIndex = Math.floor(Math.random() * availableWords.length);
-    const word = availableWords[randomIndex] as SpanishWord;
+    const word = availableWords[randomIndex];
 
     // Scramble syllables (Fisher-Yates shuffle)
     const scrambled = [...word.syllables];
@@ -101,6 +100,7 @@ export function Exercise({ config }: SyllablesExerciseProps) {
     }
 
     questionStartTime.current = Date.now();
+    // oxlint-disable-next-line react/set-state-in-effect -- Generate a fresh shuffled trial after commit without randomizing during render.
     setQuestionState({
       currentWord: word,
       scrambledSyllables: scrambled,

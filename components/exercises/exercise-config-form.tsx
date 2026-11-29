@@ -12,10 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Form } from "@/components/ui/form";
 import { Separator } from "@/components/ui/separator";
-import {
-  type ClientAssets,
-  useExerciseAssetsLoader,
-} from "@/hooks/use-exercise-assets-loader";
+import { useExerciseAssetsLoader } from "@/hooks/use-exercise-assets-loader";
+import type { ClientAssets } from "@/hooks/use-exercise-assets-loader";
 import type { ExerciseConfigPreset } from "@/lib/db/schema";
 
 interface ExerciseConfigFormProps extends PropsWithChildren {

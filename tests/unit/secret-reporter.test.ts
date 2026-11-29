@@ -7,7 +7,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import nodePath from "node:path";
 import { test } from "node:test";
 import { redactAttachment, redactError } from "../support/secret-reporter";
 
@@ -44,8 +44,8 @@ test("credential redaction tolerates shared or cyclic error causes", () => {
 
 test("generated text attachments are redacted without rewriting source files", (t) => {
   mkdirSync("test-results", { recursive: true });
-  const directory = mkdtempSync(join("test-results", "redaction-"));
-  const path = join(directory, "error-context.md");
+  const directory = mkdtempSync(nodePath.join("test-results", "redaction-"));
+  const path = nodePath.join(directory, "error-context.md");
   t.after(() => {
     unlinkSync(path);
     rmdirSync(directory);
@@ -54,13 +54,13 @@ test("generated text attachments are redacted without rewriting source files", (
   redactAttachment({ contentType: "text/markdown", path }, [
     "synthetic-bypass-secret",
   ]);
-  assert.equal(readFileSync(path, "utf8"), "Header: [redacted]");
+  assert.equal(readFileSync(path, "utf-8"), "Header: [redacted]");
   const source = "tests/unit/secret-reporter.test.ts";
-  const original = readFileSync(source, "utf8");
+  const original = readFileSync(source, "utf-8");
   redactAttachment({ contentType: "text/plain", path: source }, [
     "synthetic-bypass-secret",
   ]);
-  assert.equal(readFileSync(source, "utf8"), original);
+  assert.equal(readFileSync(source, "utf-8"), original);
   const attachment = {
     body: Buffer.from("synthetic-bypass-secret"),
     contentType: "text/plain",

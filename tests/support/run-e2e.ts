@@ -56,10 +56,10 @@ async function runPlaywright(environment: NodeJS.ProcessEnv) {
   process.once("SIGINT", interrupt);
   process.once("SIGTERM", terminate);
   try {
-    process.exitCode = await new Promise<number>((resolve, reject) => {
-      child.once("error", reject);
-      child.once("exit", (code) => resolve(code ?? 1));
-    });
+    const exit = Promise.withResolvers<number>();
+    child.once("error", exit.reject);
+    child.once("exit", (code) => exit.resolve(code ?? 1));
+    process.exitCode = await exit.promise;
   } finally {
     process.removeListener("SIGINT", interrupt);
     process.removeListener("SIGTERM", terminate);
@@ -85,10 +85,10 @@ async function main() {
     Object.assign(process.env, env);
     const { migrateTestDatabase } = await import("./database");
     await migrateTestDatabase();
-    await new Promise<void>((resolve, reject) => {
-      preview.once("error", reject);
-      preview.listen(3101, "127.0.0.1", resolve);
-    });
+    const listening = Promise.withResolvers<undefined>();
+    preview.once("error", listening.reject);
+    preview.listen(3101, "127.0.0.1", () => listening.resolve(undefined));
+    await listening.promise;
     await runPlaywright(env);
   } finally {
     preview.close();

@@ -9,11 +9,11 @@ import {
 } from "../../lib/ai/refinement/conversation";
 import { getRefinementState } from "../../lib/ai/refinement/state";
 import {
-  type ExerciseBrief,
   exerciseRevisionSchema,
   MAX_BRIEF_FEEDBACK_LENGTH,
   proposeExerciseBriefOutputSchema,
 } from "../../lib/schemas/exercise-refinement";
+import type { ExerciseBrief } from "../../lib/schemas/exercise-refinement";
 
 const brief: ExerciseBrief = {
   accessibilityConsiderations: [],

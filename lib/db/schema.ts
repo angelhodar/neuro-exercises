@@ -24,9 +24,7 @@ import {
 import type { ExerciseRefinementMessage } from "../ai/refinement/agent";
 import type { BaseExerciseConfig } from "../schemas/base-schemas";
 
-interface ConfigSchema extends BaseExerciseConfig {
-  [x: string]: unknown;
-}
+type ConfigSchema = BaseExerciseConfig & Record<string, unknown>;
 
 // Enums
 export const generationStatusEnum = pgEnum("generation_status", [
@@ -274,7 +272,7 @@ export const exerciseTemplates = pgTable(
 export const exerciseTemplateItems = pgTable(
   "exercise_template_items",
   {
-    config: jsonb().$type<ConfigSchema>(),
+    config: jsonb().$type<Record<string, unknown>>(),
     exerciseId: integer("exercise_id").notNull(),
     id: serial().primaryKey(),
     position: integer().notNull(),
@@ -622,29 +620,6 @@ export const mediaTagsView = pgMaterializedView("media_tags", {
 }).as(sql`SELECT DISTINCT unnest(${medias.tags}) AS tag FROM ${medias}`);
 
 // Relations
-export const userRelations = relations(users, ({ many }) => ({
-  accounts: many(accounts),
-  createdExerciseLinks: many(exerciseLinks, {
-    relationName: "createdExerciseLinks",
-  }),
-  createdExerciseTemplates: many(exerciseTemplates),
-  createdPatientSessions: many(patientSessions),
-  createdPatients: many(patients),
-  createdPatientTests: many(patientTests),
-  exerciseChatGenerations: many(exerciseChatGeneration),
-  exerciseConfigPresets: many(exerciseConfigPresets),
-  exercises: many(exercises),
-  medias: many(medias),
-  memberships: many(member),
-  referenceTexts: many(speechTexts),
-  sentInvitations: many(invitation, { relationName: "sentInvitations" }),
-  sessions: many(sessions),
-  targetedExerciseLinks: many(exerciseLinks, {
-    relationName: "targetedExerciseLinks",
-  }),
-  transcriptionResults: many(transcriptionResults),
-}));
-
 export const sessionRelations = relations(sessions, ({ one }) => ({
   user: one(users, {
     fields: [sessions.userId],
@@ -805,7 +780,8 @@ export const speechTexts = pgTable(
 export const transcriptionResults = pgTable(
   "transcription_results",
   {
-    accuracy: integer("accuracy").notNull(), // Stored as percentage (0-100)
+    // Stored as a percentage (0–100).
+    accuracy: integer("accuracy").notNull(),
     audioBlobKey: varchar("audio_blob_key", { length: 500 }).notNull(),
     id: serial().primaryKey(),
     matchingWords: integer("matching_words").notNull(),
@@ -832,6 +808,29 @@ export const transcriptionResults = pgTable(
     }).onDelete("cascade"),
   ]
 );
+
+export const userRelations = relations(users, ({ many }) => ({
+  accounts: many(accounts),
+  createdExerciseLinks: many(exerciseLinks, {
+    relationName: "createdExerciseLinks",
+  }),
+  createdExerciseTemplates: many(exerciseTemplates),
+  createdPatientSessions: many(patientSessions),
+  createdPatients: many(patients),
+  createdPatientTests: many(patientTests),
+  exerciseChatGenerations: many(exerciseChatGeneration),
+  exerciseConfigPresets: many(exerciseConfigPresets),
+  exercises: many(exercises),
+  medias: many(medias),
+  memberships: many(member),
+  referenceTexts: many(speechTexts),
+  sentInvitations: many(invitation, { relationName: "sentInvitations" }),
+  sessions: many(sessions),
+  targetedExerciseLinks: many(exerciseLinks, {
+    relationName: "targetedExerciseLinks",
+  }),
+  transcriptionResults: many(transcriptionResults),
+}));
 
 export const organizationRelations = relations(organization, ({ many }) => ({
   invitations: many(invitation),

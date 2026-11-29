@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { Sandbox } from "@vercel/sandbox";
 import { getLatestSnapshot } from "@/app/actions/snapshots";
 import type { Exercise } from "@/lib/db/schema";
@@ -78,14 +79,15 @@ async function waitForUrl(
 
   while (Date.now() - startedAt < maxWaitMs) {
     try {
-      // biome-ignore lint/performance/noAwaitInLoops: readiness polling must be sequential
+      // oxlint-disable-next-line no-await-in-loop -- Readiness polling must be sequential.
       if ((await fetch(url)).ok) {
         return;
       }
     } catch {
       // The dev server is still starting.
     }
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+    // oxlint-disable-next-line no-await-in-loop -- Wait before the next readiness probe.
+    await delay(2000);
   }
 
   throw new Error(errorMessage);
@@ -110,7 +112,7 @@ async function ensureDevServer(sandbox: Sandbox) {
 
 async function getOrCreateBaseSnapshot() {
   const snapshot = await getLatestSnapshot();
-  return snapshot ?? createSnapshot();
+  return snapshot ?? (await createSnapshot());
 }
 
 export async function getExerciseWorkspaceSandbox({

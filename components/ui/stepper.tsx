@@ -1,7 +1,8 @@
 "use client";
 
 import { Check, ChevronRight } from "lucide-react";
-import { type FC, Fragment } from "react";
+import { Fragment } from "react";
+import type { FC } from "react";
 import { cn } from "@/lib/utils";
 
 interface StepProps {
@@ -25,21 +26,21 @@ const Step: FC<StepProps> = ({ title, description, isCompleted, isActive }) => (
         {isCompleted ? (
           <Check className="h-4 w-4" />
         ) : (
-          <span className="font-medium text-sm">{title[0]}</span>
+          <span className="text-sm font-medium">{title[0]}</span>
         )}
       </div>
     </div>
     <div className="ml-4">
       <p
         className={cn(
-          "font-medium text-sm",
+          "text-sm font-medium",
           isActive || isCompleted ? "text-foreground" : "text-muted-foreground"
         )}
       >
         {title}
       </p>
       {!!description && (
-        <p className="text-muted-foreground text-sm">{description}</p>
+        <p className="text-sm text-muted-foreground">{description}</p>
       )}
     </div>
   </div>
@@ -47,7 +48,7 @@ const Step: FC<StepProps> = ({ title, description, isCompleted, isActive }) => (
 
 interface StepperProps {
   currentStep: number;
-  steps: Array<{ title: string; description?: string }>;
+  steps: { title: string; description?: string }[];
 }
 
 export function Stepper({ steps, currentStep }: StepperProps) {

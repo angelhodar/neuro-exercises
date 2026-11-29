@@ -18,11 +18,11 @@ export default async function SharedLinkPage({
   return (
     <div className="container mx-auto max-w-4xl px-4 py-8">
       <div className="mb-8 text-center">
-        <h1 className="mb-2 font-bold text-3xl text-blue-900">
+        <h1 className="mb-2 text-3xl font-bold text-blue-900">
           {linkData.template.title}
         </h1>
         <p className="mb-4 text-gray-600">{linkData.template.description}</p>
-        <div className="flex items-center justify-center gap-4 text-gray-500 text-sm">
+        <div className="flex items-center justify-center gap-4 text-sm text-gray-500">
           <span>Creado por: {linkData.creator.name}</span>
           <span>•</span>
           <span>

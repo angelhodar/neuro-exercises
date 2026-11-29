@@ -27,10 +27,8 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import type { Exercise } from "@/lib/db/schema";
-import {
-  type UpdateExerciseSchema,
-  updateExerciseSchema,
-} from "@/lib/schemas/exercises";
+import { updateExerciseSchema } from "@/lib/schemas/exercises";
+import type { UpdateExerciseSchema } from "@/lib/schemas/exercises";
 
 interface EditExerciseButtonProps {
   exercise: Exercise;
@@ -78,7 +76,7 @@ export default function EditExerciseButton({
       <DialogContent className="sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>Editar ejercicio</DialogTitle>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-sm text-muted-foreground">
             Modifica los detalles del ejercicio. Puedes generar una nueva
             miniatura con IA o subir tu propia imagen.
           </p>
@@ -143,10 +141,10 @@ export default function EditExerciseButton({
             />
 
             <div>
-              <FormLabel className="text-base">
+              <h2 className="text-base font-medium">
                 Nueva miniatura (opcional)
-              </FormLabel>
-              <p className="mb-4 text-muted-foreground text-sm">
+              </h2>
+              <p className="mb-4 text-sm text-muted-foreground">
                 Elige si quieres generar una nueva miniatura con IA o subir tu
                 propia imagen
               </p>
@@ -174,7 +172,7 @@ export default function EditExerciseButton({
                           />
                         </FormControl>
                         <FormMessage />
-                        <p className="text-muted-foreground text-xs">
+                        <p className="text-xs text-muted-foreground">
                           Describe en inglés los elementos visuales que quieres
                           en la miniatura
                         </p>
@@ -199,7 +197,7 @@ export default function EditExerciseButton({
                           />
                         </FormControl>
                         <FormMessage />
-                        <p className="text-muted-foreground text-xs">
+                        <p className="text-xs text-muted-foreground">
                           Sube una imagen JPG, PNG o similar para usar como
                           miniatura
                         </p>
@@ -226,7 +224,7 @@ export default function EditExerciseButton({
                     />
                   </FormControl>
                   <FormMessage />
-                  <p className="text-muted-foreground text-xs">
+                  <p className="text-xs text-muted-foreground">
                     Escribe en español las instrucciones que se convertirán en
                     audio para guiar al usuario
                   </p>
@@ -234,7 +232,7 @@ export default function EditExerciseButton({
               )}
             />
 
-            {!!error && <div className="text-red-500 text-sm">{error}</div>}
+            {!!error && <div className="text-sm text-red-500">{error}</div>}
 
             <DialogFooter>
               <Button

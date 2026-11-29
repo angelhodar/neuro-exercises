@@ -1,6 +1,4 @@
-import { smokeExerciseSlugs } from "../../lib/e2e/fixtures";
-
-export const exerciseSlugs = smokeExerciseSlugs;
+export { smokeExerciseSlugs as exerciseSlugs } from "../../lib/e2e/fixtures";
 
 export function exerciseName(slug: string) {
   return `Test ${slug}`;

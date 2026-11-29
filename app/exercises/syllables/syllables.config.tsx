@@ -35,17 +35,24 @@ export function ConfigFields(props: SyllablesConfigFieldsProps) {
         render={({ field }) => (
           <FormItem>
             <FormLabel>Número de Sílabas</FormLabel>
-            <Select
+            <Select<string>
               items={[
                 { label: "3 sílabas", value: "3" },
                 { label: "4 sílabas", value: "4" },
                 { label: "5 sílabas", value: "5" },
                 { label: "6 sílabas", value: "6" },
               ]}
-              onValueChange={(value) =>
-                field.onChange(Number.parseInt(value, 10))
+              onValueChange={(value) => {
+                if (value !== null) {
+                  field.onChange(Number.parseInt(value, 10));
+                }
+              }}
+              value={
+                typeof field.value === "number" ||
+                typeof field.value === "string"
+                  ? String(field.value)
+                  : undefined
               }
-              value={field.value?.toString()}
             >
               <FormControl>
                 <SelectTrigger>

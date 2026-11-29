@@ -1,5 +1,10 @@
-import { type ClassValue, clsx } from "clsx";
+import { clsx } from "clsx";
+import type { ClassValue } from "clsx";
+import type { CSSProperties } from "react";
 import { twMerge } from "tailwind-merge";
+
+export type CSSPropertiesWithVariables = CSSProperties &
+  Record<`--${string}`, string | number | undefined>;
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -51,7 +56,7 @@ export interface DiffResult {
 
 // Function to normalize words by removing common punctuation
 const normalizeWord = (word: string): string =>
-  word.toLowerCase().replace(/[.,;:!?()[\]{}"'`~@#$%^&*+=|\\/<>]/g, "");
+  word.toLowerCase().replaceAll(/[.,;:!?()[\]{}"'`~@#$%^&*+=|\\/<>]/g, "");
 
 // Checks if two words match when normalized
 function wordsMatch(a: string, b: string): boolean {

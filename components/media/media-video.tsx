@@ -11,6 +11,7 @@ export function MediaVideo({
   ...videoProps
 }: MediaVideoProps) {
   return (
+    // oxlint-disable-next-line jsx-a11y/media-has-caption -- Library video assets do not carry caption tracks.
     <video
       {...videoProps}
       className={cn("block h-full w-full object-cover", className)}

@@ -1,5 +1,7 @@
-import { type NextRequest, NextResponse } from "next/server";
-import { AuthError, type AuthUser, requireAuth } from "./require-auth";
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { AuthError, requireAuth } from "./require-auth";
+import type { AuthUser } from "./require-auth";
 
 interface AuthContext<T = unknown> {
   params: T;

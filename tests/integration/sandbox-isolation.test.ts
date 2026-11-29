@@ -4,7 +4,6 @@ import { after, before, mock, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { Sandbox, Snapshot } from "@vercel/sandbox";
 import { drizzle } from "drizzle-orm/pglite";
-// biome-ignore lint/performance/noNamespaceImport: Drizzle requires relations
 import * as schema from "../../lib/db/schema";
 import { resetSandboxReferences } from "../../lib/reset-sandbox-references";
 import {
@@ -35,10 +34,10 @@ let sandboxes: typeof import("../../lib/ai/exercise-workspace");
 function fakeSandbox(name: string) {
   return {
     domain: () => "https://preview.example.invalid",
-    extendTimeout: async () => undefined,
+    extendTimeout: () => Promise.resolve(),
     name,
-    runCommand: async () => ({ exitCode: 0 }),
-    writeFiles: async () => undefined,
+    runCommand: () => Promise.resolve({ exitCode: 0 }),
+    writeFiles: () => Promise.resolve(),
   };
 }
 
@@ -58,8 +57,8 @@ before(async () => {
     "0009_public_sage.sql",
     "0010_exercise_requirement_drafts.sql",
   ]) {
-    // biome-ignore lint/performance/noAwaitInLoops: ordered migrations
-    await postgres.exec(await readFile(`drizzle/${file}`, "utf8"));
+    // oxlint-disable-next-line no-await-in-loop -- Apply migrations in order.
+    await postgres.exec(await readFile(`drizzle/${file}`, "utf-8"));
   }
   await postgres.exec(`
     INSERT INTO users (id, email, name) VALUES ('author', 'author@example.invalid', 'Author');
@@ -105,10 +104,14 @@ before(async () => {
   const archive = createZipBuffer([
     { content: "// test", path: "app/exercises/test/test.schema.ts" },
   ]);
-  mock.method(globalThis, "fetch", async (url: string | URL | Request) =>
-    String(url).includes("generations/")
-      ? new Response(new Uint8Array(archive))
-      : new Response("ready")
+  mock.method(globalThis, "fetch", (url: string | URL | Request) =>
+    Promise.resolve(
+      (url instanceof Request ? url.url : url.toString()).includes(
+        "generations/"
+      )
+        ? new Response(new Uint8Array(archive))
+        : new Response("ready")
+    )
   );
   process.env.NEXT_PUBLIC_BLOB_URL = "https://blob.example.invalid";
   repository = await import("../../lib/ai/workspace-repository");

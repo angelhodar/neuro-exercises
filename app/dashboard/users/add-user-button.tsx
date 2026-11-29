@@ -56,7 +56,7 @@ export default function AddUserButton() {
     try {
       const result = await createUser(values);
 
-      const error = result.error as string | undefined;
+      const { error } = result;
       if (error) {
         toast.error(`Error al crear usuario: ${error}`);
         return;

@@ -21,13 +21,23 @@ interface QuestionState {
 }
 
 export function Exercise({ config }: ReactionTimeGridProps) {
+  const { currentQuestionIndex } = useExerciseExecution();
   const { gridSize, delayMin, delayMax, cells, cellDisplayDuration } = config;
-  const { currentQuestionIndex, addResult } = useExerciseExecution();
 
-  // Ref to store the auto-complete timeout
+  return (
+    <ReactionTimeTrial
+      config={config}
+      key={`${currentQuestionIndex}:${gridSize}:${delayMin}:${delayMax}:${cells}:${cellDisplayDuration}`}
+    />
+  );
+}
+
+function ReactionTimeTrial({ config }: ReactionTimeGridProps) {
+  const { gridSize, delayMin, delayMax, cells, cellDisplayDuration } = config;
+  const { addResult } = useExerciseExecution();
+  const resultSubmitted = useRef(false);
+
   const autoCompleteTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  // Ref to store the delay timeout
-  const delayTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const [questionState, setQuestionState] = useState<QuestionState>({
     pendingResult: null,
@@ -77,12 +87,9 @@ export function Exercise({ config }: ReactionTimeGridProps) {
 
   // Process pending results
   useEffect(() => {
-    if (questionState.pendingResult) {
+    if (questionState.pendingResult && !resultSubmitted.current) {
+      resultSubmitted.current = true;
       addResult(questionState.pendingResult);
-      setQuestionState((prev) => ({
-        ...prev,
-        pendingResult: null,
-      }));
     }
   }, [questionState.pendingResult, addResult]);
 
@@ -113,24 +120,7 @@ export function Exercise({ config }: ReactionTimeGridProps) {
     }
   }
 
-  // Set up the next target when the question changes
-  // biome-ignore lint/correctness/useExhaustiveDependencies: currentQuestionIndex is intentionally used as a trigger to reset the question
   useEffect(() => {
-    // Clear any existing timeouts
-    clearTimeout(delayTimeoutRef.current ?? undefined);
-    delayTimeoutRef.current = null;
-    clearTimeout(autoCompleteTimeoutRef.current ?? undefined);
-    autoCompleteTimeoutRef.current = null;
-
-    setQuestionState((prev) => ({
-      ...prev,
-      pendingResult: null,
-      reactionTimes: [],
-      selectedCells: [],
-      startTime: null,
-      targetCells: null,
-    }));
-
     // Random delay before showing the target
     const delay = Math.floor(Math.random() * (delayMax - delayMin) + delayMin);
 
@@ -138,9 +128,9 @@ export function Exercise({ config }: ReactionTimeGridProps) {
     const totalCells = gridSize * gridSize;
     const cellIndices = Array.from({ length: totalCells }, (_, i) => i);
 
-    delayTimeoutRef.current = setTimeout(() => {
+    const delayTimeout = setTimeout(() => {
       // Select random cells to be the targets
-      const shuffled = [...cellIndices].sort(() => 0.5 - Math.random());
+      const shuffled = cellIndices.toSorted(() => 0.5 - Math.random());
       const newTargets = shuffled.slice(0, cells);
       const startTime = Date.now();
 
@@ -178,19 +168,11 @@ export function Exercise({ config }: ReactionTimeGridProps) {
     }, delay);
 
     return () => {
-      clearTimeout(delayTimeoutRef.current ?? undefined);
-      delayTimeoutRef.current = null;
+      clearTimeout(delayTimeout);
       clearTimeout(autoCompleteTimeoutRef.current ?? undefined);
       autoCompleteTimeoutRef.current = null;
     };
-  }, [
-    currentQuestionIndex,
-    gridSize,
-    delayMin,
-    delayMax,
-    cells,
-    cellDisplayDuration,
-  ]);
+  }, [gridSize, delayMin, delayMax, cells, cellDisplayDuration]);
 
   // Check if a cell is a target
   function isTargetCell(cellIndex: number) {

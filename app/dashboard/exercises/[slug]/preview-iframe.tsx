@@ -12,7 +12,7 @@ export function PreviewIframe({ slug }: { slug: string }) {
   const { sandboxUrl, isLoading, error, initializePreview } = useSandbox();
 
   const handleRefresh = () => {
-    const iframe = iframeRef.current as HTMLIFrameElement | null;
+    const iframe = iframeRef.current;
     if (!(iframe && sandboxUrl)) {
       return;
     }
@@ -21,16 +21,20 @@ export function PreviewIframe({ slug }: { slug: string }) {
     iframe.src = currentSrc;
   };
 
-  const handleCopyUrl = () => {
+  const handleCopyUrl = async () => {
     if (!sandboxUrl) {
       return;
     }
-    navigator.clipboard.writeText(`${sandboxUrl}/exercises/${slug}`);
-    toast.success("URL copiada al portapapeles");
+    try {
+      await navigator.clipboard.writeText(`${sandboxUrl}/exercises/${slug}`);
+      toast.success("URL copiada al portapapeles");
+    } catch {
+      toast.error("No se pudo copiar la URL");
+    }
   };
 
   const handleRetry = () => {
-    initializePreview();
+    void initializePreview();
   };
 
   // Show message if no sandbox URL available
@@ -43,10 +47,10 @@ export function PreviewIframe({ slug }: { slug: string }) {
               <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-100">
                 <RefreshCw className="h-8 w-8 text-gray-400" />
               </div>
-              <h3 className="mb-2 font-semibold text-gray-900 text-lg">
+              <h3 className="mb-2 text-lg font-semibold text-gray-900">
                 No hay previsualización disponible
               </h3>
-              <p className="max-w-sm text-gray-600 text-sm">
+              <p className="max-w-sm text-sm text-gray-600">
                 Todavía no hay ninguna previsualización del ejercicio
                 disponible. Cuando termine, aparecerá aquí.
               </p>
@@ -87,7 +91,7 @@ export function PreviewIframe({ slug }: { slug: string }) {
       {/* Preview Content */}
       <div className="relative min-h-0 flex-1 p-2">
         <Card className="relative h-full min-h-0 overflow-hidden border border-gray-200/50 py-0 shadow-sm">
-          {!!isLoading && (
+          {isLoading && (
             <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/95 backdrop-blur-sm">
               <div className="flex flex-col items-center justify-center text-center">
                 <div className="relative mb-6">
@@ -97,10 +101,10 @@ export function PreviewIframe({ slug }: { slug: string }) {
                   <div className="absolute top-1/2 left-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 transform animate-pulse rounded-full bg-blue-400" />
                 </div>
                 <div className="space-y-2">
-                  <h3 className="font-semibold text-gray-900 text-lg">
+                  <h3 className="text-lg font-semibold text-gray-900">
                     Iniciando ejercicio
                   </h3>
-                  <p className="text-gray-600 text-sm">
+                  <p className="text-sm text-gray-600">
                     Preparando el entorno de ejecución...
                   </p>
                   <div className="mt-4 flex justify-center space-x-1">
@@ -125,10 +129,10 @@ export function PreviewIframe({ slug }: { slug: string }) {
                 <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-100">
                   <RefreshCw className="h-8 w-8 text-red-400" />
                 </div>
-                <h3 className="mb-2 font-semibold text-lg text-red-900">
+                <h3 className="mb-2 text-lg font-semibold text-red-900">
                   Error en el entorno de ejecución
                 </h3>
-                <p className="mb-4 max-w-sm text-red-600 text-sm">{error}</p>
+                <p className="mb-4 max-w-sm text-sm text-red-600">{error}</p>
                 <Button
                   disabled={isLoading}
                   onClick={handleRetry}
@@ -147,6 +151,7 @@ export function PreviewIframe({ slug }: { slug: string }) {
               allowFullScreen
               className="block h-full w-full rounded-md border-0"
               ref={iframeRef}
+              // oxlint-disable-next-line react/iframe-missing-sandbox -- The preview runs on a separate origin.
               sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
               src={`${sandboxUrl}/exercises/${slug}`}
               title="Preview"

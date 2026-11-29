@@ -10,7 +10,7 @@ async function main() {
   console.log(`Expires at: ${saved.expiresAt?.toISOString() ?? "unknown"}`);
 }
 
-main().catch((error) => {
+main().catch((error: unknown) => {
   console.error(error);
   process.exit(1);
 });

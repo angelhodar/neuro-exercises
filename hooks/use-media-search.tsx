@@ -1,12 +1,13 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { z } from "zod";
+import { selectableMediaSchema } from "@/lib/schemas/medias";
 import type { SelectableMediaSchema } from "@/lib/schemas/medias";
 
-interface SearchResponse {
-  media: SelectableMediaSchema[];
-  success: boolean;
-}
+const searchResponseSchema = z.object({
+  media: z.array(selectableMediaSchema),
+});
 
 const searchMedia = async (query: string): Promise<SelectableMediaSchema[]> => {
   const response = await fetch(
@@ -17,7 +18,7 @@ const searchMedia = async (query: string): Promise<SelectableMediaSchema[]> => {
     throw new Error("Error while searching for media");
   }
 
-  const data: SearchResponse = await response.json();
+  const data = searchResponseSchema.parse(await response.json());
 
   return data.media;
 };

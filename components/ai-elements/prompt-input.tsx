@@ -13,13 +13,12 @@ import type {
   ChangeEventHandler,
   ClipboardEventHandler,
   ComponentProps,
-  FormEvent,
-  FormEventHandler,
   HTMLAttributes,
   KeyboardEventHandler,
   PropsWithChildren,
   ReactNode,
   RefObject,
+  SubmitEvent,
 } from "react";
 import {
   Children,
@@ -80,16 +79,17 @@ const convertBlobUrlToDataUrl = async (url: string): Promise<string | null> => {
   try {
     const response = await fetch(url);
     const blob = await response.blob();
-    // FileReader uses callback-based API, wrapping in Promise is necessary
-    // oxlint-disable-next-line eslint-plugin-promise(avoid-new)
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      // oxlint-disable-next-line eslint-plugin-unicorn(prefer-add-event-listener)
-      reader.onloadend = () => resolve(reader.result as string);
-      // oxlint-disable-next-line eslint-plugin-unicorn(prefer-add-event-listener)
-      reader.onerror = () => resolve(null);
-      reader.readAsDataURL(blob);
-    });
+    const read = Promise.withResolvers<string | null>();
+    const reader = new FileReader();
+    reader.addEventListener(
+      "loadend",
+      () => {
+        read.resolve(typeof reader.result === "string" ? reader.result : null);
+      },
+      { once: true }
+    );
+    reader.readAsDataURL(blob);
+    return await read.promise;
   } catch {
     return null;
   }
@@ -179,7 +179,7 @@ export const PromptInputProvider = ({
     (FileUIPart & { id: string })[]
   >([]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  // biome-ignore lint/suspicious/noEmptyBlockStatements: intentional noop default
+  // oxlint-disable-next-line no-empty-function -- The default is intentionally a no-op.
   const openRef = useRef<() => void>(() => {});
 
   const add = useCallback((files: File[] | FileList) => {
@@ -382,7 +382,7 @@ export type PromptInputProps = Omit<
   }) => void;
   onSubmit: (
     message: PromptInputMessage,
-    event: FormEvent<HTMLFormElement>
+    event: SubmitEvent<HTMLFormElement>
   ) => void | Promise<void>;
 };
 
@@ -606,7 +606,7 @@ export const PromptInput = ({
 
   // Attach drop handlers on nearest form and document (opt-in)
   useEffect(() => {
-    const form = formRef.current as HTMLFormElement | null;
+    const form = formRef.current;
     if (!form) {
       return;
     }
@@ -672,7 +672,6 @@ export const PromptInput = ({
         }
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- cleanup only on unmount; filesRef always current
     [usingProvider]
   );
 
@@ -717,8 +716,8 @@ export const PromptInput = ({
     [referencedSources, clearReferencedSources]
   );
 
-  const handleSubmit: FormEventHandler<HTMLFormElement> = useCallback(
-    async (event) => {
+  const handleSubmit = useCallback(
+    async (event: SubmitEvent<HTMLFormElement>) => {
       event.preventDefault();
 
       const form = event.currentTarget;
@@ -726,7 +725,8 @@ export const PromptInput = ({
         ? controller.textInput.value
         : (() => {
             const formData = new FormData(form);
-            return (formData.get("message") as string) || "";
+            const message = formData.get("message");
+            return typeof message === "string" ? message : "";
           })();
 
       // Reset form immediately after capturing text to avoid race condition
@@ -861,10 +861,11 @@ export const PromptInputTextarea = ({
 
         // Check if the submit button is disabled before submitting
         const { form } = e.currentTarget;
-        const submitButton = form?.querySelector(
-          'button[type="submit"]'
-        ) as HTMLButtonElement | null;
-        if (submitButton?.disabled) {
+        const submitButton = form?.querySelector('button[type="submit"]');
+        if (
+          submitButton instanceof HTMLButtonElement &&
+          submitButton.disabled
+        ) {
           return;
         }
 
@@ -1008,6 +1009,7 @@ export const PromptInputButton = ({
   ...props
 }: PromptInputButtonProps) => {
   const newSize =
+    // oxlint-disable-next-line react/no-react-children -- Sizing uses React's count semantics for nested children.
     size ?? (Children.count(props.children) > 1 ? "sm" : "icon-sm");
 
   const button = (
@@ -1086,7 +1088,7 @@ export const PromptInputActionMenuItem = ({
 
 export type PromptInputSubmitProps = ComponentProps<typeof InputGroupButton> & {
   status?: ChatStatus;
-  onStop?: () => void;
+  onStop?: () => void | Promise<void>;
 };
 
 export const PromptInputSubmit = ({
@@ -1111,11 +1113,15 @@ export const PromptInputSubmit = ({
     Icon = <XIcon className="size-4" />;
   }
 
-  const handleClick: NonNullable<typeof onClick> = useCallback(
-    (e) => {
+  const handleClick = useCallback(
+    async (e: Parameters<NonNullable<typeof onClick>>[0]) => {
       if (isGenerating && onStop) {
         e.preventDefault();
-        onStop();
+        try {
+          await onStop();
+        } catch (error) {
+          console.error("Could not stop the chat request", error);
+        }
         return;
       }
       onClick?.(e);
@@ -1236,11 +1242,10 @@ export const PromptInputTabLabel = ({
   className,
   ...props
 }: PromptInputTabLabelProps) => (
-  // Content provided via children in props
-  // oxlint-disable-next-line eslint-plugin-jsx-a11y(heading-has-content)
+  // oxlint-disable-next-line jsx-a11y/heading-has-content -- Consumers provide the heading content through props.
   <h3
     className={cn(
-      "mb-2 px-3 font-medium text-muted-foreground text-xs",
+      "mb-2 px-3 text-xs font-medium text-muted-foreground",
       className
     )}
     {...props}

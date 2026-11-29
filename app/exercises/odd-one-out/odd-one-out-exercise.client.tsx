@@ -10,11 +10,13 @@ import { Selectable } from "@/components/selectable";
 import { useExerciseExecution } from "@/hooks/use-exercise-execution";
 import type { SelectableMediaSchema } from "@/lib/schemas/medias";
 import { createBlobUrl } from "@/lib/utils";
-import type { OddOneOutConfig, OddOneOutResult } from "./odd-one-out.schema";
+import type { OddOneOutConfig } from "./odd-one-out.schema";
+
+type ExerciseMedia = Pick<SelectableMediaSchema, "blobKey" | "id" | "name">;
 
 interface OddOneOutExerciseClientProps {
   config: OddOneOutConfig;
-  medias: SelectableMediaSchema[];
+  medias: ExerciseMedia[];
 }
 
 interface QuestionState {
@@ -35,7 +37,7 @@ export function OddOneOutExerciseClient({
 
   // Crear un mapa para acceso rápido por id
   const mediaMap = useMemo(() => {
-    const map: Record<number, SelectableMediaSchema> = {};
+    const map: Record<number, ExerciseMedia> = {};
     for (const m of medias) {
       map[m.id] = m;
     }
@@ -72,6 +74,7 @@ export function OddOneOutExerciseClient({
     }));
 
     // Enviar resultado automáticamente después de un breve delay para mostrar feedback
+    // Give the player 1.5 seconds to see the feedback.
     setTimeout(() => {
       const isCorrect = mediaId === currentQuestion.correctAnswerId;
       addResult({
@@ -79,7 +82,7 @@ export function OddOneOutExerciseClient({
         isCorrect,
         questionIndex: currentQuestionIndex,
         selectedId: mediaId,
-      } as OddOneOutResult);
+      });
 
       // Reset para la siguiente pregunta
       setQuestionState((prev) => ({
@@ -87,7 +90,7 @@ export function OddOneOutExerciseClient({
         isAnswered: false,
         selectedAnswerId: null,
       }));
-    }, 1500); // 1.5 segundos para ver el feedback
+    }, 1500);
   };
 
   return (
@@ -110,7 +113,7 @@ export function OddOneOutExerciseClient({
                 type="image"
               >
                 <MultimediaCardThumbnail />
-                <MultimediaCardTitle className="line-clamp-2 whitespace-normal text-center">
+                <MultimediaCardTitle className="line-clamp-2 text-center whitespace-normal">
                   {media.name}
                 </MultimediaCardTitle>
               </MultimediaCard>

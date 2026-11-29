@@ -108,15 +108,15 @@ function ReactionTimeHeatmap({
   );
 }
 
-export function Results({ results, config }: ExerciseResultsProps) {
-  function calculateCorrectSelections(
-    result: ReactionTimeQuestionResult
-  ): number {
-    return result.selectedCells.filter((cell) =>
-      result.targetCells.includes(cell)
-    ).length;
-  }
+function calculateCorrectSelections(
+  result: ReactionTimeQuestionResult
+): number {
+  return result.selectedCells.filter((cell) =>
+    result.targetCells.includes(cell)
+  ).length;
+}
 
+export function Results({ results, config }: ExerciseResultsProps) {
   function indexToCoordinates(index: number): string {
     const row = Math.floor(index / config.gridSize);
     const col = index % config.gridSize;

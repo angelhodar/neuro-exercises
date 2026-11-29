@@ -2,12 +2,13 @@
 
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { db } from "@/lib/db";
-import {
-  exerciseConfigPresets,
-  type NewExerciseConfigPreset,
-} from "@/lib/db/schema";
+import { exerciseConfigPresets } from "@/lib/db/schema";
+import { baseExerciseConfigSchema } from "@/lib/schemas/base-schemas";
 import { getCurrentUser } from "./users";
+
+const presetConfigSchema = z.looseObject(baseExerciseConfigSchema.shape);
 
 export async function getExercisePresets(exerciseId: number) {
   const user = await getCurrentUser();
@@ -16,7 +17,7 @@ export async function getExercisePresets(exerciseId: number) {
     return [];
   }
 
-  return db.query.exerciseConfigPresets.findMany({
+  return await db.query.exerciseConfigPresets.findMany({
     orderBy: (preset) => preset.name,
     where: and(
       eq(exerciseConfigPresets.exerciseId, exerciseId),
@@ -28,7 +29,7 @@ export async function getExercisePresets(exerciseId: number) {
 export async function createExercisePreset(data: {
   exerciseId: number;
   name: string;
-  config: NewExerciseConfigPreset["config"];
+  config: unknown;
 }) {
   const user = await getCurrentUser();
 
@@ -39,7 +40,7 @@ export async function createExercisePreset(data: {
   const [preset] = await db
     .insert(exerciseConfigPresets)
     .values({
-      config: data.config,
+      config: presetConfigSchema.parse(data.config),
       creatorId: user.id,
       exerciseId: data.exerciseId,
       name: data.name,

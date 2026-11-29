@@ -34,7 +34,7 @@ import {
 } from "@/components/ui/select";
 
 const addMemberSchema = z.object({
-  email: z.string().email("Introduce un email válido"),
+  email: z.email("Introduce un email válido"),
   role: z.enum(["owner", "admin", "member"]),
 });
 
@@ -69,7 +69,7 @@ export default function AddMemberButton({
         organizationId
       );
 
-      const error = result.error as string | undefined;
+      const { error } = result;
       if (error) {
         toast.error(`Error al agregar miembro: ${error}`);
         return;
@@ -144,7 +144,7 @@ export default function AddMemberButton({
                       <SelectContent>
                         <SelectItem value="member">Miembro</SelectItem>
                         <SelectItem value="admin">Administrador</SelectItem>
-                        {!!allowOwnerRole && (
+                        {allowOwnerRole && (
                           <SelectItem value="owner">Propietario</SelectItem>
                         )}
                       </SelectContent>

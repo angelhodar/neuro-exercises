@@ -24,7 +24,6 @@ export function Selectable({
   };
 
   return (
-    // biome-ignore lint/a11y/useSemanticElements: div with role="button" is intentional to wrap block-level children
     <div
       aria-pressed={selected}
       className={cn(
@@ -37,10 +36,11 @@ export function Selectable({
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          handleClick(e as unknown as React.MouseEvent<HTMLDivElement>);
+          e.currentTarget.click();
         }
       }}
       ref={divRef}
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- The selectable wrapper can contain block-level children.
       role="button"
       tabIndex={0}
       {...props}

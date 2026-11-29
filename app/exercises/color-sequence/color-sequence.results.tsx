@@ -60,14 +60,14 @@ export function Results({ results }: ColorSequenceResultsProps) {
 
           <div className="grid gap-3">
             <div className="rounded-lg border p-4 text-center">
-              <p className="text-muted-foreground text-sm">Precisión</p>
-              <p className="font-semibold text-2xl tracking-tight">
+              <p className="text-sm text-muted-foreground">Precisión</p>
+              <p className="text-2xl font-semibold tracking-tight">
                 {accuracy.toFixed(1)}%
               </p>
             </div>
             <div className="rounded-lg border p-4 text-center">
-              <p className="text-muted-foreground text-sm">Puntuación</p>
-              <p className="font-semibold text-2xl tracking-tight">
+              <p className="text-sm text-muted-foreground">Puntuación</p>
+              <p className="text-2xl font-semibold tracking-tight">
                 {totalCorrect}/{results.length}
               </p>
             </div>

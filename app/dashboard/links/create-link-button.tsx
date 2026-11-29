@@ -72,10 +72,10 @@ export default function CreateLinkButton({
         templateId: Number(values.templateId),
       });
       toast.success("Enlace creado exitosamente!");
-      setOpen(false);
+      void setOpen(false);
       form.reset();
-    } catch (e) {
-      console.error(e);
+    } catch (error_) {
+      console.error(error_);
       setError("Error al crear el enlace");
     }
   };
@@ -168,7 +168,7 @@ export default function CreateLinkButton({
                 </FormItem>
               )}
             />
-            {!!error && <div className="text-red-500 text-sm">{error}</div>}
+            {!!error && <div className="text-sm text-red-500">{error}</div>}
             <DialogFooter>
               <Button className="w-full" disabled={isSubmitting} type="submit">
                 {isSubmitting ? "Creando..." : "Crear enlace"}

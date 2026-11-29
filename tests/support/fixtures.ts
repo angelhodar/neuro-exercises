@@ -9,14 +9,14 @@ export const publicTest = base.extend<{
   testRun: TestRun;
 }>({
   testRun: [
-    async ({ baseURL }, use, testInfo) => {
+    async ({ baseURL }, runTest, testInfo) => {
       if (!baseURL) {
         throw new Error("A test application origin is required");
       }
       const runId = randomUUID();
       testInfo.annotations.push({ description: runId, type: "e2e-run" });
       try {
-        await use(await setupRun(baseURL, runId));
+        await runTest(await setupRun(baseURL, runId));
       } finally {
         await cleanupRun(baseURL, runId);
       }
@@ -29,13 +29,13 @@ export const test = publicTest.extend<{
   professional: TestRun["professional"];
 }>({
   professional: [
-    async ({ page, testRun }, use) => {
+    async ({ page, testRun }, runTest) => {
       const user = testRun.professional;
       await signInUser(page.request, {
         email: user.email,
         password: user.password,
       });
-      await use(user);
+      await runTest(user);
     },
     { auto: true },
   ],

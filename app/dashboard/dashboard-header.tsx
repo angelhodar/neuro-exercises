@@ -9,7 +9,7 @@ export function DashboardHeader({ children }: PropsWithChildren) {
 }
 
 export function DashboardHeaderTitle({ children }: PropsWithChildren) {
-  return <h1 className="font-bold text-3xl tracking-tight">{children}</h1>;
+  return <h1 className="text-3xl font-bold tracking-tight">{children}</h1>;
 }
 
 export function DashboardHeaderDescription({ children }: PropsWithChildren) {

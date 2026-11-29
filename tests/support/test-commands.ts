@@ -1,5 +1,5 @@
 import { globSync } from "node:fs";
-import { relative, resolve } from "node:path";
+import path from "node:path";
 
 const suites = ["unit", "integration", "e2e"] as const;
 type Suite = (typeof suites)[number];
@@ -10,7 +10,7 @@ function suiteCommand(suite: Suite, args: string[] = []) {
   }
   const files = args.some((arg) => arg.endsWith(".test.ts"))
     ? []
-    : globSync(`tests/${suite}/*.test.ts`).sort();
+    : globSync(`tests/${suite}/*.test.ts`).toSorted();
   return ["--import", "tsx", "--test", ...args, ...files];
 }
 
@@ -28,7 +28,9 @@ export function testCommands(args: string[]) {
     if (matches.length === 0) {
       throw new Error(`No test files match ${pattern}`);
     }
-    return matches.map((file) => relative(process.cwd(), resolve(file)));
+    return matches.map((file) =>
+      path.relative(process.cwd(), path.resolve(file))
+    );
   });
   for (const file of files) {
     const isNodeTest =

@@ -14,7 +14,7 @@ export function Nav() {
             src="/logo.png"
             width={28}
           />
-          <span className="font-(family-name:--font-display) font-bold text-lg text-slate-900">
+          <span className="font-(family-name:--font-display) text-lg font-bold text-slate-900">
             NeuroGranada
           </span>
         </Link>

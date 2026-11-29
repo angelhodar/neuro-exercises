@@ -4,13 +4,14 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   Label,
   Pie,
   PieChart,
+  Rectangle,
   XAxis,
   YAxis,
 } from "recharts";
+import type { BarShapeProps, LabelProps } from "recharts";
 import type { ChartConfig } from "@/components/ui/chart";
 import {
   ChartContainer,
@@ -23,6 +24,19 @@ export const correctIncorrectChartConfig = {
   incorrecto: { color: "var(--chart-1)", label: "Incorrecto" },
   tiempo: { label: "Tiempo (s)" },
 } satisfies ChartConfig;
+
+const renderTimeBar = (props: BarShapeProps) => {
+  const datum: unknown = props.payload;
+  const fill =
+    datum &&
+    typeof datum === "object" &&
+    "fill" in datum &&
+    typeof datum.fill === "string"
+      ? datum.fill
+      : props.fill;
+
+  return <Rectangle {...props} fill={fill} />;
+};
 
 interface StatItem {
   label: string;
@@ -37,8 +51,8 @@ export function StatRow({ items }: { items: StatItem[] }) {
     >
       {items.map((item) => (
         <div className="p-4" key={item.label}>
-          <p className="text-muted-foreground text-sm">{item.label}</p>
-          <p className="font-semibold text-2xl tracking-tight">{item.value}</p>
+          <p className="text-sm text-muted-foreground">{item.label}</p>
+          <p className="text-2xl font-semibold tracking-tight">{item.value}</p>
         </div>
       ))}
     </div>
@@ -50,6 +64,39 @@ function buildPieData(correct: number, incorrect: number) {
     { fill: "var(--color-correcto)", name: "correcto", value: correct },
     { fill: "var(--color-incorrecto)", name: "incorrecto", value: incorrect },
   ];
+}
+
+function AccuracyLabel({
+  accuracy,
+  viewBox,
+}: Pick<LabelProps, "viewBox"> & { accuracy: number }) {
+  if (!(viewBox && "cx" in viewBox && "cy" in viewBox)) {
+    return null;
+  }
+
+  return (
+    <text
+      dominantBaseline="middle"
+      textAnchor="middle"
+      x={viewBox.cx}
+      y={viewBox.cy}
+    >
+      <tspan
+        className="fill-foreground text-3xl font-bold"
+        x={viewBox.cx}
+        y={viewBox.cy}
+      >
+        {accuracy.toFixed(0)}%
+      </tspan>
+      <tspan
+        className="fill-muted-foreground"
+        x={viewBox.cx}
+        y={(viewBox.cy || 0) + 24}
+      >
+        Precisión
+      </tspan>
+    </text>
+  );
 }
 
 export function AccuracyDonutChart({
@@ -78,35 +125,7 @@ export function AccuracyDonutChart({
           outerRadius={80}
           strokeWidth={5}
         >
-          <Label
-            content={({ viewBox }) => {
-              if (viewBox && "cx" in viewBox && "cy" in viewBox) {
-                return (
-                  <text
-                    dominantBaseline="middle"
-                    textAnchor="middle"
-                    x={viewBox.cx}
-                    y={viewBox.cy}
-                  >
-                    <tspan
-                      className="fill-foreground font-bold text-3xl"
-                      x={viewBox.cx}
-                      y={viewBox.cy}
-                    >
-                      {accuracy.toFixed(0)}%
-                    </tspan>
-                    <tspan
-                      className="fill-muted-foreground"
-                      x={viewBox.cx}
-                      y={(viewBox.cy || 0) + 24}
-                    >
-                      Precisión
-                    </tspan>
-                  </text>
-                );
-              }
-            }}
-          />
+          <Label content={<AccuracyLabel accuracy={accuracy} />} />
         </Pie>
       </PieChart>
     </ChartContainer>
@@ -158,15 +177,16 @@ export function ResultBarChart({
             offset={-4}
             position="insideLeft"
             style={{ fontSize: 14, fontWeight: 500, textAnchor: "middle" }}
-            value={String(config.tiempo.label ?? "Tiempo (s)")}
+            value={
+              typeof config.tiempo.label === "string" ||
+              typeof config.tiempo.label === "number"
+                ? config.tiempo.label
+                : "Tiempo (s)"
+            }
           />
         </YAxis>
         <ChartTooltip content={<ChartTooltipContent />} />
-        <Bar dataKey="tiempo" radius={4}>
-          {chartData.map((entry) => (
-            <Cell fill={entry.fill} key={entry.question} />
-          ))}
-        </Bar>
+        <Bar dataKey="tiempo" radius={4} shape={renderTimeBar} />
       </BarChart>
     </ChartContainer>
   );

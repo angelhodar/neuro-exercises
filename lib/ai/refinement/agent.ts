@@ -1,4 +1,5 @@
-import { type InferAgentUIMessage, ToolLoopAgent } from "ai";
+import { ToolLoopAgent } from "ai";
+import type { InferAgentUIMessage } from "ai";
 import { z } from "zod";
 import { refinementModel } from "@/lib/ai/refinement/model";
 import { buildRefinementPrompt } from "./prompt";

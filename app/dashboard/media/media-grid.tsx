@@ -1,15 +1,16 @@
 "use client";
 
-import { type InfiniteData, useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import type { InfiniteData } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { getMedias } from "@/app/actions/media";
 import { MediaActionsDropdown } from "@/components/media/media-actions-dropdown";
 import {
-  type MediaType,
   MultimediaCard,
   MultimediaCardThumbnail,
   MultimediaCardTitle,
 } from "@/components/media/multimedia-card";
+import type { MediaType } from "@/components/media/multimedia-card";
 import { Spinner } from "@/components/ui/spinner";
 import { useIntersectionObserver } from "@/hooks/use-intersection-observer";
 import type { Media } from "@/lib/db/schema";
@@ -49,7 +50,7 @@ export function MediaGrid() {
   const sentinelRef = useIntersectionObserver(
     (entries) => {
       if (entries[0]?.isIntersecting && hasNextPage && !isFetchingNextPage) {
-        fetchNextPage();
+        void fetchNextPage();
       }
     },
     { rootMargin: "200px" }
@@ -99,7 +100,7 @@ export function MediaGrid() {
             <div className="relative">
               <MultimediaCardThumbnail />
               <MediaActionsDropdown
-                className="absolute top-2 right-2 opacity-0 transition-opacity focus-within:opacity-100 group-hover/card:opacity-100"
+                className="absolute top-2 right-2 opacity-0 transition-opacity group-hover/card:opacity-100 focus-within:opacity-100"
                 media={media}
               />
             </div>

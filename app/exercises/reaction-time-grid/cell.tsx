@@ -1,6 +1,5 @@
 "use client";
 
-// biome-ignore lint/performance/noNamespaceImport: m uses namespace proxy for m.div, m.button etc.
 import * as m from "motion/react-m";
 import { cn } from "@/lib/utils";
 

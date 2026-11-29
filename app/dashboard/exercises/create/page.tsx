@@ -2,10 +2,8 @@ import { validateUIMessages } from "ai";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { getExerciseById } from "@/app/actions/exercises";
-import {
-  type ExerciseRefinementMessage,
-  exerciseRefinementAgent,
-} from "@/lib/ai/refinement/agent";
+import { exerciseRefinementAgent } from "@/lib/ai/refinement/agent";
+import type { ExerciseRefinementMessage } from "@/lib/ai/refinement/agent";
 import {
   findRequirementDraft,
   listRequirementDrafts,

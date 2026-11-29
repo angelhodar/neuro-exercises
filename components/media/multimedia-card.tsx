@@ -213,7 +213,7 @@ function MultimediaCardTitle({
 }: React.ComponentProps<"p">) {
   return (
     <p
-      className={cn("truncate px-3 pt-2 pb-2 font-medium text-sm", className)}
+      className={cn("truncate px-3 pt-2 pb-2 text-sm font-medium", className)}
       data-slot="multimedia-card-title"
       {...props}
     />
@@ -251,8 +251,7 @@ function MediaPreview({
   }
 
   return (
-    // biome-ignore lint/performance/noImgElement: natural sizing needed for unknown aspect ratios
-    // biome-ignore lint/correctness/useImageSize: fill not applicable for native img
+    // oxlint-disable-next-line nextjs/no-img-element -- Unknown aspect ratios need natural sizing.
     <img
       alt={alt}
       className="max-h-[80vh] max-w-full object-contain"

@@ -44,7 +44,9 @@ Set `E2E_BASE_URL` to the HTTPS preview origin and provide its `E2E_TOKEN` in th
 
 The smoke files cover authentication, configuration/runtime, patients, and reuse. Templates are verified through the UI after reload, rather than by querying the remote database. Automatic fixture logins honor bounded server rate-limit retry headers; they do not disable rate limiting or spoof IPs. Browser traces are disabled for deployed tests, and privileged tokens are redacted from error reports, to avoid retaining deployment bypass credentials; screenshots and failure reports remain enabled.
 
-PR CI runs lint, type checks, unit tests, and integration tests without browser tests. The separate **E2E Tests** workflow runs only manually: select an open, same-repository PR's current head branch, and it waits for that exact commit's Vercel preview before running deployed smoke tests. Configure preview secrets and database isolation as described in [deployment](../docs/deployment.md). It is not an automatic merge gate. Do not expose CI secrets to fork or otherwise untrusted PR code.
+CI runs lint, type checks, unit tests, and integration tests on pull requests and pushes to `main`. Only `main` runs save the pnpm store cache; PR validation and manual E2E runs can restore it. pnpm's lockfile verification cache is saved separately.
+
+The separate **E2E Tests** workflow runs only manually: select an open, same-repository PR's current head branch, and it waits for that exact commit's Vercel preview before running deployed smoke tests. Configure preview secrets and database isolation as described in [deployment](../docs/deployment.md). It is not an automatic merge gate. Do not expose CI secrets to fork or otherwise untrusted PR code.
 
 Selectors should use roles, labels, and visible text. Wait for observable state rather than sleeps. Playwright saves traces and screenshots on failure in `test-results/`, with an HTML report in `playwright-report/`. CI uploads these when checks fail.
 

@@ -34,6 +34,8 @@ On Linux, install browser system dependencies with `pnpm exec playwright install
 
 Each local browser run creates its own Compose project, random database credentials, and temporary PostgreSQL storage, applies the committed migrations, and removes only that project's container when it finishes. The application uses `.next-e2e/` rather than the normal development cache.
 
+The local runner captures Next.js output and prints it only if Playwright exits unsuccessfully. Playwright still reports test progress and failures directly.
+
 Every browser test provisions two ordinary synthetic accounts through the protected setup endpoint and cleans its run through the cleanup endpoint in fixture teardown. Setup and cleanup use Node fetch: `E2E_TOKEN` is never attached to browser requests or Playwright request traces. Run IDs are recorded as `e2e-run` annotations for recovery after forced termination. Browser contexts and accounts are isolated between tests.
 
 Locally, test-only module aliases replace external AI, metadata/media generation, checkpoint storage, and sandbox sessions. Authentication, ownership checks, draft persistence, generation lifecycle, and resource persistence remain real. The local preview is a fixture, not generated exercise code. Browser interception tests transport failure and holds one real response to check busy controls; successful turns use the real route. Service-specific safety and failure cases remain integration/unit tests.

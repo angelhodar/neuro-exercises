@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import nodePath from "node:path";
 import { test } from "node:test";
-import ts from "typescript";
+// TypeScript 7.0 does not expose the JavaScript parser API.
+import ts from "@typescript/typescript6";
 
 const SOURCE_EXTENSION = /\.tsx?$/;
 const IMPORT_EXTENSION = /\.(?:tsx?|jsx?)$/;

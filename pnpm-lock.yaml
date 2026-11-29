@@ -350,6 +350,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@agent-browser/sandbox':
+        specifier: 0.45.0
+        version: 0.45.0(@vercel/sandbox@5.0.0)
       '@ai-sdk/provider':
         specifier: 4.0.39
         version: 4.0.39
@@ -415,6 +418,14 @@ importers:
         version: 8.3.1(oxfmt@0.79.0)(oxlint@1.94.0)
 
 packages:
+
+  '@agent-browser/sandbox@0.45.0':
+    resolution: {integrity: sha512-Fiq4CKyCpVTmR7WTJQhl9eT8CheTLirhJK54owyl8XghUSV53EzG8B1AvOvNjnp5JoAb7LVb2pkIBnxX9mZAMw==}
+    peerDependencies:
+      '@vercel/sandbox': '>=1.0.0'
+    peerDependenciesMeta:
+      '@vercel/sandbox':
+        optional: true
 
   '@ai-sdk/gateway@4.0.157':
     resolution: {integrity: sha512-2JL4w9I8pSoIONA9LJDdga+L57ousY2PxJrf+Qx2w4AEjYGynYjUTXNDLFvtmgYx9nfKx+8hQug8Z0YBeP+3yg==}
@@ -4894,6 +4905,10 @@ packages:
     resolution: {integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A==}
 
 snapshots:
+
+  '@agent-browser/sandbox@0.45.0(@vercel/sandbox@5.0.0)':
+    optionalDependencies:
+      '@vercel/sandbox': 5.0.0
 
   '@ai-sdk/gateway@4.0.157(zod@4.6.7)':
     dependencies:

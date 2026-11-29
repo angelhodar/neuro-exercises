@@ -31,3 +31,20 @@ Generated code remains untrusted. Isolated execution helps protect the applicati
 ## Future reviewer
 
 The intended third agent would run an exercise in a browser and report functional problems alongside human review. It is **not implemented yet**. Even once available, functional checking should remain distinct from clinical approval.
+
+### Browser review smoke test
+
+The developer smoke test plays a synthetic exercise in a disposable preview and checks that the browser can detect a scoring regression. Run it from the linked Vercel project. Build the browser snapshot separately from the exercise base snapshot:
+
+```bash
+pnpm exec tsx scripts/create-agent-browser-snapshot.ts
+```
+
+Use the printed `AGENT_BROWSER_SNAPSHOT_ID` for the browser, and pass an exercise base snapshot ID as the argument:
+
+```bash
+AGENT_BROWSER_SNAPSHOT_ID=snap_browser \
+  pnpm exec tsx scripts/agent-browser-review-spike.ts snap_exercise_base
+```
+
+The browser snapshot expires after 30 days. Rebuild it after a browser dependency update or before expiry. The smoke test can also run with `AGENT_BROWSER_SNAPSHOT_ID` unset, which installs the browser from scratch. The preview URL is publicly reachable while the test runs; use only the synthetic fixture.

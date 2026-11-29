@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { createRequire, Module } from "node:module";
+import { text } from "node:stream/consumers";
 import { after, before, mock, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { betterAuth } from "better-auth";
@@ -426,43 +429,101 @@ test("accepting an invitation requires verified ownership of the recipient email
   );
 });
 
-test("anonymous upload-token requests return 401 even without valid Blob credentials", async (t) => {
+test("media upload delegation requires authentication and uses OIDC for one pathname", async (t) => {
   const { POST } = await import("../../app/api/media/upload/route");
-  const originalToken = process.env.BLOB_READ_WRITE_TOKEN;
-  t.after(() => {
-    if (originalToken === undefined) {
-      delete process.env.BLOB_READ_WRITE_TOKEN;
-    } else {
-      process.env.BLOB_READ_WRITE_TOKEN = originalToken;
-    }
-  });
-  const fetchMock = t.mock.method(globalThis, "fetch", () => {
-    throw new Error("Anonymous uploads must not call Blob services");
-  });
-  for (const token of [undefined, "invalid-blob-token"]) {
-    if (token === undefined) {
-      delete process.env.BLOB_READ_WRITE_TOKEN;
-    } else {
-      process.env.BLOB_READ_WRITE_TOKEN = token;
-    }
-    // oxlint-disable-next-line no-await-in-loop -- Verify each credential configuration sequentially.
-    const response = await POST(
-      new Request("http://localhost:3000/api/media/upload", {
-        body: JSON.stringify({
-          payload: {
-            clientPayload: null,
-            multipart: false,
-            pathname: "audit.png",
-          },
-          type: "blob.generate-client-token",
-        }),
-        headers: { "content-type": "application/json" },
-        method: "POST",
+  const originalEnv = process.env;
+  const signedTokenRequests: {
+    authorization: string | undefined;
+    body: string;
+    storeId: string | string[] | undefined;
+    url: string | undefined;
+  }[] = [];
+  const server = createServer((incoming, response) => {
+    text(incoming)
+      .then((body) => {
+        signedTokenRequests.push({
+          authorization: incoming.headers.authorization,
+          body,
+          storeId: incoming.headers["x-vercel-blob-store-id"],
+          url: incoming.url,
+        });
+        response.setHeader("content-type", "application/json");
+        return response.end(
+          JSON.stringify({
+            clientSigningToken: "fixture-signing-key",
+            delegationToken: `${Buffer.from(body).toString("base64url")}.fixture`,
+            validUntil: Date.now() + 60_000,
+          })
+        );
       })
-    );
-    assert.equal(response.status, 401);
+      .catch(() => response.writeHead(400).end());
+  });
+  const listening = once(server, "listening");
+  server.listen(0, "127.0.0.1");
+  t.after(() => {
+    server.close();
+    process.env = originalEnv;
+  });
+  await listening;
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+
+  process.env = {
+    ...originalEnv,
+    BLOB_STORE_ID: "",
+    BLOB_WEBHOOK_PUBLIC_KEY: "",
+    VERCEL_BLOB_API_URL: `http://127.0.0.1:${address.port}`,
+  };
+  delete process.env.BLOB_READ_WRITE_TOKEN;
+
+  const pathname = "library/audit.png";
+  function uploadRequest(cookie = "", blobPathname = pathname) {
+    return new Request("http://localhost:3000/api/media/upload", {
+      body: JSON.stringify({
+        payload: {
+          clientPayload: null,
+          multipart: true,
+          pathname: blobPathname,
+        },
+        type: "blob.generate-presigned-url",
+      }),
+      headers: { "content-type": "application/json", cookie },
+      method: "POST",
+    });
   }
-  assert.equal(fetchMock.mock.callCount(), 0);
+
+  assert.equal((await POST(uploadRequest())).status, 401);
+
+  const claims = Buffer.from(
+    JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })
+  ).toString("base64url");
+  const oidcToken = `e30.${claims}.fixture`;
+  process.env.BLOB_STORE_ID = "store_fixture";
+  process.env.BLOB_WEBHOOK_PUBLIC_KEY = "fixture-webhook-public-key";
+  process.env.VERCEL_OIDC_TOKEN = oidcToken;
+  delete process.env.VERCEL_OIDC_TOKEN_FILE;
+  assert.equal((await POST(uploadRequest())).status, 401);
+  assert.equal((await POST(uploadRequest(ownerCookie, "*"))).status, 400);
+  assert.equal(signedTokenRequests.length, 0);
+
+  const response = await POST(uploadRequest(ownerCookie));
+  assert.equal(response.status, 200);
+  const payload: unknown = await response.json();
+  assert.match(
+    JSON.stringify(payload),
+    /"type":"blob\.generate-presigned-url"/
+  );
+  assert.match(JSON.stringify(payload), /"signature":"[^"]+"/);
+  assert.doesNotMatch(JSON.stringify(payload), /fixture-signing-key/);
+  assert.equal(signedTokenRequests.length, 1);
+  assert.equal(signedTokenRequests[0].url, "/signed-token");
+  assert.equal(signedTokenRequests[0].authorization, `Bearer ${oidcToken}`);
+  assert.equal(signedTokenRequests[0].storeId, "fixture");
+  assert.deepEqual(JSON.parse(signedTokenRequests[0].body), {
+    allowedContentTypes: ["image/*", "audio/*", "video/*"],
+    operations: ["put"],
+    pathname,
+  });
 });
 
 test("generation requests enforce authentication, validation, and exercise ownership", async (t) => {

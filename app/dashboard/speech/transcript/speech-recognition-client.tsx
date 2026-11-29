@@ -7,7 +7,7 @@ import { createTranscriptionResult } from "@/app/actions/speech";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
-import { uploadBlobFromFile } from "@/lib/storage";
+import { uploadBlobFromFile } from "@/lib/storage-client";
 import { getDiff } from "@/lib/utils";
 import { AudioRecorder } from "./audio-recorder";
 import { DiffViewer } from "./diff-viewer";

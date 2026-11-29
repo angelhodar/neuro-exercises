@@ -10,17 +10,11 @@ import { MAX_REVIEW_SCREENSHOTS, MAX_SCREENSHOT_BYTES } from "./report";
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10]);
 
 export function hasReviewBlobConfiguration() {
-  return Boolean(
-    process.env.REVIEW_BLOB_STORE_ID || process.env.REVIEW_BLOB_READ_WRITE_TOKEN
-  );
+  return Boolean(process.env.PRIVATE_STORE_ID);
 }
 
 export async function getReviewBlobCredentials() {
-  const token = process.env.REVIEW_BLOB_READ_WRITE_TOKEN;
-  if (token && token !== process.env.BLOB_READ_WRITE_TOKEN) {
-    return { token };
-  }
-  const storeId = process.env.REVIEW_BLOB_STORE_ID;
+  const storeId = process.env.PRIVATE_STORE_ID;
   return storeId ? { oidcToken: await getVercelOidcToken(), storeId } : null;
 }
 

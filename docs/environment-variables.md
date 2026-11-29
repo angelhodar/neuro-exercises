@@ -17,7 +17,8 @@ Use [`.env.example`](../.env.example) as a starting point. Never commit real sec
 | Variable | Purpose |
 | --- | --- |
 | `AI_GATEWAY_API_KEY` | AI service access for authoring and supporting features; hosted deployments may use provider-managed authentication. |
-| `BLOB_READ_WRITE_TOKEN` | Uploading and deleting assets/checkpoints in the configured storage service. |
+| `BLOB_STORE_ID` | Public Vercel Blob store for media and checkpoints. Writes and deletes use Vercel OIDC. |
+| `BLOB_WEBHOOK_PUBLIC_KEY` | Public store's webhook verification key, supplied by the Vercel Blob connection for presigned browser uploads. |
 | `NEXT_PUBLIC_BLOB_URL` | Public base URL matching that storage account. Browser-visible, not a secret. |
 | `CARTESIA_API_KEY` | Generated speech audio. |
 | `SERPER_API_KEY` | Web image search. |
@@ -33,19 +34,20 @@ Only configure services needed for the features you use. Shared credentials do n
 | `SANDBOX_BRANCH` | Optional published source revision for creating the prepared preview environment. |
 | `SANDBOX_NAME` | Optional existing sandbox to use when creating a snapshot. |
 | `AGENT_BROWSER_SNAPSHOT_ID` | Prepared browser snapshot for manual functional review. Create it with `pnpm exec tsx scripts/create-agent-browser-snapshot.ts` in the intended Vercel project and replace it before it expires. |
-| `REVIEW_BLOB_STORE_ID` | ID of a separate **private** Vercel Blob store connected to this environment. Used with Vercel OIDC for report screenshots. |
-| `REVIEW_BLOB_READ_WRITE_TOKEN` | Alternative server-only token for that private store when Vercel OIDC is unavailable. Do not reuse `BLOB_READ_WRITE_TOKEN`. |
+| `PRIVATE_STORE_ID` | ID of a separate **private** Vercel Blob store connected to this environment. The reviewer uses Vercel OIDC to store and read report screenshots. |
 
 Use the platform's project-linking/authentication flow for local Sandbox access. Importing remote environment settings can overwrite local database configuration; verify the result carefully.
 
-For review evidence, connect the private Blob store with the `REVIEW_BLOB` environment-variable prefix. This keeps the existing media connection's default variables available to the rest of the app. For example, from the intended linked Vercel project:
+For local media uploads and checkpoint saves, connect the public Blob store to Development and use a valid `VERCEL_OIDC_TOKEN` from the linked project. The public store's `BLOB_STORE_ID` and `NEXT_PUBLIC_BLOB_URL` must refer to the same store.
+
+For review evidence, connect the private Blob store with the `PRIVATE` environment-variable prefix. This keeps the existing media connection's default variables available to the rest of the app. For example, from the intended linked Vercel project:
 
 ```bash
 vercel storage create review-evidence --type blob --access private
-vercel storage connect review-evidence --prefix REVIEW_BLOB --environment development --yes
+vercel storage connect review-evidence --prefix PRIVATE --environment development --yes
 ```
 
-Connect only the environments that should run reviews.
+Connect only the environments that should run reviews. For local reviews, the store must be connected to Development and the app must have a valid `VERCEL_OIDC_TOKEN` from the linked project.
 
 Do not use a single namespace for all previews or change it on every deployment. Existing/copied workspace references may need an explicit reset; see [deployment](deployment.md).
 

@@ -24,7 +24,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { uploadBlobFromFile } from "@/lib/storage";
+import { uploadBlobFromFile } from "@/lib/storage-client";
 
 const schema = z.object({
   description: z.string().min(1, "La descripción es obligatoria"),

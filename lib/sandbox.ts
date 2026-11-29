@@ -71,7 +71,7 @@ export async function createSnapshot(
   } else {
     console.log("Creating sandbox from git repo...");
     sandbox = await Sandbox.getOrCreate({
-      image: "vercel/sandbox/node:24",
+      image: "vercel/sandbox/node:26",
       name: getBaseSandboxName(),
       persistent: true,
       ports: [3000],

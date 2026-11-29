@@ -3,7 +3,6 @@ import {
   createAgentUIStreamResponse,
   validateUIMessages,
 } from "ai";
-import type { UIMessage } from "ai";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { exerciseRefinementAgent } from "@/lib/ai/refinement/agent";
@@ -15,39 +14,8 @@ import {
 } from "@/lib/ai/refinement/draft-repository";
 import { getAuthSession } from "@/lib/auth/require-auth";
 
-const MAX_REFINEMENT_QUESTIONS = 3;
 const MAX_REFINEMENT_PAYLOAD_LENGTH = 250_000;
 const MAX_TEXT_PART_LENGTH = 5000;
-
-function countAskedQuestions(messages: UIMessage[]) {
-  return messages.reduce(
-    (count, message) =>
-      count +
-      message.parts.filter((part) => part.type === "tool-askUserQuestion")
-        .length,
-    0
-  );
-}
-
-function isRevisingBrief(messages: ExerciseRefinementMessage[]) {
-  const lastMessage = messages.at(-1);
-  if (lastMessage?.role !== "assistant") {
-    return false;
-  }
-
-  const latestBrief = lastMessage.parts.findLast(
-    (part): part is ProposeBriefPart =>
-      part.type === "tool-proposeExerciseBrief"
-  );
-  return (
-    latestBrief?.state === "output-available" && !latestBrief.output.accepted
-  );
-}
-
-type ProposeBriefPart = Extract<
-  ExerciseRefinementMessage["parts"][number],
-  { type: "tool-proposeExerciseBrief" }
->;
 
 export async function POST(request: NextRequest) {
   const session = await getAuthSession(request.headers);
@@ -89,8 +57,6 @@ export async function POST(request: NextRequest) {
     return new Response("Contenido no válido", { status: 400 });
   }
 
-  const questionsAsked = countAskedQuestions(messages);
-
   const draft = await findRequirementDraft(draftId, session.user.id);
   if (!draft) {
     return new Response("Borrador no encontrado", { status: 404 });
@@ -114,6 +80,7 @@ export async function POST(request: NextRequest) {
       agent: exerciseRefinementAgent,
       consumeSseStream: consumeStream,
       headers,
+      onError: () => "No se pudo completar la revisión.",
       onEnd: async ({ messages: completedMessages, isAborted, outcome }) => {
         if (isAborted || outcome.status !== "completed") {
           return;
@@ -127,11 +94,6 @@ export async function POST(request: NextRequest) {
           }),
           revision: saved.revision,
         });
-      },
-      options: {
-        canAskQuestion: questionsAsked < MAX_REFINEMENT_QUESTIONS,
-        isRevisingBrief: isRevisingBrief(messages),
-        questionsAsked,
       },
       uiMessages: messages,
     });

@@ -1,7 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2 } from "lucide-react";
+import { APICallError } from "ai";
+import { Brain, ChevronRight, Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 import {
@@ -55,14 +56,6 @@ function ToolPart({
 }) {
   const { busy, creating } = useExerciseCreationState();
   const { answerQuestion } = useExerciseCreationActions();
-  if (part.state === "input-streaming") {
-    return (
-      <div className="flex items-center gap-2 rounded-lg border bg-white p-4 text-sm text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" />
-        Preparando la siguiente propuesta...
-      </div>
-    );
-  }
   if (part.type === "tool-askUserQuestion") {
     if (part.state === "input-available") {
       return (
@@ -103,13 +96,6 @@ function ToolPart({
         </Message>
       );
     }
-  }
-  if (part.state === "output-error") {
-    return (
-      <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-        {part.errorText}
-      </div>
-    );
   }
   return null;
 }
@@ -256,28 +242,54 @@ export function RefinementConversation() {
                       </Message>
                     ) : null}
                     {message.role === "assistant"
-                      ? message.parts
-                          .filter(
-                            (part) =>
-                              part.type === "text" ||
-                              part.type === "tool-askUserQuestion" ||
-                              part.type === "tool-proposeExerciseBrief"
-                          )
-                          .map((part) => (
-                            <AssistantPart
-                              hasPendingQuestion={pendingQuestions.length > 0}
-                              key={
-                                part.type === "text"
-                                  ? part.text
-                                  : part.toolCallId
-                              }
-                              part={part}
-                              pendingSiblingBriefs={getPendingSiblingBriefs(
-                                part,
-                                pendingBriefs
-                              )}
-                            />
-                          ))
+                      ? message.parts.map((part, index) => {
+                          if (part.type === "reasoning" && part.text.trim()) {
+                            return (
+                              // The SDK appends parts in order and does not expose reasoning IDs.
+                              <details
+                                className="group rounded-lg border px-3 py-2 text-sm text-muted-foreground"
+                                key={`reasoning-${index}`}
+                              >
+                                <summary className="flex cursor-pointer list-none items-center gap-2 font-medium [&::-webkit-details-marker]:hidden">
+                                  <Brain
+                                    aria-hidden="true"
+                                    className="size-4 shrink-0"
+                                  />
+                                  Razonamiento
+                                  <ChevronRight
+                                    aria-hidden="true"
+                                    className="ml-auto size-4 shrink-0 group-open:rotate-90"
+                                  />
+                                </summary>
+                                <p className="mt-2 whitespace-pre-wrap">
+                                  {part.text.trim()}
+                                </p>
+                              </details>
+                            );
+                          }
+                          if (
+                            part.type === "text" ||
+                            part.type === "tool-askUserQuestion" ||
+                            part.type === "tool-proposeExerciseBrief"
+                          ) {
+                            return (
+                              <AssistantPart
+                                hasPendingQuestion={pendingQuestions.length > 0}
+                                key={
+                                  part.type === "text"
+                                    ? part.text
+                                    : part.toolCallId
+                                }
+                                part={part}
+                                pendingSiblingBriefs={getPendingSiblingBriefs(
+                                  part,
+                                  pendingBriefs
+                                )}
+                              />
+                            );
+                          }
+                          return null;
+                        })
                       : null}
                   </MessageScrollerItem>
                 );
@@ -296,7 +308,12 @@ export function RefinementConversation() {
                     className="flex items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
                     role="alert"
                   >
-                    <span>No se pudo continuar: {error.message}</span>
+                    <span>
+                      {APICallError.isInstance(error) &&
+                      error.statusCode === 409
+                        ? "El borrador cambió en otra pestaña. Recarga para continuar."
+                        : "No se pudo completar la revisión. Inténtalo de nuevo."}
+                    </span>
                     <Button
                       disabled={busy || creating}
                       onClick={retryRefinement}

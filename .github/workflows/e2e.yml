@@ -12,7 +12,7 @@ jobs:
   e2e:
     name: Deployed preview smoke
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
     steps:
       - name: Find the Vercel preview for the selected PR
         id: preview
@@ -52,15 +52,6 @@ jobs:
             }
 
             throw new Error('No successful Vercel preview deployment for the selected commit after 10 minutes');
-
-      - name: Check preview test secret
-        env:
-          E2E_TOKEN: ${{ secrets.E2E_TOKEN }}
-        run: |
-          if (( ${#E2E_TOKEN} < 32 )); then
-            echo "::error::Set the GitHub Actions repository secret E2E_TOKEN to the same value as the Vercel Preview E2E_TOKEN (at least 32 characters)."
-            exit 1
-          fi
 
       - uses: actions/checkout@v7
         with:

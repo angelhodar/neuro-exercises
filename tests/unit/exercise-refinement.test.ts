@@ -230,7 +230,7 @@ test("unfinished questions in earlier steps also prevent approval", () => {
   assert.equal(result.canUseBrief, false);
 });
 
-test("a rejected proposal stays visible while its replacement streams", () => {
+test("a rejected proposal stays visible during clarification and revision", () => {
   const rejected: Part = {
     input: { brief },
     output: { accepted: false, feedback: "Aumenta la dificultad" },
@@ -243,10 +243,30 @@ test("a rejected proposal stays visible while its replacement streams", () => {
     toolCallId: "brief-2",
     type: "tool-proposeExerciseBrief",
   };
+  const clarifying = state([
+    assistant([rejected, { type: "step-start" }, question]),
+  ]);
+  assert.equal(clarifying.displayBrief, rejected);
+  assert.equal(clarifying.hasPendingQuestion, true);
+  assert.equal(clarifying.canUseBrief, false);
+
+  const answered: Part = {
+    ...question,
+    output: { selected: ["Diez"] },
+    state: "output-available",
+  };
   const result = getRefinementState({
     creating: false,
     hasError: false,
-    messages: [assistant([rejected, { type: "step-start" }, streaming])],
+    messages: [
+      assistant([
+        rejected,
+        { type: "step-start" },
+        answered,
+        { type: "step-start" },
+        streaming,
+      ]),
+    ],
     status: "streaming",
   });
   assert.equal(result.displayBrief, rejected);
@@ -262,7 +282,13 @@ test("a rejected proposal stays visible while its replacement streams", () => {
     type: "tool-proposeExerciseBrief",
   };
   const finished = state([
-    assistant([rejected, { type: "step-start" }, replacement]),
+    assistant([
+      rejected,
+      { type: "step-start" },
+      answered,
+      { type: "step-start" },
+      replacement,
+    ]),
   ]);
   assert.equal(finished.displayBrief, replacement);
   assert.equal(finished.canUseBrief, true);

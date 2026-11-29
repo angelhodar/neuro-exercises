@@ -4,9 +4,11 @@ Two agents support exercise authoring. Their responsibilities are deliberately s
 
 ## Requirements agent
 
-This agent helps turn an initial idea into an agreed brief. It asks for missing information, proposes a specification, and allows the author to revise it before implementation.
+This agent helps turn an initial idea into an agreed brief. It asks clarifying questions as needed, with no fixed question count, and proposes a specification once the requirements are clear. If the author requests changes before implementation, the agent can ask follow-up questions about that feedback.
 
 Submitted conversations are saved as private drafts so the author can return later. Unsubmitted text is not saved. Saved drafts support continuing the work, not replaying an interrupted live response exactly.
+
+When the model provides a reasoning summary, the author can expand it in the conversation.
 
 ## Implementation agent
 

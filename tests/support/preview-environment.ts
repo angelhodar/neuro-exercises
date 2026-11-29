@@ -1,6 +1,6 @@
 export function previewBaseUrl() {
   if (!process.env.E2E_BASE_URL) {
-    return null;
+    throw new Error("E2E_BASE_URL is required for Playwright tests");
   }
   let url: URL;
   try {

@@ -11,7 +11,7 @@ export default defineConfig({
   overrides: [
     {
       // CLI entry points attach a rejection handler to their top-level task.
-      files: ["scripts/*.ts", "tests/support/run-*.ts"],
+      files: ["scripts/*.ts"],
       rules: { "promise/prefer-await-to-callbacks": "off" },
     },
     {

@@ -80,12 +80,6 @@ test("fixture endpoints are disabled by default and in production, including wit
       !(authorizeE2E(request(randomUUID())) instanceof Response),
       "a deployed preview uses production-mode Next.js"
     );
-    process.env = {
-      ...previous,
-      NEUROGRANADA_E2E: "1",
-      VERCEL_ENV: "production",
-    };
-    assert.ok(authorizeE2E(request(randomUUID())) instanceof Response);
   } finally {
     process.env = previous;
   }

@@ -55,7 +55,7 @@ Verify database isolation, namespace, authentication settings, and service acces
 
 ## Manual PR preview smoke tests
 
-The deployed smoke suite checks authentication, permissions, built-in configuration loading, exercise execution/results, presets, templates, and synthetic patient records. It uses the deployed application without service fakes; live AI authoring, media operations, speech, and remote sandbox provisioning are excluded. PR CI runs lint, type checks, unit tests, and integration tests only. Browser tests run separately and only on manual workflow dispatch; deterministic authoring coverage remains available through local browser tests.
+The deployed smoke suite checks authentication, permissions, built-in configuration loading, runtime redirects, presets, templates, and synthetic patient records. It runs the `general` Playwright project against the deployed application. Automatic PR checks run lint, type checks, unit tests, and integration tests. Select the `exercises` project when you want to test exercise-specific gameplay and results against a preview.
 
 Before running preview tests:
 
@@ -67,7 +67,7 @@ Before running preview tests:
 
 Preview lookup expects deployments recorded by Vercel's GitHub bot, the `Preview` environment label, and a default `*.vercel.app` origin. If your integration uses different labels or custom domains, deliberately adapt those checks. The workflow is not triggered by PR commits or deployment events and does not publish a `preview-smoke` commit status. Remove any previously required `preview-smoke` status from branch protection so it does not block merging.
 
-For an explicitly authorized preview, set `E2E_BASE_URL` and `E2E_TOKEN` in the test runner's environment, then run `pnpm test e2e`. The runner does not start Docker or migrate a remote database. Do not set `NEUROGRANADA_E2E` in a deployment: that flag is only for the locally mocked application.
+For an explicitly authorized preview, set `E2E_BASE_URL` and `E2E_TOKEN` in the test runner's environment, then run `pnpm test:e2e --project=general`. Playwright connects to the deployed preview without starting Docker or migrating a database.
 
 ### Synthetic setup and cleanup
 

@@ -1,6 +1,5 @@
 import { expect } from "@playwright/test";
 import { exerciseDisplayName } from "../fixtures/exercises";
-import { withTestDatabase } from "../support/database";
 import { test } from "../support/fixtures";
 
 const TEMPLATES_URL = /\/dashboard\/templates$/;
@@ -24,7 +23,7 @@ test("save and restore an exercise preset after reload", async ({
   ).toHaveValue("4");
 });
 
-test("a saved template appears in the list and retains its items locally", async ({
+test("a saved template appears in the list with both exercises after reload", async ({
   page,
   professional,
   testRun,
@@ -68,22 +67,4 @@ test("a saved template appears in the list and retains its items locally", async
   await expect(page.getByRole("row").filter({ hasText: title })).toContainText(
     "2 ejercicios"
   );
-
-  if (!process.env.E2E_BASE_URL) {
-    const { rows } = await withTestDatabase((pool) =>
-      pool.query<{ position: number; slug: string; options: string | null }>(
-        `SELECT i.position, e.slug, i.config->>'numOptions' AS options
-         FROM exercise_template_items i
-         JOIN exercise_templates t ON t.id = i.template_id
-         JOIN exercises e ON e.id = i.exercise_id
-         WHERE t.creator_id = $1 AND t.title = $2
-         ORDER BY i.position`,
-        [professional.id, title]
-      )
-    );
-    expect(rows).toEqual([
-      { options: "4", position: 0, slug: "stroop-color-interference" },
-      { options: null, position: 1, slug: "color-sequence" },
-    ]);
-  }
 });

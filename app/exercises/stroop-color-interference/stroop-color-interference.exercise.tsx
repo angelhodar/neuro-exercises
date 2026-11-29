@@ -94,6 +94,7 @@ export function Exercise({ config }: StroopColorInterferenceExerciseProps) {
       <div className="mb-12 flex flex-grow items-center justify-center">
         <h1
           className="text-6xl font-bold md:text-8xl"
+          data-testid="stroop-stimulus"
           style={{ color: question.color.value }}
         >
           {question.word.name}

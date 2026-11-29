@@ -68,7 +68,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
 
       - name: Test deployed preview
-        run: pnpm test e2e
+        run: pnpm test:e2e --project=general
         env:
           E2E_BASE_URL: ${{ steps.preview.outputs.url }}
           E2E_TOKEN: ${{ secrets.E2E_TOKEN }}

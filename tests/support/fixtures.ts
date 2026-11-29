@@ -5,6 +5,17 @@ import { signInUser } from "./sign-in";
 
 type TestRun = Awaited<ReturnType<typeof setupRun>>;
 
+export function exerciseDisplayName(
+  catalog: TestRun["exercises"],
+  slug: string
+) {
+  const exercise = catalog.find((entry) => entry.slug === slug);
+  if (!exercise) {
+    throw new Error(`Missing exercise fixture: ${slug}`);
+  }
+  return exercise.displayName;
+}
+
 export const publicTest = base.extend<{
   testRun: TestRun;
 }>({

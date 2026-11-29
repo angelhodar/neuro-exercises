@@ -11,7 +11,7 @@ test("remote tests require an explicit HTTPS origin and a strong fixture token",
     process.env = previous;
   });
   process.env = { ...previous, E2E_BASE_URL: "", E2E_TOKEN: "" };
-  assert.equal(previewBaseUrl(), null);
+  assert.throws(previewBaseUrl, { message: /E2E_BASE_URL is required/ });
   const valid = {
     ...previous,
     E2E_BASE_URL: "https://preview.example/",

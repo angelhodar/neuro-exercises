@@ -57,17 +57,11 @@ pnpm run fix <changed-paths>
 ## Regression tests
 
 ```bash
-pnpm exec playwright install chromium
-pnpm test unit
-pnpm test integration
-pnpm test e2e
+pnpm test:unit
+pnpm test:integration
 ```
 
-`pnpm test` runs all three suites. Unit and integration tests run without a development database. Browser tests require Docker Compose and start a separate temporary PostgreSQL database, an application server, and a local preview fixture. They never migrate or reset your configured development database. Keep ports 3100 and 3101 available.
-
-The browser suite uses real authentication and persistence, but replaces paid AI, storage, and remote sandbox operations with deterministic local adapters. It verifies application workflows, not the quality of generated exercise code or clinical suitability. Failure reports include browser traces and screenshots; use synthetic data only.
-
-The runner provides `NEUROGRANADA_E2E=1` and an isolated database/environment automatically. Do not set this flag for ordinary development or deployment. Test adapters refuse production mode and non-test database targets. Pass a test file directly to run only that file, for example `pnpm test tests/e2e/auth.spec.ts` or `pnpm test tests/unit/patient-session-form.test.ts`.
+Unit and integration tests run without a development database. `pnpm test:e2e` runs Playwright against a [configured Vercel preview](deployment.md#manual-pr-preview-smoke-tests) using synthetic data. It does not need Docker or a local app server.
 
 Contributor testing conventions are in [the test guide](../tests/README.md).
 

@@ -25,33 +25,5 @@ jobs:
 
       - run: pnpm run check
       - run: pnpm run ts-check
-      - run: pnpm test unit
-      - run: pnpm test integration
-
-  browser:
-    name: Local browser workflows
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - uses: pnpm/setup@v3
-        with:
-          node-version-file: .nvmrc
-          cache: true
-          save-cache: false
-          require-lockfile: true
-
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test e2e
-
-      - uses: actions/upload-artifact@v7
-        if: ${{ failure() }}
-        with:
-          name: local-browser-report
-          path: |
-            playwright-report/
-            test-results/
-          retention-days: 7
+      - run: pnpm test:unit
+      - run: pnpm test:integration

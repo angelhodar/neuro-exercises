@@ -19,7 +19,9 @@
     "sandbox:reset-references": "tsx scripts/reset-sandbox-references.ts",
     "sandbox:snapshot": "tsx scripts/sandbox.ts",
     "start": "next start",
-    "test": "tsx tests/support/run-tests.ts",
+    "test:e2e": "playwright test",
+    "test:integration": "node --import tsx --test \"tests/integration/**/*.test.ts\"",
+    "test:unit": "node --import tsx --test \"tests/unit/**/*.test.ts\"",
     "ts-check": "tsc --noEmit --pretty"
   },
   "dependencies": {

@@ -28,7 +28,23 @@ export const auth = betterAuth({
   plugins: [
     organization({
       invitationExpiresIn: 7 * 24 * 60 * 60,
+      organizationHooks: {
+        beforeCreateOrganization: ({ user }) =>
+          Promise.resolve({ data: { creatorId: user.id } }),
+      },
       requireEmailVerificationOnInvitation: true,
+      schema: {
+        organization: {
+          additionalFields: {
+            creatorId: {
+              input: false,
+              required: false,
+              returned: false,
+              type: "string",
+            },
+          },
+        },
+      },
     }),
     admin(),
     nextCookies(),

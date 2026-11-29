@@ -8,7 +8,7 @@ import { drizzle } from "drizzle-orm/pglite";
 import { DELETE } from "../../app/api/e2e/cleanup/route";
 import { POST } from "../../app/api/e2e/setup/route";
 import { authorizeE2E } from "../../lib/e2e/access";
-import { e2eIdentities, smokeExerciseSlugs } from "../../lib/e2e/fixtures";
+import { e2eIdentities } from "../../lib/e2e/fixtures";
 
 const token = "isolated-e2e-endpoint-token-at-least-32-characters";
 const namespace = "preview-endpoint-tests";
@@ -37,13 +37,6 @@ before(async () => {
   for (const file of files) {
     // oxlint-disable-next-line no-await-in-loop -- Apply migrations in order to isolated PostgreSQL.
     await postgres.exec(await readFile(`drizzle/${file}`, "utf-8"));
-  }
-  for (const slug of smokeExerciseSlugs) {
-    // oxlint-disable-next-line no-await-in-loop -- Seed a fixed catalog sequentially.
-    await postgres.query(
-      "INSERT INTO exercises (slug, display_name) VALUES ($1, $1)",
-      [slug]
-    );
   }
   const { db } = await import("../../lib/db");
   mock.method(
@@ -111,24 +104,13 @@ test("authentication and strict run validation happen before fixture writes", as
   assert.equal((await postgres.query("SELECT id FROM users")).rows.length, 0);
 });
 
-test("setup creates login credentials for two ordinary synthetic users and retries never overwrite them", async () => {
+test("setup works with an empty catalog and retries never overwrite synthetic credentials", async () => {
   const runId = randomUUID();
   const identities = e2eIdentities(runId, namespace, token);
   const response = await POST(request(runId));
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "no-store");
-  const body: unknown = await response.json();
-  assert.ok(
-    body &&
-      typeof body === "object" &&
-      "professional" in body &&
-      "stranger" in body &&
-      "exercises" in body
-  );
-  assert.deepEqual(body.professional, identities.professional);
-  assert.deepEqual(body.stranger, identities.stranger);
-  assert.ok(Array.isArray(body.exercises));
-  assert.equal(body.exercises.length, smokeExerciseSlugs.length);
+  assert.deepEqual(await response.json(), { ...identities, runId });
   const credentials = await postgres.query<{ password: string; role: string }>(
     "SELECT a.password, u.role FROM accounts a JOIN users u ON u.id = a.user_id WHERE u.id = $1",
     [identities.professional.id]
@@ -203,6 +185,17 @@ test("cleanup removes only the selected run's owned records and is idempotent", 
   await postgres.exec(
     "INSERT INTO users (id, email, name, role) VALUES ('human', 'e2e-human@example.invalid', 'Human', 'user')"
   );
+  await postgres.exec(
+    "INSERT INTO exercises (slug, display_name) VALUES ('shared-exercise', 'Shared exercise')"
+  );
+  await postgres.query(
+    "INSERT INTO organizations (id, slug, name, creator_id) VALUES ('first-org', 'first-org', 'First org', $1), ('second-org', 'second-org', 'Second org', $2), ('shared-org', 'shared-org', 'Shared org', 'human'), ('legacy-org', 'legacy-org', 'Legacy org', NULL)",
+    [firstUser.id, secondUser.id]
+  );
+  await postgres.query(
+    "INSERT INTO members (id, organization_id, user_id, role) VALUES ('first-membership', 'first-org', $1, 'owner'), ('shared-membership', 'shared-org', $1, 'member')",
+    [firstUser.id]
+  );
   await postgres.query(
     "INSERT INTO patients (creator_id, first_name, last_name) VALUES ($1, 'Synthetic', 'First'), ($2, 'Synthetic', 'Second'), ('human', 'Human', 'Patient')",
     [firstUser.id, secondUser.id]
@@ -249,10 +242,14 @@ test("cleanup removes only the selected run's owned records and is idempotent", 
       .length,
     0
   );
-  assert.equal(
-    (await postgres.query("SELECT id FROM exercises")).rows.length,
-    smokeExerciseSlugs.length
+  assert.deepEqual((await postgres.query("SELECT slug FROM exercises")).rows, [
+    { slug: "shared-exercise" },
+  ]);
+  assert.deepEqual(
+    (await postgres.query("SELECT id FROM organizations ORDER BY id")).rows,
+    [{ id: "legacy-org" }, { id: "second-org" }, { id: "shared-org" }]
   );
+  assert.equal((await postgres.query("SELECT id FROM members")).rows.length, 0);
   assert.equal((await DELETE(request(first))).status, 200);
   await DELETE(request(second));
 });
@@ -275,13 +272,17 @@ test("a different namespace cannot clean copied test identities", async () => {
   }
 });
 
-test("cleanup rolls back exercise deletion when deleting an account fails", async () => {
+test("cleanup rolls back exercise and organization deletions when deleting an account fails", async () => {
   const runId = randomUUID();
   await POST(request(runId));
   const { id } = e2eIdentities(runId, namespace, token).professional;
   const slug = `rollback-${runId}`;
   await postgres.query(
     "INSERT INTO exercises (slug, display_name, creator_id) VALUES ($1, 'Rollback fixture', $2)",
+    [slug, id]
+  );
+  await postgres.query(
+    "INSERT INTO organizations (id, slug, name, creator_id) VALUES ($1, $1, 'Rollback fixture', $2)",
     [slug, id]
   );
   await postgres.exec(
@@ -292,6 +293,14 @@ test("cleanup rolls back exercise deletion when deleting an account fails", asyn
     assert.equal(
       (await postgres.query("SELECT id FROM exercises WHERE slug = $1", [slug]))
         .rows.length,
+      1
+    );
+    assert.equal(
+      (
+        await postgres.query("SELECT id FROM organizations WHERE id = $1", [
+          slug,
+        ])
+      ).rows.length,
       1
     );
     assert.equal(

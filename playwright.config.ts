@@ -5,9 +5,7 @@ import {
 } from "./tests/support/preview-environment";
 
 export default defineConfig({
-  expect: { timeout: 15_000 },
   forbidOnly: Boolean(process.env.CI),
-  fullyParallel: false,
   projects: [
     {
       name: "general",
@@ -26,8 +24,6 @@ export default defineConfig({
     ["html", { open: "never" }],
   ],
   retries: process.env.CI ? 1 : 0,
-  respectGitIgnore: true,
-  timeout: 60_000,
   use: {
     ...devices["Desktop Chrome"],
     baseURL: previewBaseUrl(),
@@ -36,5 +32,4 @@ export default defineConfig({
     // Deployment bypass credentials must not be retained in browser traces.
     trace: "off",
   },
-  workers: 1,
 });

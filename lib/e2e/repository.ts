@@ -1,8 +1,8 @@
 import { hashPassword } from "better-auth/crypto";
 import { inArray, sql } from "drizzle-orm";
 import { db } from "../db";
-import { exercises, users } from "../db/schema";
-import { e2eIdentities, smokeExerciseSlugs } from "./fixtures";
+import { users } from "../db/schema";
+import { e2eIdentities } from "./fixtures";
 
 export async function setupE2ERun(
   runId: string,
@@ -11,15 +11,6 @@ export async function setupE2ERun(
 ) {
   const identities = e2eIdentities(runId, namespace, token);
   const { professional, stranger } = identities;
-  const catalog = await db
-    .select({ displayName: exercises.displayName, slug: exercises.slug })
-    .from(exercises)
-    .where(inArray(exercises.slug, [...smokeExerciseSlugs]));
-  if (catalog.length !== smokeExerciseSlugs.length) {
-    throw new Error(
-      "Register the built-in smoke exercises in the preview catalog before testing"
-    );
-  }
   const [professionalHash, strangerHash] = await Promise.all([
     hashPassword(professional.password),
     hashPassword(stranger.password),
@@ -57,7 +48,7 @@ export async function setupE2ERun(
       "Synthetic account identity changed; refusing to overwrite it"
     );
   }
-  return { ...identities, exercises: catalog, runId };
+  return { ...identities, runId };
 }
 
 export async function cleanupE2ERun(
@@ -67,8 +58,8 @@ export async function cleanupE2ERun(
 ) {
   const { professional, stranger } = e2eIdentities(runId, namespace, token);
   // Never accept arbitrary IDs, email prefixes, or table names from a caller.
-  // Remove owned exercise metadata before users (its creator FK is SET NULL);
-  // the remaining smoke records are removed by their ownership cascades.
+  // Remove owned exercises and organizations before users (their creator
+  // foreign keys are SET NULL). Dependent rows follow their normal cascades.
   await db.execute(sql`
     WITH owned AS MATERIALIZED (
       SELECT id FROM users WHERE role = 'user' AND (
@@ -77,8 +68,11 @@ export async function cleanupE2ERun(
       ) FOR UPDATE
     ), removed_exercises AS (
       DELETE FROM exercises WHERE creator_id IN (SELECT id FROM owned) RETURNING id
+    ), removed_organizations AS (
+      DELETE FROM organizations WHERE creator_id IN (SELECT id FROM owned) RETURNING id
     )
     DELETE FROM users WHERE id IN (SELECT id FROM owned)
       AND (SELECT count(*) FROM removed_exercises) >= 0
+      AND (SELECT count(*) FROM removed_organizations) >= 0
   `);
 }

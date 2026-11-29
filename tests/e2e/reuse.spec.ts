@@ -1,14 +1,16 @@
 import { expect } from "@playwright/test";
-import { exerciseDisplayName, test } from "../support/fixtures";
+import { test } from "../support/fixtures";
 
 const TEMPLATES_URL = /\/dashboard\/templates$/;
+const CONFIG_PATH = "/exercises/color-sequence/config";
+const TRIAL_COUNT_LABEL = "Número de ensayos";
 
 test("save and restore an exercise preset after reload", async ({
   page,
   professional,
 }) => {
-  await page.goto("/exercises/stroop-color-interference/config");
-  await page.getByLabel("Número de opciones", { exact: true }).fill("4");
+  await page.goto(CONFIG_PATH);
+  await page.getByLabel(TRIAL_COUNT_LABEL, { exact: true }).fill("4");
   await page.getByRole("button", { name: "Guardar actual" }).click();
   const name = `Preset ${professional.id}`;
   await page.getByPlaceholder("Nombre del preset").fill(name);
@@ -17,45 +19,45 @@ test("save and restore an exercise preset after reload", async ({
   await page.reload();
   await page.getByPlaceholder("Buscar configuración...").fill(name);
   await page.getByRole("option", { exact: true, name }).click();
-  await expect(
-    page.getByLabel("Número de opciones", { exact: true })
-  ).toHaveValue("4");
+  await expect(page.getByLabel(TRIAL_COUNT_LABEL, { exact: true })).toHaveValue(
+    "4"
+  );
 });
 
-test("a saved template appears in the list with both exercises after reload", async ({
+test("a saved template appears in the list with its exercise after reload", async ({
   page,
   professional,
-  testRun,
 }) => {
+  await page.goto(CONFIG_PATH);
+  const exerciseName = await page
+    .locator('[data-slot="card-title"]')
+    .textContent();
+  if (!exerciseName) {
+    throw new Error("The reference exercise is missing a display name");
+  }
   await page.goto("/dashboard/templates/create");
   const title = `Plantilla ${professional.id}`;
   await page.getByLabel("Título de la plantilla", { exact: true }).fill(title);
   await page
     .getByLabel("Descripción", { exact: true })
     .fill("Plantilla sintética de prueba");
-  for (const slug of ["stroop-color-interference", "color-sequence"]) {
-    // oxlint-disable-next-line no-await-in-loop -- Add each exercise in order through the UI.
-    await page
-      .getByRole("button", { exact: true, name: "Añadir ejercicio" })
-      .click();
-    // oxlint-disable-next-line no-await-in-loop -- Fill the search after opening the picker.
-    await page
-      .getByRole("dialog")
-      .getByPlaceholder("Buscar ejercicio...")
-      .fill(exerciseDisplayName(testRun.exercises, slug));
-    // oxlint-disable-next-line no-await-in-loop -- Finish selecting before opening the next picker.
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { exact: true, name: "Añadir" })
-      .click();
-  }
+  await page
+    .getByRole("button", { exact: true, name: "Añadir ejercicio" })
+    .click();
+  const picker = page.getByRole("dialog");
+  await picker.getByPlaceholder("Buscar ejercicio...").fill(exerciseName);
+  await picker
+    .locator('[data-slot="exercise-card"]')
+    .filter({ has: page.getByText(exerciseName, { exact: true }) })
+    .getByRole("button", { exact: true, name: "Añadir" })
+    .click();
   await page
     .getByRole("button", { exact: true, name: "Configurar" })
     .first()
     .click();
   await page
     .getByRole("dialog")
-    .getByLabel("Número de opciones", { exact: true })
+    .getByLabel(TRIAL_COUNT_LABEL, { exact: true })
     .fill("4");
   await page.keyboard.press("Escape");
   await page
@@ -64,6 +66,6 @@ test("a saved template appears in the list with both exercises after reload", as
   await expect(page).toHaveURL(TEMPLATES_URL);
   await page.reload();
   await expect(page.getByRole("row").filter({ hasText: title })).toContainText(
-    "2 ejercicios"
+    "1 ejercicios"
   );
 });

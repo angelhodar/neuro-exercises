@@ -18,12 +18,6 @@ export async function POST(request: Request) {
       await setupE2ERun(runId, access.namespace, access.token)
     );
   } catch {
-    return e2eResponse(
-      {
-        error:
-          "Could not prepare test fixtures; check preview catalog and account identities",
-      },
-      409
-    );
+    return e2eResponse({ error: "Could not prepare test fixtures" }, 409);
   }
 }

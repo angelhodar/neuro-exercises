@@ -17,16 +17,17 @@ function detectGitBranch(): string | null {
   }
 }
 
-const BRANCH =
+const SOURCE_REVISION =
   process.env.SANDBOX_BRANCH ??
-  process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ??
+  process.env.VERCEL_GIT_COMMIT_SHA ??
   detectGitBranch() ??
   "main";
 const LEADING_DOT_SLASH = /^\.\//;
 export const SANDBOX_PROJECT_DIR = "/vercel/neuro-exercises";
 
 export function getBaseSandboxName() {
-  const revision = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ?? BRANCH;
+  const revision =
+    process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ?? SOURCE_REVISION;
   return `exercise-base-${revision}`.replaceAll(/[^a-zA-Z0-9_-]/g, "-");
 }
 
@@ -74,7 +75,7 @@ export async function createSnapshot(
       name: getBaseSandboxName(),
       persistent: true,
       ports: [3000],
-      source: { revision: BRANCH, type: "git", url: REPO_URL },
+      source: { revision: SOURCE_REVISION, type: "git", url: REPO_URL },
       timeout: 600_000,
     });
     console.log(`Sandbox created: ${sandbox.name}`);

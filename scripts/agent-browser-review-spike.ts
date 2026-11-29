@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import type {
   AgentBrowserMcpClient,
@@ -5,19 +6,43 @@ import type {
 } from "@agent-browser/sandbox/vercel";
 import { Sandbox } from "@vercel/sandbox";
 import { z } from "zod";
+import { formatExerciseBrief } from "../lib/ai/refinement/format-brief";
 import { SANDBOX_PROJECT_DIR } from "../lib/sandbox";
 import {
   AGENT_BROWSER_IMAGE,
   installAgentBrowser,
 } from "./agent-browser-sandbox";
 import {
+  wordCategoryBrief,
+  wordCategoryReviewScenario,
+} from "./fixtures/word-category/brief";
+import {
+  COLOR_SEQUENCE_BRIEF,
   getReviewCredential,
   preparePiReviewer,
-  reviewColorSequenceWithPi,
+  reviewExerciseWithPi,
 } from "./pi-browser-review";
 
-const EXERCISE_PATH = "/exercises/color-sequence";
-const EXERCISE_SOURCE = `${SANDBOX_PROJECT_DIR}/app${EXERCISE_PATH}/color-sequence.exercise.tsx`;
+const COLOR_SEQUENCE = {
+  description: "Ejercicio sintético para la revisión automática",
+  displayName: "Secuencia de Colores",
+  slug: "color-sequence",
+};
+const WORD_CATEGORY = {
+  description: "Elige la categoría a la que pertenece cada palabra.",
+  displayName: "Clasificación de palabras",
+  slug: "word-category",
+};
+const WORD_CATEGORY_FILES = [
+  "word-category.config.tsx",
+  "word-category.exercise.tsx",
+  "word-category.results.tsx",
+  "word-category.schema.ts",
+];
+const WORD_CATEGORY_FIXTURE = new URL(
+  "fixtures/word-category/",
+  import.meta.url
+);
 const DEV_LOG = "/tmp/exercise-review-next.log";
 const SNAPSHOT_ID = /^snap_[a-zA-Z0-9]+$/;
 const CELL_LABEL = /^Celda [12]$/;
@@ -28,7 +53,10 @@ const mcpResponse = z.object({
   response: z.object({ data: z.record(z.string(), z.unknown()).optional() }),
 });
 
-async function preparePreview(preview: Sandbox) {
+async function preparePreview(
+  preview: Sandbox,
+  fixture: typeof COLOR_SEQUENCE
+) {
   // This spike exposes a public Sandbox port and only serves a synthetic fixture.
   const checked = await preview.runCommand({
     args: [
@@ -50,12 +78,18 @@ async function preparePreview(preview: Sandbox) {
   }
   console.log(`Preview source and Node:\n${(await checked.stdout()).trim()}`);
 
-  const exercise = {
-    description: "Ejercicio sintético para la revisión automática",
-    displayName: "Secuencia de Colores",
-    id: 1,
-    slug: "color-sequence",
-  };
+  if (fixture.slug === WORD_CATEGORY.slug) {
+    const files = await Promise.all(
+      WORD_CATEGORY_FILES.map(async (name) => ({
+        content: await readFile(new URL(name, WORD_CATEGORY_FIXTURE)),
+        path: `${SANDBOX_PROJECT_DIR}/app/exercises/${fixture.slug}/${name}`,
+      }))
+    );
+    await preview.writeFiles(files);
+    await checkFixture(preview, fixture.slug);
+  }
+
+  const exercise = { ...fixture, id: 1 };
   const encodedExercise = Buffer.from(JSON.stringify(exercise)).toString(
     "base64"
   );
@@ -195,7 +229,7 @@ async function playColorSequence(
     const resultsUrl = new URL(z.string().parse(location?.url));
     if (
       resultsUrl.origin !== url.origin ||
-      resultsUrl.pathname !== `${EXERCISE_PATH}/results`
+      resultsUrl.pathname !== `/exercises/${COLOR_SEQUENCE.slug}/results`
     ) {
       throw new Error("The browser did not reach the exercise results route");
     }
@@ -215,57 +249,67 @@ async function playColorSequence(
   }
 }
 
-async function invertFixtureScoring(preview: Sandbox) {
-  const source = (
-    await preview.readFileToBuffer({ path: EXERCISE_SOURCE })
-  )?.toString("utf-8");
-  const correctField = "        isCorrect,";
+async function breakFixtureScoring(preview: Sandbox, slug: string) {
+  const path = `${SANDBOX_PROJECT_DIR}/app/exercises/${slug}/${slug}.exercise.tsx`;
+  const source = (await preview.readFileToBuffer({ path }))?.toString("utf-8");
+  const [correctField, brokenField] =
+    slug === WORD_CATEGORY.slug
+      ? ["isCorrect: category === item.category,", "isCorrect: false,"]
+      : ["        isCorrect,", "        isCorrect: !isCorrect,"];
   if (!source || source.split(correctField).length !== 2) {
     throw new Error(
-      "The base snapshot does not contain the expected Color Sequence fixture"
+      `The preview does not contain the expected scoring logic for ${slug}`
     );
   }
   await preview.writeFiles([
     {
-      content: Buffer.from(
-        source.replace(correctField, "        isCorrect: !isCorrect,")
-      ),
-      path: EXERCISE_SOURCE,
+      content: Buffer.from(source.replace(correctField, brokenField)),
+      path,
     },
   ]);
 }
 
-async function checkFixture(preview: Sandbox) {
+async function checkFixture(preview: Sandbox, slug: string) {
   const common = { cmd: "pnpm", cwd: SANDBOX_PROJECT_DIR };
   const [types, lint] = await Promise.all([
     preview.runCommand({ ...common, args: ["run", "ts-check"] }),
     preview.runCommand({
       ...common,
-      args: ["run", "check", `app${EXERCISE_PATH}`],
+      args: ["run", "check", `app/exercises/${slug}`],
     }),
   ]);
   if (types.exitCode !== 0 || lint.exitCode !== 0) {
     throw new Error(
-      `Scoring fixture did not pass static validation:\n${(await types.output("both")).slice(-2000)}\n${(await lint.output("both")).slice(-2000)}`
+      `Fixture ${slug} did not pass static validation:\n${(await types.output("both")).slice(-2000)}\n${(await lint.output("both")).slice(-2000)}`
     );
   }
-  console.log("Scoring fixture passed type and lint checks");
+  console.log(`Fixture ${slug} passed type and lint checks`);
 }
 
 async function runPiExperiment(
   preview: Sandbox,
   browser: Sandbox,
   url: URL,
-  credential: string
+  credential: string,
+  slug: string
 ) {
+  const isWordCategory = slug === WORD_CATEGORY.slug;
+  const brief = isWordCategory
+    ? `${formatExerciseBrief(wordCategoryBrief)}\n${wordCategoryReviewScenario}`
+    : COLOR_SEQUENCE_BRIEF;
   await preparePiReviewer(browser, url, credential);
   console.log("Pinned Pi installed in the browser VM");
-  const resultsPath = `${EXERCISE_PATH}/results`;
-  const baseline = await reviewColorSequenceWithPi(browser, url, resultsPath);
+  const resultsPath = `/exercises/${slug}/results`;
+  const baseline = await reviewExerciseWithPi(browser, url, resultsPath, brief);
   console.log("Baseline report:", JSON.stringify(baseline, null, 2));
-  await invertFixtureScoring(preview);
-  await checkFixture(preview);
-  const regression = await reviewColorSequenceWithPi(browser, url, resultsPath);
+  await breakFixtureScoring(preview, slug);
+  await checkFixture(preview, slug);
+  const regression = await reviewExerciseWithPi(
+    browser,
+    url,
+    resultsPath,
+    brief
+  );
   console.log(
     "Scoring regression report:",
     JSON.stringify(regression, null, 2)
@@ -274,11 +318,11 @@ async function runPiExperiment(
     baseline.configuration.status !== "pass" ||
     baseline.playback.status !== "pass" ||
     baseline.scoring.status !== "pass" ||
-    baseline.scoring.score !== "1/1" ||
+    baseline.scoring.score !== (isWordCategory ? "1/2" : "1/1") ||
     regression.configuration.status !== "pass" ||
     regression.playback.status !== "pass" ||
     regression.scoring.status !== "fail" ||
-    regression.scoring.score !== "0/1"
+    regression.scoring.score !== (isWordCategory ? "0/2" : "0/1")
   ) {
     throw new Error(
       "Pi did not verify the expected difference between the fixtures"
@@ -286,25 +330,33 @@ async function runPiExperiment(
   }
 }
 
+async function removeReviewSandbox(sandbox: Sandbox) {
+  await sandbox.stop();
+  await sandbox.delete();
+  console.log(`Stopped and removed ${sandbox.name}`);
+}
+
 async function main() {
   const [snapshotId, mode, ...rest] = process.argv.slice(2);
   if (
     !(snapshotId && SNAPSHOT_ID.test(snapshotId)) ||
-    (mode !== undefined && mode !== "--pi") ||
+    (mode !== undefined && mode !== "--pi" && mode !== "--pi-word-category") ||
     rest.length > 0
   ) {
     throw new Error(
-      "Usage: pnpm exec tsx scripts/agent-browser-review-spike.ts <snap_ID> [--pi]"
+      "Usage: pnpm exec tsx scripts/agent-browser-review-spike.ts <snap_ID> [--pi | --pi-word-category]"
     );
   }
   const browserSnapshotId = process.env.AGENT_BROWSER_SNAPSHOT_ID;
   if (browserSnapshotId !== undefined && !SNAPSHOT_ID.test(browserSnapshotId)) {
     throw new Error("AGENT_BROWSER_SNAPSHOT_ID must be a Sandbox snapshot ID");
   }
-  if (mode === "--pi" && !browserSnapshotId) {
+  if (mode && !browserSnapshotId) {
     throw new Error("The Pi experiment requires AGENT_BROWSER_SNAPSHOT_ID");
   }
-  const credential = mode === "--pi" ? getReviewCredential() : undefined;
+  const credential = mode ? await getReviewCredential() : undefined;
+  const fixture =
+    mode === "--pi-word-category" ? WORD_CATEGORY : COLOR_SEQUENCE;
   const { startAgentBrowserMcp } =
     await import("@agent-browser/sandbox/vercel");
   const suffix = crypto.randomUUID().slice(0, 8);
@@ -321,8 +373,11 @@ async function main() {
   console.log(`Restored ${snapshotId} into ${preview.name}`);
   try {
     const startedAt = performance.now();
-    const url = new URL(`${EXERCISE_PATH}/config`, preview.domain(3000));
-    await preparePreview(preview);
+    const url = new URL(
+      `/exercises/${fixture.slug}/config`,
+      preview.domain(3000)
+    );
+    await preparePreview(preview, fixture);
     await waitForPreview(preview, url);
     console.log(
       `Preview ready in ${Math.round(performance.now() - startedAt)} ms`
@@ -355,7 +410,7 @@ async function main() {
         await browser.update({ networkPolicy });
       }
       if (credential) {
-        await runPiExperiment(preview, browser, url, credential);
+        await runPiExperiment(preview, browser, url, credential, fixture.slug);
         return;
       }
       const stdinHost: VercelSandboxStdinHost = {
@@ -378,8 +433,8 @@ async function main() {
             `Expected 1/1 after replaying the sequence; got ${baseline.score}`
           );
         }
-        await invertFixtureScoring(preview);
-        await checkFixture(preview);
+        await breakFixtureScoring(preview, fixture.slug);
+        await checkFixture(preview, fixture.slug);
         const regression = await playColorSequence(mcp, url, "broken-scoring");
         console.log("Scoring regression:", regression);
         if (regression.score !== "0/1") {
@@ -391,12 +446,10 @@ async function main() {
         await mcp.close();
       }
     } finally {
-      await browser.stop();
-      console.log(`Stopped ${browser.name}`);
+      await removeReviewSandbox(browser);
     }
   } finally {
-    await preview.stop();
-    console.log(`Stopped ${preview.name}`);
+    await removeReviewSandbox(preview);
   }
 }
 

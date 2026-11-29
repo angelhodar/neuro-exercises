@@ -17,6 +17,12 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  // The review route copies this source file into the Node 26 browser sandbox.
+  outputFileTracingIncludes: {
+    "/api/functional-reviews/*": [
+      "./lib/ai/functional-review/sandbox/browser-mcp.ts",
+    ],
+  },
   reactCompiler: true,
   // Turbopack cannot bundle the Pi harness's QuickJS WASI dependency.
   serverExternalPackages: ["@ai-sdk/harness-pi"],

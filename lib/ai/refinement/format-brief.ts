@@ -1,5 +1,7 @@
 import type { ExerciseBrief } from "@/lib/schemas/exercise-refinement";
 
+export const APPROVED_BRIEF_HEADING = "# Especificación acordada del ejercicio";
+
 function list(items: string[]) {
   return items.length > 0
     ? items.map((item) => `- ${item}`).join("\n")
@@ -7,7 +9,7 @@ function list(items: string[]) {
 }
 
 export function formatExerciseBrief(brief: ExerciseBrief) {
-  return `# Especificación acordada del ejercicio
+  return `${APPROVED_BRIEF_HEADING}
 
 Resumen acordado: ${brief.summary}
 

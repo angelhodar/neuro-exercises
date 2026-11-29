@@ -3,6 +3,7 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { Loader2, MessageSquare } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { parseAsInteger, useQueryState } from "nuqs";
 import { useEffect, useRef } from "react";
 import Markdown from "react-markdown";
@@ -83,6 +84,7 @@ export function Chat({
   autoStart,
 }: ChatProps) {
   const { initializeLatestPreview } = useSandbox();
+  const router = useRouter();
   const [, setGen] = useQueryState("gen", parseAsInteger);
   const hasAutoStarted = useRef(false);
 
@@ -96,6 +98,7 @@ export function Chat({
       if (isAbort || isDisconnect || isError) {
         return;
       }
+      router.refresh();
       void initializeLatestPreview();
     },
     transport: new DefaultChatTransport({

@@ -30,34 +30,18 @@ Generated code remains untrusted. Isolated execution helps protect the applicati
 
 ## Functional review
 
-An operator-run experiment tests whether an agent can play a synthetic exercise in a browser and report functional problems. Automatic reviews of generated drafts are not integrated into authoring. Functional findings are advisory and do not establish clinical suitability.
+To review a saved version, select it in the exercise editor and choose **Revisión funcional → Ejecutar revisión funcional**. The reviewer tries the exercise in a browser and compares what happens with the agreed brief and any changes saved through that version. The report records its observations, how to reproduce them, and screenshots when useful.
+
+Anyone with the temporary preview URL can open it while the preview is running. Reports and screenshots are available only to users who can edit the exercise. Reviews are advisory and do not establish clinical suitability or approve publication.
+
+To enable reviews, apply the database migrations and follow the [preview and evidence storage setup](environment-variables.md#remote-workspaces-and-previews).
 
 ### Browser review smoke test
 
-The developer smoke test plays a synthetic exercise in a disposable preview and checks that the browser can detect a scoring regression. Run it from the linked Vercel project. Build the browser snapshot separately from the exercise base snapshot:
+From the linked Vercel project, run the smoke test with an exercise base snapshot to check whether the browser detects a scoring regression in a synthetic exercise:
 
 ```bash
-pnpm exec tsx scripts/create-agent-browser-snapshot.ts
+vercel env run -- pnpm exec tsx scripts/agent-browser-review-spike.ts snap_exercise_base
 ```
 
-Use the printed `AGENT_BROWSER_SNAPSHOT_ID` for the browser, and pass an exercise base snapshot ID as the argument:
-
-```bash
-AGENT_BROWSER_SNAPSHOT_ID=snap_browser \
-  pnpm exec tsx scripts/agent-browser-review-spike.ts snap_exercise_base
-```
-
-The browser snapshot expires after 30 days. Rebuild it after a browser dependency update or before expiry. The smoke test can also run with `AGENT_BROWSER_SNAPSHOT_ID` unset, which installs the browser from scratch. The preview URL is publicly reachable while the test runs; use only the synthetic fixture.
-
-### Headless Pi experiment
-
-Use `--pi` to give Pi the same brief for the original and modified fixtures. Pi runs inside the browser VM and uses a local agent-browser MCP server with a limited set of browser actions. Each run starts a fresh browser session on the assigned preview. The script prints the validated JSON reports and checks their scores against the results shown by the preview.
-
-From the linked Vercel project, run:
-
-```bash
-AGENT_BROWSER_SNAPSHOT_ID=snap_browser \
-  vercel env run -- pnpm exec tsx scripts/agent-browser-review-spike.ts snap_exercise_base --pi
-```
-
-This mode requires a browser snapshot and uses metered AI Gateway inference. The launcher uses `AI_GATEWAY_API_KEY` or the project `VERCEL_OIDC_TOKEN` and brokers it through the browser VM's egress policy. Pi gets a placeholder rather than the credential itself. The experiment only uses the synthetic Color Sequence fixture.
+Add `--pi` or `--pi-word-category` to run an agent review of the corresponding fixture. These modes require `AGENT_BROWSER_SNAPSHOT_ID` and use metered AI Gateway inference. The smoke test uses temporary public previews and does not need the app database.

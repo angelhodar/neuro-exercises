@@ -14,6 +14,8 @@ The original file lives in object storage; the database keeps its metadata and r
 
 Current media storage uses public URLs. Application login does not make an existing public URL private, and recording an author does not imply a complete organization-sharing or licensing policy.
 
+Functional review screenshots use a separate private store. The application serves them only to people who can edit the exercise associated with the reviewed checkpoint.
+
 Some supporting assets—such as exercise images, instructions, or saved code checkpoints—use the same storage service without being ordinary library entries.
 
 ## Deletion

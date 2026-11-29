@@ -28,9 +28,9 @@ Each independent database/environment needs a unique stable `SANDBOX_NAMESPACE`.
 
 Generated code remains untrusted. Isolated execution helps protect the application host, but prompt instructions are not a hard permission boundary, and shared service credentials still need careful handling.
 
-## Future reviewer
+## Functional review
 
-The intended third agent would run an exercise in a browser and report functional problems alongside human review. It is **not implemented yet**. Even once available, functional checking should remain distinct from clinical approval.
+An operator-run experiment tests whether an agent can play a synthetic exercise in a browser and report functional problems. Automatic reviews of generated drafts are not integrated into authoring. Functional findings are advisory and do not establish clinical suitability.
 
 ### Browser review smoke test
 
@@ -48,3 +48,16 @@ AGENT_BROWSER_SNAPSHOT_ID=snap_browser \
 ```
 
 The browser snapshot expires after 30 days. Rebuild it after a browser dependency update or before expiry. The smoke test can also run with `AGENT_BROWSER_SNAPSHOT_ID` unset, which installs the browser from scratch. The preview URL is publicly reachable while the test runs; use only the synthetic fixture.
+
+### Headless Pi experiment
+
+Use `--pi` to give Pi the same brief for the original and modified fixtures. Pi runs inside the browser VM and uses a local agent-browser MCP server with a limited set of browser actions. Each run starts a fresh browser session on the assigned preview. The script prints the validated JSON reports and checks their scores against the results shown by the preview.
+
+From the linked Vercel project, run:
+
+```bash
+AGENT_BROWSER_SNAPSHOT_ID=snap_browser \
+  vercel env run -- pnpm exec tsx scripts/agent-browser-review-spike.ts snap_exercise_base --pi
+```
+
+This mode requires a browser snapshot and uses metered AI Gateway inference. The launcher uses `AI_GATEWAY_API_KEY` or the project `VERCEL_OIDC_TOKEN` and brokers it through the browser VM's egress policy. Pi gets a placeholder rather than the credential itself. The experiment only uses the synthetic Color Sequence fixture.

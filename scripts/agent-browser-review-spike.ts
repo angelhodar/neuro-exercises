@@ -10,6 +10,11 @@ import {
   AGENT_BROWSER_IMAGE,
   installAgentBrowser,
 } from "./agent-browser-sandbox";
+import {
+  getReviewCredential,
+  preparePiReviewer,
+  reviewColorSequenceWithPi,
+} from "./pi-browser-review";
 
 const EXERCISE_PATH = "/exercises/color-sequence";
 const EXERCISE_SOURCE = `${SANDBOX_PROJECT_DIR}/app${EXERCISE_PATH}/color-sequence.exercise.tsx`;
@@ -247,20 +252,59 @@ async function checkFixture(preview: Sandbox) {
   console.log("Scoring fixture passed type and lint checks");
 }
 
-async function main() {
-  const [snapshotId] = process.argv.slice(2);
+async function runPiExperiment(
+  preview: Sandbox,
+  browser: Sandbox,
+  url: URL,
+  credential: string
+) {
+  await preparePiReviewer(browser, url, credential);
+  console.log("Pinned Pi installed in the browser VM");
+  const resultsPath = `${EXERCISE_PATH}/results`;
+  const baseline = await reviewColorSequenceWithPi(browser, url, resultsPath);
+  console.log("Baseline report:", JSON.stringify(baseline, null, 2));
+  await invertFixtureScoring(preview);
+  await checkFixture(preview);
+  const regression = await reviewColorSequenceWithPi(browser, url, resultsPath);
+  console.log(
+    "Scoring regression report:",
+    JSON.stringify(regression, null, 2)
+  );
   if (
-    !(snapshotId && SNAPSHOT_ID.test(snapshotId)) ||
-    process.argv.length !== 3
+    baseline.configuration.status !== "pass" ||
+    baseline.playback.status !== "pass" ||
+    baseline.scoring.status !== "pass" ||
+    baseline.scoring.score !== "1/1" ||
+    regression.configuration.status !== "pass" ||
+    regression.playback.status !== "pass" ||
+    regression.scoring.status !== "fail" ||
+    regression.scoring.score !== "0/1"
   ) {
     throw new Error(
-      "Usage: pnpm exec tsx scripts/agent-browser-review-spike.ts <snap_ID>"
+      "Pi did not verify the expected difference between the fixtures"
+    );
+  }
+}
+
+async function main() {
+  const [snapshotId, mode, ...rest] = process.argv.slice(2);
+  if (
+    !(snapshotId && SNAPSHOT_ID.test(snapshotId)) ||
+    (mode !== undefined && mode !== "--pi") ||
+    rest.length > 0
+  ) {
+    throw new Error(
+      "Usage: pnpm exec tsx scripts/agent-browser-review-spike.ts <snap_ID> [--pi]"
     );
   }
   const browserSnapshotId = process.env.AGENT_BROWSER_SNAPSHOT_ID;
   if (browserSnapshotId !== undefined && !SNAPSHOT_ID.test(browserSnapshotId)) {
     throw new Error("AGENT_BROWSER_SNAPSHOT_ID must be a Sandbox snapshot ID");
   }
+  if (mode === "--pi" && !browserSnapshotId) {
+    throw new Error("The Pi experiment requires AGENT_BROWSER_SNAPSHOT_ID");
+  }
+  const credential = mode === "--pi" ? getReviewCredential() : undefined;
   const { startAgentBrowserMcp } =
     await import("@agent-browser/sandbox/vercel");
   const suffix = crypto.randomUUID().slice(0, 8);
@@ -289,7 +333,9 @@ async function main() {
     const browser = await Sandbox.create({
       ...(browserSnapshotId
         ? {
-            networkPolicy,
+            networkPolicy: credential
+              ? { allow: ["registry.npmjs.org"] }
+              : networkPolicy,
             source: {
               snapshotId: browserSnapshotId,
               type: "snapshot" as const,
@@ -307,6 +353,10 @@ async function main() {
         console.log(`Installing agent-browser and Chrome in ${browser.name}`);
         await installAgentBrowser(browser);
         await browser.update({ networkPolicy });
+      }
+      if (credential) {
+        await runPiExperiment(preview, browser, url, credential);
+        return;
       }
       const stdinHost: VercelSandboxStdinHost = {
         runCommand: ({ args, ...options }) =>

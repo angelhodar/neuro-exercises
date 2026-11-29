@@ -4,7 +4,6 @@
 - `integration/`: authentication, persistence, stream contracts, setup, sandbox isolation, and browser/server import boundaries. These use isolated in-memory databases or fakes, not your configured database.
 - `e2e/`: Playwright application workflows using real authentication and server actions against a deployed Vercel preview.
 - `app/exercises/<exercise-name>/<exercise-name>.spec.ts` (from the repository root): Playwright workflows specific to a built-in exercise.
-- `fixtures/`: exercise catalog fixtures.
 - `support/`: browser fixtures, preview configuration, and authentication helpers.
 
 Operational scripts belong in `scripts/`, not here.

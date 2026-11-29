@@ -1,6 +1,5 @@
 import { expect } from "@playwright/test";
-import { exerciseDisplayName } from "../fixtures/exercises";
-import { test } from "../support/fixtures";
+import { exerciseDisplayName, test } from "../support/fixtures";
 
 const TEMPLATES_URL = /\/dashboard\/templates$/;
 

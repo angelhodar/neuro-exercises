@@ -1,20 +1,10 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { publicTest as test } from "../../../tests/support/fixtures";
+import { STROOP_COLORS } from "./stroop-color-interference.schema";
 
 const CONFIG_URL = /\/exercises\/stroop-color-interference\/config$/;
 const RESULTS_URL = /\/exercises\/stroop-color-interference\/results\?/;
-const COLOR_WORD = /^(?:Rojo|Azul|Verde|Amarillo|Naranja|Morado|Rosa|Negro)$/;
-const INK_COLOR_NAMES: Record<string, string> = {
-  "rgb(24, 24, 27)": "Negro",
-  "rgb(34, 197, 94)": "Verde",
-  "rgb(59, 130, 246)": "Azul",
-  "rgb(139, 92, 246)": "Morado",
-  "rgb(234, 179, 8)": "Amarillo",
-  "rgb(236, 72, 153)": "Rosa",
-  "rgb(239, 68, 68)": "Rojo",
-  "rgb(249, 115, 22)": "Naranja",
-};
 
 test("answer Stroop with the ink color instead of the printed word", async ({
   page,
@@ -55,15 +45,21 @@ test("reject a Stroop configuration with only one answer option", async ({
 });
 
 async function selectInkColor(page: Page) {
-  const stimulus = page
-    .getByRole("heading", { level: 1 })
-    .filter({ hasText: COLOR_WORD });
+  const stimulus = page.getByTestId("stroop-stimulus");
   await expect(stimulus).toBeVisible();
   const ink = await stimulus.evaluate(
     (element) => getComputedStyle(element).color
   );
-  const answer = INK_COLOR_NAMES[ink];
-  expect(answer, `Name for rendered ink color ${ink}`).toBeDefined();
+  const color = STROOP_COLORS.find(({ value }) => {
+    const red = Number.parseInt(value.slice(1, 3), 16);
+    const green = Number.parseInt(value.slice(3, 5), 16);
+    const blue = Number.parseInt(value.slice(5, 7), 16);
+    return ink === `rgb(${red}, ${green}, ${blue})`;
+  });
+  if (!color) {
+    throw new Error(`Unknown rendered Stroop ink color: ${ink}`);
+  }
+  const answer = color.name;
   await expect(stimulus).not.toHaveText(answer);
   await page.getByRole("button", { exact: true, name: answer }).click();
 }

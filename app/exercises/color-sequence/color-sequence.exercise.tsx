@@ -17,6 +17,7 @@ interface CellProps {
   colorClass: string;
   disabled: boolean;
   isHighlighted: boolean;
+  label: string;
   onClick: () => void;
 }
 
@@ -33,15 +34,17 @@ function ColorCell({
   onClick,
   isHighlighted,
   disabled,
+  label,
 }: CellProps) {
   return (
-    // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- Color is the visual stimulus used by the exercise.
     <button
+      aria-label={label}
       className={`relative aspect-square w-full rounded-md transition-transform active:scale-95 ${colorClass} ${
         isHighlighted
           ? "ring-0 outline outline-4 outline-offset-[-4px] outline-black"
           : ""
       }`}
+      data-highlighted={isHighlighted ? "true" : undefined}
       disabled={disabled}
       onClick={onClick}
       type="button"
@@ -196,6 +199,7 @@ export function Exercise({ config }: ColorSequenceExerciseProps) {
             disabled={questionState.isPlaying || questionState.isWaitingNext}
             isHighlighted={idx === questionState.highlightedIndex}
             key={colorClass}
+            label={`Celda ${idx + 1}`}
             onClick={() => handleCellClick(idx)}
           />
         ))}

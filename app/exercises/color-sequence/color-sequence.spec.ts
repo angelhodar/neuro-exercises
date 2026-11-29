@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { publicTest as test } from "../../../tests/support/fixtures";
 
 const RESULTS_URL = /\/exercises\/color-sequence\/results\?/;
+const CELL_NAME = /^Celda \d+$/;
 
 test("replay a two-flash Color Sequence and earn a point", async ({ page }) => {
   const start = page.getByRole("button", { exact: true, name: "Empezar" });
@@ -36,21 +37,19 @@ async function configureOneTrial(page: Page) {
 }
 
 async function replayTwoFlashes(page: Page) {
-  // The tiles are unlabeled visual stimuli. Wait for the outline to clear
-  // between flashes so a repeated tile still counts as two flashes.
-  const cells = page.locator("button.aspect-square");
-  const highlighted = page.locator("button.aspect-square.outline-black");
+  const cells = page.getByRole("button", { name: CELL_NAME });
+  const highlighted = cells.and(page.locator('[data-highlighted="true"]'));
   await expect(cells).toHaveCount(2);
   await expect(highlighted).toBeDisabled();
-  const first = await highlighted.evaluate((cell) =>
-    [...(cell.parentElement?.children ?? [])].indexOf(cell)
-  );
+  const first = await highlighted.getAttribute("aria-label");
+  // Wait for a gap so the same cell can flash twice in a row.
   await expect(highlighted).toHaveCount(0);
   await expect(highlighted).toBeDisabled();
-  const second = await highlighted.evaluate((cell) =>
-    [...(cell.parentElement?.children ?? [])].indexOf(cell)
-  );
+  const second = await highlighted.getAttribute("aria-label");
 
-  await cells.nth(first).click();
-  await cells.nth(second).click();
+  if (!(first && second)) {
+    throw new Error("Both highlighted cells must have accessible names");
+  }
+  await page.getByRole("button", { exact: true, name: first }).click();
+  await page.getByRole("button", { exact: true, name: second }).click();
 }

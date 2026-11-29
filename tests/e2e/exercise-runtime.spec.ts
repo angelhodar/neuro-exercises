@@ -1,10 +1,10 @@
 import { expect } from "@playwright/test";
-import { exerciseDisplayName, exerciseSlugs } from "../fixtures/exercises";
-import { publicTest as test } from "../support/fixtures";
+import { smokeExerciseSlugs } from "../../lib/e2e/fixtures";
+import { exerciseDisplayName, publicTest as test } from "../support/fixtures";
 
 const CONFIG_URL = /\/stroop-color-interference\/config$/;
 
-for (const slug of exerciseSlugs) {
+for (const slug of smokeExerciseSlugs) {
   test(`loads browser-safe configuration for ${slug}`, async ({
     page,
     testRun,

@@ -34,6 +34,8 @@ On Linux, install browser system dependencies with `pnpm exec playwright install
 
 Each local browser run creates its own Compose project, random database credentials, and temporary PostgreSQL storage, applies the committed migrations, and removes only that project's container when it finishes. The application uses `.next-e2e/` rather than the normal development cache.
 
+The local runner captures Next.js output and prints it only if Playwright exits unsuccessfully. Playwright still reports test progress and failures directly.
+
 Every browser test provisions two ordinary synthetic accounts through the protected setup endpoint and cleans its run through the cleanup endpoint in fixture teardown. Setup and cleanup use Node fetch: `E2E_TOKEN` is never attached to browser requests or Playwright request traces. Run IDs are recorded as `e2e-run` annotations for recovery after forced termination. Browser contexts and accounts are isolated between tests.
 
 Locally, test-only module aliases replace external AI, metadata/media generation, checkpoint storage, and sandbox sessions. Authentication, ownership checks, draft persistence, generation lifecycle, and resource persistence remain real. The local preview is a fixture, not generated exercise code. Browser interception tests transport failure and holds one real response to check busy controls; successful turns use the real route. Service-specific safety and failure cases remain integration/unit tests.
@@ -44,7 +46,7 @@ Set `E2E_BASE_URL` to the HTTPS preview origin and provide its `E2E_TOKEN` in th
 
 The smoke files cover authentication, configuration/runtime, patients, and reuse. Templates are verified through the UI after reload, rather than by querying the remote database. Automatic fixture logins honor bounded server rate-limit retry headers; they do not disable rate limiting or spoof IPs. Browser traces are disabled for deployed tests, and privileged tokens are redacted from error reports, to avoid retaining deployment bypass credentials; screenshots and failure reports remain enabled.
 
-CI runs lint, type checks, unit tests, and integration tests on pull requests and pushes to `main`. Only `main` runs save the pnpm store cache; PR validation and manual E2E runs can restore it. pnpm's lockfile verification cache is saved separately.
+CI runs lint, type checks, unit tests, integration tests, and local Playwright workflows on pull requests and pushes to `main`. The local browser job uses disposable Postgres and needs no deployment secrets. Only `main` validation runs save the pnpm store cache; PR validation and browser jobs can restore it. pnpm's lockfile verification cache is saved separately.
 
 The separate **E2E Tests** workflow runs only manually: select an open, same-repository PR's current head branch, and it waits for that exact commit's Vercel preview before running deployed smoke tests. Configure preview secrets and database isolation as described in [deployment](../docs/deployment.md). It is not an automatic merge gate. Do not expose CI secrets to fork or otherwise untrusted PR code.
 

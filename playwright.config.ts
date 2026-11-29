@@ -36,7 +36,8 @@ export default defineConfig({
   webServer: preview
     ? undefined
     : {
-        command: "pnpm run dev --turbopack --hostname 127.0.0.1 --port 3100",
+        command:
+          'pnpm run dev --turbopack --hostname 127.0.0.1 --port 3100 > "$E2E_WEB_SERVER_LOG" 2>&1',
         reuseExistingServer: false,
         timeout: 120_000,
         url: `${appUrl}/login`,

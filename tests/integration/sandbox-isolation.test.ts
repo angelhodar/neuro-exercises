@@ -342,3 +342,50 @@ test("missing namespace fails before workspace database writes and preview SDK c
   assert.equal((await database.query.exerciseWorkspaces.findMany()).length, 1);
   process.env.SANDBOX_NAMESPACE = "local-test";
 });
+
+test("only one competing generation can claim and release a workspace", async () => {
+  const [exercise] = await database
+    .insert(schema.exercises)
+    .values({
+      creatorId: "author",
+      displayName: "Competing generations",
+      id: 2,
+      slug: "competing-generations",
+    })
+    .returning();
+  const [first, second] = await database
+    .insert(schema.exerciseChatGeneration)
+    .values([
+      {
+        exerciseId: exercise.id,
+        id: 2,
+        prompt: "First",
+        status: "PENDING",
+        userId: "author",
+      },
+      {
+        exerciseId: exercise.id,
+        id: 3,
+        prompt: "Second",
+        status: "PENDING",
+        userId: "author",
+      },
+    ])
+    .returning();
+  const claims = await Promise.all([
+    repository.claimExerciseWorkspace(exercise.id, first.id),
+    repository.claimExerciseWorkspace(exercise.id, second.id),
+  ]);
+  assert.equal(claims.filter(Boolean).length, 1);
+  const [winner, loser] = claims[0] ? [first, second] : [second, first];
+  assert.equal(
+    await repository.refreshExerciseWorkspaceLock(exercise.id, loser.id),
+    null
+  );
+  assert.equal(
+    await repository.releaseExerciseWorkspace(exercise.id, loser.id),
+    null
+  );
+  assert.ok(await repository.releaseExerciseWorkspace(exercise.id, winner.id));
+  assert.ok(await repository.claimExerciseWorkspace(exercise.id, loser.id));
+});

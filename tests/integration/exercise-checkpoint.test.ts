@@ -1,0 +1,118 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import { buffer } from "node:stream/consumers";
+import { test } from "node:test";
+import type { Sandbox } from "@vercel/sandbox";
+import { createExerciseCheckpoint } from "../../lib/ai/exercise-checkpoint";
+import { extractFiles } from "../../lib/zip";
+
+const slug = "attention";
+const files = ["config.tsx", "exercise.tsx", "results.tsx", "schema.ts"].map(
+  (suffix) => ({
+    content: `// Checkpoint fixture: ${suffix}`,
+    path: `app/exercises/${slug}/${slug}.${suffix}`,
+  })
+);
+const CHECKPOINT_PATH = /^generations\/[\da-f-]+\.zip$/;
+
+function commandResult(stdout: string, exitCode = 0) {
+  return Promise.resolve({
+    exitCode,
+    stderr: () => Promise.resolve("Check failed"),
+    stdout: () => Promise.resolve(stdout),
+  });
+}
+
+function sandbox({ listed = files, symlinks = "", failedCheck = "" } = {}) {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Only the exercised Sandbox operations are implemented by this fake.
+  return {
+    readFileToBuffer: ({ path }: { path: string }) =>
+      Promise.resolve(
+        Buffer.from(
+          files.find((file) => path.endsWith(file.path))?.content ?? ""
+        )
+      ),
+    runCommand: ({ args, cmd }: { args: string[]; cmd: string }) =>
+      cmd === "find"
+        ? commandResult(
+            args.includes("l")
+              ? symlinks
+              : listed.map(({ path }) => path).join("\n")
+          )
+        : commandResult("", Number(args.includes(failedCheck))),
+  } as unknown as Sandbox;
+}
+
+test(
+  "only a complete, validated exercise is uploaded as a checkpoint",
+  { timeout: 10_000 },
+  async (t) => {
+    const uploads: { archive: Buffer; pathname: string | null }[] = [];
+    const server = createServer((request, response) => {
+      const pathname = new URL(
+        request.url ?? "/",
+        "http://localhost"
+      ).searchParams.get("pathname");
+      buffer(request)
+        .then((archive) => {
+          uploads.push({ archive, pathname });
+          response.setHeader("content-type", "application/json");
+          return response.end(
+            JSON.stringify({
+              pathname,
+              url: `https://fixture.example.invalid/${pathname}`,
+            })
+          );
+        })
+        .catch(() => response.writeHead(400).end());
+    });
+    const listening = once(server, "listening");
+    server.listen(0, "127.0.0.1");
+    await listening;
+    t.after(() => {
+      server.close();
+    });
+    const address = server.address();
+    assert.ok(address && typeof address === "object");
+    const previous = process.env;
+    process.env = {
+      ...previous,
+      BLOB_READ_WRITE_TOKEN: "vercel_blob_rw_fixture_synthetic",
+      VERCEL_BLOB_API_URL: `http://127.0.0.1:${address.port}`,
+    };
+    t.after(() => {
+      process.env = previous;
+    });
+
+    await assert.rejects(
+      createExerciseCheckpoint(sandbox({ listed: files.slice(0, -1) }), slug),
+      {
+        message:
+          "Falta el archivo requerido: app/exercises/attention/attention.schema.ts",
+      }
+    );
+    await assert.rejects(
+      createExerciseCheckpoint(
+        sandbox({ symlinks: "app/exercises/attention/shortcut" }),
+        slug
+      ),
+      { message: "El ejercicio no puede contener enlaces simbólicos" }
+    );
+    await assert.rejects(
+      createExerciseCheckpoint(sandbox({ failedCheck: "ts-check" }), slug),
+      { message: "La comprobación de tipos falló:\nCheck failed" }
+    );
+    await assert.rejects(
+      createExerciseCheckpoint(sandbox({ failedCheck: "check" }), slug),
+      { message: "La comprobación de formato falló:\nCheck failed" }
+    );
+    assert.equal(uploads.length, 0);
+
+    const pathname = await createExerciseCheckpoint(sandbox(), slug);
+    assert.match(pathname, CHECKPOINT_PATH);
+    assert.equal(uploads.length, 1);
+    assert.equal(uploads[0].pathname, pathname);
+    assert.deepEqual(extractFiles(uploads[0].archive), files);
+  }
+);

@@ -1,6 +1,9 @@
 import { execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { mkdtempDisposable, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { promisify } from "node:util";
 import { appUrl, previewUrl } from "./environment";
 import { previewBaseUrl } from "./preview-environment";
@@ -59,7 +62,7 @@ async function runPlaywright(environment: NodeJS.ProcessEnv) {
     const exit = Promise.withResolvers<number>();
     child.once("error", exit.reject);
     child.once("exit", (code) => exit.resolve(code ?? 1));
-    process.exitCode = await exit.promise;
+    return await exit.promise;
   } finally {
     process.removeListener("SIGINT", interrupt);
     process.removeListener("SIGTERM", terminate);
@@ -68,7 +71,7 @@ async function runPlaywright(environment: NodeJS.ProcessEnv) {
 
 async function main() {
   if (previewBaseUrl()) {
-    await runPlaywright(process.env);
+    process.exitCode = await runPlaywright(process.env);
     return;
   }
   try {
@@ -89,7 +92,21 @@ async function main() {
     preview.once("error", listening.reject);
     preview.listen(3101, "127.0.0.1", () => listening.resolve(undefined));
     await listening.promise;
-    await runPlaywright(env);
+    await using logDirectory = await mkdtempDisposable(
+      path.join(tmpdir(), "neurogranada-e2e-")
+    );
+    const serverLog = path.join(logDirectory.path, "next.log");
+    await writeFile(serverLog, "", { mode: 0o600 });
+    process.exitCode = await runPlaywright({
+      ...env,
+      E2E_WEB_SERVER_LOG: serverLog,
+    });
+    if (process.exitCode !== 0) {
+      const output = await readFile(serverLog, "utf-8");
+      if (output) {
+        console.error(`\nNext.js server output:\n${output}`);
+      }
+    }
   } finally {
     preview.close();
     await exec("docker", [...composeArgs, "down", "--volumes"], { env });

@@ -30,7 +30,7 @@ export function getGenerationPreviewSandbox({
 }) {
   assertTestEnvironment();
   return Promise.resolve({
-    domain: () => previewUrl,
+    domain: () => `${previewUrl}/generation/${generationId}`,
     name: getPreviewSandboxName(generationId),
   });
 }

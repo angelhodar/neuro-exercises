@@ -102,3 +102,46 @@ test("reaction time records one result for an answered trial and one for a timeo
   ).toBeVisible();
   await expect(page.getByText("1/2", { exact: true })).toBeVisible();
 });
+
+test("color sequence replays a visual pattern and scores the entered order", async ({
+  page,
+}) => {
+  const params = new URLSearchParams({
+    config: JSON.stringify({
+      automaticNextQuestion: true,
+      endConditionType: "questions",
+      highlightInterval: 1800,
+      numCells: 2,
+      sequenceLength: 2,
+      timeLimitSeconds: 0,
+      totalQuestions: 1,
+    }),
+  });
+  await page.goto(`/exercises/color-sequence?${params}`);
+  await page.getByRole("button", { exact: true, name: "Empezar" }).click();
+
+  const highlighted = page.locator("button.outline-black");
+  await expect(highlighted).toBeDisabled();
+  const first = await highlighted.evaluate(
+    (cell) => getComputedStyle(cell).backgroundColor
+  );
+  await expect(highlighted).toHaveCount(0);
+  await expect(highlighted).toBeDisabled();
+  const second = await highlighted.evaluate(
+    (cell) => getComputedStyle(cell).backgroundColor
+  );
+
+  const cells = page.locator("button.aspect-square");
+  const colors = await cells.evaluateAll((buttons) =>
+    buttons.map((button) => getComputedStyle(button).backgroundColor)
+  );
+  expect(colors).toContain(first);
+  expect(colors).toContain(second);
+  await cells.nth(colors.indexOf(first)).click();
+  await cells.nth(colors.indexOf(second)).click();
+  await expect(page).toHaveURL(RESULTS_URL);
+  await expect(
+    page.getByText("Resultados: Secuencia de Colores", { exact: true })
+  ).toBeVisible();
+  await expect(page.getByText("1/1", { exact: true })).toBeVisible();
+});

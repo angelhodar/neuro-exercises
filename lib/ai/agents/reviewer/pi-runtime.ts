@@ -6,14 +6,6 @@ import { config } from "@/lib/config";
 const GATEWAY_HOST = "ai-gateway.vercel.sh";
 export const PI_DIR = "/vercel/sandbox/pi-review";
 const GATEWAY_PLACEHOLDER = "sandbox-pi-review";
-export const BROWSER_TOOLS = [
-  "click",
-  "fill",
-  "get_attr",
-  "snapshot",
-  "wait_for_selector",
-  "wait_for_text",
-];
 export const MCP_TOOL_PREFIX = "mcp__browser__agent_browser_";
 const JSON_FENCE_START = /^```(?:json)?\r?\n/;
 

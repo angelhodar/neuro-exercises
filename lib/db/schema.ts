@@ -23,11 +23,11 @@ import {
   createSelectSchema,
   createUpdateSchema,
 } from "drizzle-zod";
+import type { ExerciseRefinementMessage } from "../ai/agents/refiner/agent";
 import type {
   FunctionalReviewReport,
   ReviewRunStatus,
-} from "../ai/functional-review/report";
-import type { ExerciseRefinementMessage } from "../ai/refinement/agent";
+} from "../ai/agents/reviewer/report";
 import type { BaseExerciseConfig } from "../schemas/base-schemas";
 
 type ConfigSchema = BaseExerciseConfig & Record<string, unknown>;

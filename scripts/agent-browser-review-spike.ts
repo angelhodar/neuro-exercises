@@ -1,13 +1,13 @@
 import { shellQuote } from "@ai-sdk/harness/utils";
 import { Sandbox } from "@vercel/sandbox";
 import {
-  BROWSER_TOOLS,
   createPiEnvironment,
   createReviewBrowserEnv,
   getReviewCredential,
   MCP_TOOL_PREFIX,
   preparePiSession,
-} from "../lib/ai/functional-review/pi-runtime";
+} from "../lib/ai/agents/reviewer/pi-runtime";
+import { BROWSER_TOOLS } from "../lib/ai/agents/reviewer/tools/browser-tools";
 import { config } from "../lib/config";
 
 const SNAPSHOT_ID = /^snap_[a-zA-Z0-9]+$/;

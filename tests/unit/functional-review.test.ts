@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { functionalReviewReportSchema } from "../../lib/ai/functional-review/report";
-import { getReviewSpecification } from "../../lib/ai/functional-review/specification";
-import { formatExerciseBrief } from "../../lib/ai/refinement/format-brief";
+import { formatExerciseBrief } from "../../lib/ai/agents/common/exercise-brief";
+import { functionalReviewReportSchema } from "../../lib/ai/agents/reviewer/report";
+import { getReviewSpecification } from "../../lib/ai/agents/reviewer/specification";
 import { wordCategoryBrief } from "../../scripts/demo-exercise/word-category/brief";
 
 test("a selected checkpoint uses the original brief and completed revisions through that checkpoint", () => {

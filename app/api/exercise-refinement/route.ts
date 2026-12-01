@@ -5,13 +5,13 @@ import {
 } from "ai";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { exerciseRefinementAgent } from "@/lib/ai/refinement/agent";
-import type { ExerciseRefinementMessage } from "@/lib/ai/refinement/agent";
+import { exerciseRefinementAgent } from "@/lib/ai/agents/refiner/agent";
+import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
 import {
   findRequirementDraft,
   saveRequirementDraftResponse,
   saveRequirementDraftTurn,
-} from "@/lib/ai/refinement/draft-repository";
+} from "@/lib/ai/agents/refiner/draft-repository";
 import { getAuthSession } from "@/lib/auth/require-auth";
 
 const MAX_REFINEMENT_PAYLOAD_LENGTH = 250_000;

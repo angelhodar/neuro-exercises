@@ -14,8 +14,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { reviewRunViewSchema } from "@/lib/ai/functional-review/report";
-import type { ReviewRunView } from "@/lib/ai/functional-review/report";
+import { reviewRunViewSchema } from "@/lib/ai/agents/reviewer/report";
+import type { ReviewRunView } from "@/lib/ai/agents/reviewer/report";
 
 const areas = {
   activity: "Actividad",

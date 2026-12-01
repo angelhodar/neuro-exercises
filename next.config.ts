@@ -2,7 +2,7 @@ import { withBotId } from "botid/next/config";
 import type { NextConfig } from "next";
 
 // Exercise preview sandboxes set SANDBOX_PREVIEW=1 in their .env (see
-// lib/ai/exercise-workspace.ts) before the dev server starts.
+// lib/ai/agents/common/exercise-workspace.ts) before the dev server starts.
 const isSandboxPreview = process.env.SANDBOX_PREVIEW === "1";
 
 const nextConfig: NextConfig = {
@@ -20,7 +20,7 @@ const nextConfig: NextConfig = {
   // The review route copies this source file into the Node 26 browser sandbox.
   outputFileTracingIncludes: {
     "/api/functional-reviews/*": [
-      "./lib/ai/functional-review/sandbox/browser-mcp.ts",
+      "./lib/ai/agents/reviewer/tools/browser-mcp.ts",
     ],
   },
   reactCompiler: true,

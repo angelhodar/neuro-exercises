@@ -1,7 +1,7 @@
 import AdmZip from "adm-zip";
 
 export interface ZipFileItem {
-  content: string;
+  content: Buffer;
   path: string;
 }
 
@@ -9,8 +9,8 @@ export function createZipBuffer(files: ZipFileItem[]): Buffer {
   const zip = new AdmZip();
 
   for (const file of files) {
-    if (file.path && file.content) {
-      zip.addFile(file.path, Buffer.from(file.content, "utf-8"));
+    if (file.path) {
+      zip.addFile(file.path, file.content);
     }
   }
 
@@ -25,9 +25,8 @@ export function extractFiles(zipBuffer: Buffer): ZipFileItem[] {
   for (const entry of entries) {
     // Skip directories
     if (!entry.isDirectory) {
-      const content = zip.readAsText(entry, "utf-8");
       extractedFiles.push({
-        content,
+        content: entry.getData(),
         path: entry.entryName,
       });
     }

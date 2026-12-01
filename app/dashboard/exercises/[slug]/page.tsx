@@ -7,7 +7,7 @@ import {
   ResizablePanelGroup,
 } from "@/components/ui/resizable";
 import { SandboxProvider } from "@/hooks/use-sandbox";
-import { hasReviewBlobConfiguration } from "@/lib/ai/functional-review/evidence";
+import { hasReviewBlobConfiguration } from "@/lib/ai/agents/reviewer/evidence";
 import { canEditExercise } from "@/lib/auth/can-edit-exercise";
 import { requireAuth } from "@/lib/auth/require-auth";
 import { config } from "@/lib/config";

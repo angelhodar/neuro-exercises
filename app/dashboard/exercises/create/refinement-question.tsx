@@ -22,7 +22,7 @@ import {
 import type {
   AskUserQuestionInput,
   AskUserQuestionOutput,
-} from "@/lib/schemas/exercise-refinement";
+} from "@/lib/ai/agents/refiner/tools/ask-user-question";
 
 const questionAnswerSchema = z
   .object({

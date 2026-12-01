@@ -1,20 +1,20 @@
 import { and, eq } from "drizzle-orm";
 import { after } from "next/server";
+import { runCheckpointReview } from "@/lib/ai/agents/reviewer/agent";
 import {
   getReviewBlobCredentials,
   removeReviewScreenshots,
   uploadReviewScreenshots,
-} from "@/lib/ai/functional-review/evidence";
-import { getReviewCredential } from "@/lib/ai/functional-review/pi-runtime";
+} from "@/lib/ai/agents/reviewer/evidence";
+import { getReviewCredential } from "@/lib/ai/agents/reviewer/pi-runtime";
 import {
   getAuthorizedReviewCheckpoint,
   getLatestReview,
   reviewRunView,
   reviewTimeoutMs,
   startReview,
-} from "@/lib/ai/functional-review/repository";
-import { runCheckpointReview } from "@/lib/ai/functional-review/run-review";
-import { getReviewSpecification } from "@/lib/ai/functional-review/specification";
+} from "@/lib/ai/agents/reviewer/repository";
+import { getReviewSpecification } from "@/lib/ai/agents/reviewer/specification";
 import { config } from "@/lib/config";
 import { db } from "@/lib/db";
 import {

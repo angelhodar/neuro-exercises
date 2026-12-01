@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Button } from "@/components/ui/button";
-import { formatExerciseBrief } from "@/lib/ai/refinement/format-brief";
+import { formatExerciseBrief } from "@/lib/ai/agents/common/exercise-brief";
 import type { ExerciseBrief } from "@/lib/schemas/exercise-refinement";
 import {
   useExerciseCreationActions,

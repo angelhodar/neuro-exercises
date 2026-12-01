@@ -31,12 +31,7 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from "@/components/ui/message-scroller";
-import { getPendingSiblingBriefs } from "@/lib/ai/refinement/conversation";
-import type {
-  AskQuestionPart,
-  ProposeBriefPart,
-  RefinementTextPart,
-} from "@/lib/ai/refinement/conversation";
+import type { ProposeBriefPart } from "@/lib/ai/agents/refiner/brief-approval";
 import {
   exerciseRevisionSchema,
   MAX_BRIEF_FEEDBACK_LENGTH,
@@ -45,17 +40,28 @@ import {
   useExerciseCreationActions,
   useExerciseCreationState,
 } from "./exercise-creation-context";
+import { getLatestStepStartIndex } from "./refinement-chat";
+import type { AskQuestionPart, RefinementTextPart } from "./refinement-chat";
 import { QuestionAnswer, QuestionCard } from "./refinement-question";
 
-function ToolPart({
+function AssistantPart({
+  hasPendingQuestion,
   part,
   pendingSiblingBriefs,
 }: {
-  part: AskQuestionPart | ProposeBriefPart;
+  hasPendingQuestion: boolean;
+  part: AskQuestionPart | ProposeBriefPart | RefinementTextPart;
   pendingSiblingBriefs: ProposeBriefPart[];
 }) {
   const { busy, creating } = useExerciseCreationState();
   const { answerQuestion } = useExerciseCreationActions();
+  if (part.type === "text") {
+    return part.text.trim() ? (
+      <p className="text-sm whitespace-pre-wrap text-muted-foreground">
+        {part.text}
+      </p>
+    ) : null;
+  }
   if (part.type === "tool-askUserQuestion") {
     if (part.state === "input-available") {
       return (
@@ -81,45 +87,22 @@ function ToolPart({
       );
     }
   }
-  if (part.type === "tool-proposeExerciseBrief") {
-    if (part.state === "input-available") {
-      return null;
-    }
-    if (part.state === "output-available") {
-      return (
-        <Message align="end">
-          <MessageContent>
-            <Bubble align="end" variant="default">
-              <BubbleContent>{part.output.feedback}</BubbleContent>
-            </Bubble>
-          </MessageContent>
-        </Message>
-      );
-    }
+  if (
+    part.type === "tool-proposeExerciseBrief" &&
+    part.state === "output-available" &&
+    !hasPendingQuestion
+  ) {
+    return (
+      <Message align="end">
+        <MessageContent>
+          <Bubble align="end" variant="default">
+            <BubbleContent>{part.output.feedback}</BubbleContent>
+          </Bubble>
+        </MessageContent>
+      </Message>
+    );
   }
   return null;
-}
-
-function AssistantPart({
-  hasPendingQuestion,
-  part,
-  pendingSiblingBriefs,
-}: {
-  hasPendingQuestion: boolean;
-  part: AskQuestionPart | ProposeBriefPart | RefinementTextPart;
-  pendingSiblingBriefs: ProposeBriefPart[];
-}) {
-  if (part.type === "text") {
-    return part.text.trim() ? (
-      <p className="text-sm whitespace-pre-wrap text-muted-foreground">
-        {part.text}
-      </p>
-    ) : null;
-  }
-  if (part.type === "tool-proposeExerciseBrief" && hasPendingQuestion) {
-    return null;
-  }
-  return <ToolPart part={part} pendingSiblingBriefs={pendingSiblingBriefs} />;
 }
 
 function BriefRevisionInput() {
@@ -205,13 +188,11 @@ export function RefinementConversation() {
           <MessageScrollerViewport>
             <MessageScrollerContent className="gap-5 p-5">
               {messages.map((message) => {
-                const latestStepStart = message.parts.findLastIndex(
-                  (part) => part.type === "step-start"
-                );
+                const latestStepStart = getLatestStepStartIndex(message.parts);
                 const latestStepParts = message.parts.slice(
                   latestStepStart + 1
                 );
-                const pendingQuestions = latestStepParts.filter(
+                const hasPendingQuestion = latestStepParts.some(
                   (part) =>
                     part.type === "tool-askUserQuestion" &&
                     part.state === "input-available"
@@ -274,17 +255,14 @@ export function RefinementConversation() {
                           ) {
                             return (
                               <AssistantPart
-                                hasPendingQuestion={pendingQuestions.length > 0}
+                                hasPendingQuestion={hasPendingQuestion}
                                 key={
                                   part.type === "text"
                                     ? part.text
                                     : part.toolCallId
                                 }
                                 part={part}
-                                pendingSiblingBriefs={getPendingSiblingBriefs(
-                                  part,
-                                  pendingBriefs
-                                )}
+                                pendingSiblingBriefs={pendingBriefs}
                               />
                             );
                           }

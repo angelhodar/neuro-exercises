@@ -19,7 +19,7 @@ export function buildSystemPrompt(slug: string) {
    4. Finish with the workspace containing the complete, working exercise folder. The application validates and checkpoints it automatically.
 
   IMPORTANT FILE RESTRICTIONS:
-  - You are ONLY allowed to write files inside app/exercises/${slug}/
+   - You are ONLY allowed to write files inside app/exercises/${slug}/
    - Follow the same file naming and export conventions as existing exercises
    - The four required files are ${slug}.exercise.tsx, ${slug}.results.tsx, ${slug}.config.tsx, and ${slug}.schema.ts
    - Helper TypeScript, JSON, or Markdown files are allowed inside that same folder
@@ -31,8 +31,8 @@ export function buildSystemPrompt(slug: string) {
 
   USEFUL PROJECT DIRECTORIES:
    - "components/exercises/" — Shared reusable exercise UI components.
-  - "lib/schemas/base-schemas.ts" — Base exercise config schema and type that every exercise MUST extend via .merge().
-  - "lib/utils.ts" — Common utility helpers.
+   - "lib/schemas/base-schemas.ts" — Base exercise config schema and type that every exercise MUST extend via .merge().
+   - "lib/utils.ts" — Common utility helpers.
 
   At the end, briefly summarize the actions performed for non technical users. Dont mention the files you created or modified, code strategy, etc. Just a short summary of the changes you made.
 

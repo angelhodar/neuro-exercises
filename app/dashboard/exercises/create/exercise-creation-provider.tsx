@@ -8,16 +8,10 @@ import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createRequirementDraft } from "@/app/actions/exercise-requirement-drafts";
 import { createExercise } from "@/app/actions/exercises";
-import type { ExerciseRefinementMessage } from "@/lib/ai/refinement/agent";
-import {
-  getRequirementsStatus,
-  shouldContinueRefinement,
-  withoutUnfinishedStep,
-} from "@/lib/ai/refinement/conversation";
-import type { ProposeBriefPart } from "@/lib/ai/refinement/conversation";
-import { getRefinementState } from "@/lib/ai/refinement/state";
+import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
+import type { ProposeBriefPart } from "@/lib/ai/agents/refiner/brief-approval";
+import type { AskUserQuestionOutput } from "@/lib/ai/agents/refiner/tools/ask-user-question";
 import { exerciseRevisionSchema } from "@/lib/schemas/exercise-refinement";
-import type { AskUserQuestionOutput } from "@/lib/schemas/exercise-refinement";
 import type { ExerciseIdeaSchema } from "@/lib/schemas/exercises";
 import {
   ExerciseCreationActionsContext,
@@ -27,6 +21,14 @@ import type {
   ExerciseCreationActions,
   ExerciseCreationState,
 } from "./exercise-creation-context";
+import {
+  shouldContinueRefinement,
+  withoutUnfinishedStep,
+} from "./refinement-chat";
+import {
+  getRefinementState,
+  getRequirementsStatus,
+} from "./refinement-view-state";
 
 export interface RequirementDraft {
   id: string;
@@ -82,7 +84,7 @@ export function ExerciseCreationProvider({
   });
 
   const busy = status === "submitted" || status === "streaming";
-  const { displayBrief, pendingBrief, hasPendingQuestion, canUseBrief } =
+  const { approvableBrief, displayBrief, hasPendingQuestion, canUseBrief } =
     getRefinementState({
       creating,
       hasError: Boolean(error),
@@ -143,10 +145,10 @@ export function ExerciseCreationProvider({
   }
 
   async function handleCreate() {
-    if (!(canUseBrief && pendingBrief) || creationInProgress.current) {
+    if (!(canUseBrief && approvableBrief) || creationInProgress.current) {
       return;
     }
-    const { brief } = pendingBrief.input;
+    const { brief } = approvableBrief.input;
     creationInProgress.current = true;
     setCreating(true);
     setCreationError(null);
@@ -178,7 +180,7 @@ export function ExerciseCreationProvider({
   }
 
   async function reviseBrief(feedback: string) {
-    if (!(canUseBrief && pendingBrief) || creationInProgress.current) {
+    if (!(canUseBrief && approvableBrief) || creationInProgress.current) {
       throw new Error("La propuesta todavía no está lista para editarse");
     }
     const input = exerciseRevisionSchema.parse({ feedback });
@@ -186,7 +188,7 @@ export function ExerciseCreationProvider({
     await addRefinementToolOutput({
       output: { accepted: false, feedback: input.feedback },
       tool: "proposeExerciseBrief",
-      toolCallId: pendingBrief.toolCallId,
+      toolCallId: approvableBrief.toolCallId,
     });
   }
 

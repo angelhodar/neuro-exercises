@@ -9,7 +9,7 @@ import { extractFiles } from "../../lib/zip";
 const slug = "attention";
 const files = ["config.tsx", "exercise.tsx", "results.tsx", "schema.ts"].map(
   (suffix) => ({
-    content: `// Checkpoint fixture: ${suffix}`,
+    content: Buffer.from(`// Checkpoint fixture: ${suffix}`),
     path: `app/exercises/${slug}/${slug}.${suffix}`,
   })
 );
@@ -28,16 +28,14 @@ function sandbox({ listed = files, symlinks = "", failedCheck = "" } = {}) {
   return {
     readFileToBuffer: ({ path }: { path: string }) =>
       Promise.resolve(
-        Buffer.from(
-          files.find((file) => path.endsWith(file.path))?.content ?? ""
-        )
+        listed.find((file) => path.endsWith(`/${file.path}`))?.content ?? null
       ),
     runCommand: ({ args, cmd }: { args: string[]; cmd: string }) =>
       cmd === "find"
         ? commandResult(
             args.includes("l")
               ? symlinks
-              : listed.map(({ path }) => path).join("\n")
+              : listed.map(({ path }) => path).join("\0")
           )
         : commandResult("", Number(args.includes(failedCheck))),
   } as unknown as Sandbox;
@@ -102,7 +100,7 @@ test(
     });
 
     const { createExerciseCheckpoint } =
-      await import("../../lib/ai/exercise-checkpoint");
+      await import("../../lib/ai/agents/implementator/exercise-checkpoint");
     await assert.rejects(
       createExerciseCheckpoint(sandbox({ listed: files.slice(0, -1) }), slug),
       {

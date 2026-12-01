@@ -28,6 +28,20 @@ Each independent database/environment needs a unique stable `SANDBOX_NAMESPACE`.
 
 Generated code remains untrusted. Isolated execution helps protect the application host, but prompt instructions are not a hard permission boundary, and shared service credentials still need careful handling.
 
-## Future reviewer
+## Functional review
 
-The intended third agent would run an exercise in a browser and report functional problems alongside human review. It is **not implemented yet**. Even once available, functional checking should remain distinct from clinical approval.
+To review a saved version, select it in the exercise editor and choose **Revisión funcional → Ejecutar revisión funcional**. The reviewer tries the exercise in a browser and compares what happens with the agreed brief and any changes saved through that version. The report records its observations, how to reproduce them, and screenshots when useful.
+
+Anyone with the temporary preview URL can open it while the preview is running. Reports and screenshots are available only to users who can edit the exercise. Reviews are advisory and do not establish clinical suitability or approve publication.
+
+To enable reviews, apply the database migrations and follow the [preview and evidence storage setup](environment-variables.md#remote-workspaces-and-previews).
+
+### Browser review smoke test
+
+From the linked Vercel project, run the smoke test with an exercise base snapshot to check whether the browser detects a scoring regression in a synthetic exercise:
+
+```bash
+vercel env run -- pnpm exec tsx scripts/agent-browser-review-spike.ts snap_exercise_base
+```
+
+Add `--pi` or `--pi-word-category` to run an agent review of the corresponding fixture. These modes require `AGENT_BROWSER_SNAPSHOT_ID` and use metered AI Gateway inference. The smoke test uses temporary public previews and does not need the app database.

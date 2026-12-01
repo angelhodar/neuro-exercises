@@ -48,7 +48,12 @@ test(
   "only a complete, validated exercise is uploaded as a checkpoint",
   { timeout: 10_000 },
   async (t) => {
-    const uploads: { archive: Buffer; pathname: string | null }[] = [];
+    const uploads: {
+      archive: Buffer;
+      authorization: string | undefined;
+      pathname: string | null;
+      storeId: string | string[] | undefined;
+    }[] = [];
     const server = createServer((request, response) => {
       const pathname = new URL(
         request.url ?? "/",
@@ -56,7 +61,12 @@ test(
       ).searchParams.get("pathname");
       buffer(request)
         .then((archive) => {
-          uploads.push({ archive, pathname });
+          uploads.push({
+            archive,
+            authorization: request.headers.authorization,
+            pathname,
+            storeId: request.headers["x-vercel-blob-store-id"],
+          });
           response.setHeader("content-type", "application/json");
           return response.end(
             JSON.stringify({
@@ -76,11 +86,18 @@ test(
     const address = server.address();
     assert.ok(address && typeof address === "object");
     const previous = process.env;
+    const claims = Buffer.from(
+      JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })
+    ).toString("base64url");
+    const oidcToken = `e30.${claims}.fixture`;
     process.env = {
       ...previous,
-      BLOB_READ_WRITE_TOKEN: "vercel_blob_rw_fixture_synthetic",
+      BLOB_READ_WRITE_TOKEN: "vercel_blob_rw_stale_synthetic",
+      BLOB_STORE_ID: "store_fixture",
       VERCEL_BLOB_API_URL: `http://127.0.0.1:${address.port}`,
+      VERCEL_OIDC_TOKEN: oidcToken,
     };
+    delete process.env.VERCEL_OIDC_TOKEN_FILE;
     t.after(() => {
       process.env = previous;
     });
@@ -112,7 +129,9 @@ test(
     const pathname = await createExerciseCheckpoint(sandbox(), slug);
     assert.match(pathname, CHECKPOINT_PATH);
     assert.equal(uploads.length, 1);
+    assert.equal(uploads[0].authorization, `Bearer ${oidcToken}`);
     assert.equal(uploads[0].pathname, pathname);
+    assert.equal(uploads[0].storeId, "fixture");
     assert.deepEqual(extractFiles(uploads[0].archive), files);
   }
 );

@@ -2,6 +2,7 @@ import { relations, sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
+  check,
   foreignKey,
   index,
   integer,
@@ -13,6 +14,7 @@ import {
   text,
   timestamp,
   uniqueIndex,
+  uuid,
   varchar,
   vector,
 } from "drizzle-orm/pg-core";
@@ -21,6 +23,10 @@ import {
   createSelectSchema,
   createUpdateSchema,
 } from "drizzle-zod";
+import type {
+  FunctionalReviewReport,
+  ReviewRunStatus,
+} from "../ai/functional-review/report";
 import type { ExerciseRefinementMessage } from "../ai/refinement/agent";
 import type { BaseExerciseConfig } from "../schemas/base-schemas";
 
@@ -449,6 +455,44 @@ export const exerciseChatGeneration = pgTable(
       foreignColumns: [users.id],
       name: "exercise_chat_generation_user_fk",
     }).onDelete("cascade"),
+  ]
+);
+
+export const exerciseFunctionalReviews = pgTable(
+  "exercise_functional_reviews",
+  {
+    artifacts: jsonb("artifacts").$type<Record<string, string>>(),
+    checkpointBlobKey: varchar("checkpoint_blob_key", {
+      length: 500,
+    }).notNull(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    generationId: integer("generation_id").notNull(),
+    id: uuid().primaryKey(),
+    report: jsonb("report").$type<FunctionalReviewReport>(),
+    startedAt: timestamp("started_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    status: text().$type<ReviewRunStatus>().notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.generationId],
+      foreignColumns: [exerciseChatGeneration.id],
+      name: "exercise_functional_reviews_generation_fk",
+    }).onDelete("cascade"),
+    index("exercise_functional_reviews_generation_idx").on(
+      table.generationId,
+      table.startedAt
+    ),
+    uniqueIndex("exercise_functional_reviews_running_idx")
+      .on(table.generationId)
+      .where(sql`${table.status} = 'running'`),
+    check(
+      "exercise_functional_reviews_state_check",
+      sql`(${table.status} = 'running' AND ${table.finishedAt} IS NULL AND ${table.report} IS NULL AND ${table.artifacts} IS NULL)
+        OR (${table.status} = 'completed' AND ${table.finishedAt} IS NOT NULL AND ${table.report} IS NOT NULL AND ${table.artifacts} IS NOT NULL)
+        OR (${table.status} = 'failed' AND ${table.finishedAt} IS NOT NULL AND ${table.report} IS NULL AND ${table.artifacts} IS NULL)`
+    ),
   ]
 );
 

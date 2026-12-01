@@ -7,10 +7,12 @@ import {
   ResizablePanelGroup,
 } from "@/components/ui/resizable";
 import { SandboxProvider } from "@/hooks/use-sandbox";
+import { hasReviewBlobConfiguration } from "@/lib/ai/functional-review/evidence";
 import { canEditExercise } from "@/lib/auth/can-edit-exercise";
 import { requireAuth } from "@/lib/auth/require-auth";
 import { Chat } from "./chat";
 import { ExerciseHeader } from "./exercise-header";
+import { FunctionalReview } from "./functional-review";
 import { PreviewIframe } from "./preview-iframe";
 
 interface PageProps {
@@ -41,6 +43,15 @@ export default async function ExerciseChatPage({ params }: PageProps) {
   }
 
   const generations = await getExerciseGenerations(exercise.id);
+  const checkpoints = generations
+    .filter((generation) => generation.status === "COMPLETED")
+    .map((generation, index) => ({
+      id: generation.id,
+      saved: Boolean(generation.codeBlobKey),
+      version: index + 1,
+    }))
+    .filter((checkpoint) => checkpoint.saved)
+    .map(({ id, version }) => ({ id, version }));
 
   const messages = generations.flatMap((generation) => {
     const m: ChatMessage[] = [
@@ -93,7 +104,16 @@ export default async function ExerciseChatPage({ params }: PageProps) {
 
           <ResizablePanel defaultSize="80%" minSize="50%">
             <div className="relative flex h-full min-h-0 flex-col bg-white/80 backdrop-blur-sm">
-              <PreviewIframe slug={exercise.slug} />
+              <FunctionalReview
+                checkpoints={checkpoints}
+                configured={Boolean(
+                  process.env.AGENT_BROWSER_SNAPSHOT_ID &&
+                  hasReviewBlobConfiguration()
+                )}
+              />
+              <div className="relative flex min-h-0 flex-1 flex-col">
+                <PreviewIframe slug={exercise.slug} />
+              </div>
             </div>
           </ResizablePanel>
         </ResizablePanelGroup>

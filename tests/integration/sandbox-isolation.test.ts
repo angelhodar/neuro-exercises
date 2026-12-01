@@ -26,8 +26,13 @@ const client = {
     postgres.query<{ id: number }>(text, values),
 };
 const originalNamespace = process.env.SANDBOX_NAMESPACE;
-const calls: { method: string; name: string; tags?: Record<string, string> }[] =
-  [];
+const calls: {
+  method: string;
+  name: string;
+  ports?: number[];
+  tags?: Record<string, string>;
+}[] = [];
+const commands: { cmd: string; args: string[] }[] = [];
 let repository: typeof import("../../lib/ai/workspace-repository");
 let sandboxes: typeof import("../../lib/ai/exercise-workspace");
 
@@ -36,7 +41,10 @@ function fakeSandbox(name: string) {
     domain: () => "https://preview.example.invalid",
     extendTimeout: () => Promise.resolve(),
     name,
-    runCommand: () => Promise.resolve({ exitCode: 0 }),
+    runCommand: (command: { cmd: string; args: string[] }) => {
+      commands.push(command);
+      return Promise.resolve({ exitCode: 0 });
+    },
     writeFiles: () => Promise.resolve(),
   };
 }
@@ -92,6 +100,7 @@ before(async () => {
   }) as unknown as typeof Sandbox.getOrCreate);
   mock.method(Sandbox, "create", ((options: {
     name: string;
+    ports?: number[];
     tags: Record<string, string>;
   }) => {
     calls.push({ method: "create", ...options });
@@ -101,9 +110,14 @@ before(async () => {
     calls.push({ method: "get", name });
     return Promise.resolve(fakeSandbox(name));
   }) as unknown as typeof Sandbox.get);
-  const archive = createZipBuffer([
-    { content: "// test", path: "app/exercises/test/test.schema.ts" },
-  ]);
+  const archive = createZipBuffer(
+    ["config.tsx", "exercise.tsx", "results.tsx", "schema.ts"].map(
+      (suffix) => ({
+        content: "// test",
+        path: `app/exercises/test/test.${suffix}`,
+      })
+    )
+  );
   mock.method(globalThis, "fetch", (url: string | URL | Request) =>
     Promise.resolve(
       (url instanceof Request ? url.url : url.toString()).includes(
@@ -259,6 +273,35 @@ test("foreign previews are recreated, current previews are reusable", async () =
   });
   assert.equal(calls.at(-1)?.method, "get");
   assert.equal(calls.at(-1)?.name, createdName);
+});
+
+test("a review starts a fresh preview for the checkpoint on its public Sandbox URL", async () => {
+  const exercise = await database.query.exercises.findFirst();
+  assert.ok(exercise);
+  const start = calls.length;
+  const { sandbox, url } = await sandboxes.createReviewPreviewSandbox({
+    checkpointBlobKey: "generations/test.zip",
+    exercise,
+    generationId: 1,
+    reviewId: crypto.randomUUID(),
+    signal: AbortSignal.timeout(5000),
+  });
+  assert.deepEqual(
+    calls.slice(start).map(({ method }) => method),
+    ["create"]
+  );
+  assert.equal(calls.at(-1)?.name, sandbox.name);
+  assert.deepEqual(calls.at(-1)?.ports, [3000]);
+  assert.equal(calls.at(-1)?.tags?.purpose, "exercise-review-preview");
+  assert.equal(url.href, "https://preview.example.invalid/exercises/test");
+  assert.deepEqual(commands.at(-1)?.args, [
+    "run",
+    "dev",
+    "--hostname",
+    "0.0.0.0",
+    "--port",
+    "3000",
+  ]);
 });
 
 test("reset refuses live locks and clears cloned references while preserving checkpoints", async () => {

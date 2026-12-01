@@ -1,6 +1,5 @@
 import { del, put } from "@vercel/blob";
-import { upload } from "@vercel/blob/client";
-import { extension as mimeExtension } from "mime-types";
+import { getVercelOidcToken } from "@vercel/oidc";
 
 interface UploadBlobOptions {
   access?: "public";
@@ -12,6 +11,14 @@ interface UploadBlobResult {
   url: string;
 }
 
+export async function getPublicBlobCredentials() {
+  const storeId = process.env.BLOB_STORE_ID?.trim();
+  if (!storeId) {
+    throw new Error("BLOB_STORE_ID is required for public Blob storage");
+  }
+  return { oidcToken: await getVercelOidcToken(), storeId };
+}
+
 export async function uploadBlob(
   fileName: string,
   data: Buffer | File | ArrayBuffer,
@@ -21,6 +28,7 @@ export async function uploadBlob(
 
   try {
     const blob = await put(fileName, data, {
+      ...(await getPublicBlobCredentials()),
       access,
       addRandomSuffix,
     });
@@ -44,16 +52,6 @@ export async function uploadBlobPathname(
   return result.pathname;
 }
 
-export async function uploadBlobFromFile(file: File, folder = "library") {
-  const ext = mimeExtension(file.type);
-  const fileName = `${folder}/${crypto.randomUUID()}.${ext}`;
-  return await upload(fileName, file, {
-    access: "public",
-    handleUploadUrl: "/api/media/upload",
-    multipart: true,
-  });
-}
-
 export async function deleteBlobs(pathnames: string | string[]): Promise<void> {
   try {
     const pathsToDelete = Array.isArray(pathnames) ? pathnames : [pathnames];
@@ -67,7 +65,7 @@ export async function deleteBlobs(pathnames: string | string[]): Promise<void> {
       return;
     }
 
-    await del(validPaths);
+    await del(validPaths, await getPublicBlobCredentials());
   } catch (error) {
     console.error("Error deleting blobs:", error);
     throw new Error(

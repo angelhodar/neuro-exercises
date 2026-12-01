@@ -13,7 +13,6 @@ import {
 } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { generateEmbedding, generateQueryEmbedding } from "@/lib/ai/embedding";
-import { translatePromptToEnglish } from "@/lib/ai/translate";
 import { requireAuth } from "@/lib/auth/require-auth";
 import { db } from "@/lib/db";
 import { medias } from "@/lib/db/schema";
@@ -61,11 +60,9 @@ async function generateOptimizedImage(
   prompt: string,
   sourceImage?: Buffer
 ): Promise<Buffer> {
-  const translatedPrompt = await translatePromptToEnglish(prompt);
-
   const imagePrompt = sourceImage
-    ? { images: [sourceImage], text: translatedPrompt }
-    : `Generate an image of ${translatedPrompt.toLowerCase()}, clear and simple, centered, white background`;
+    ? { images: [sourceImage], text: prompt }
+    : `Generate an image of ${prompt}, clear and simple, centered, white background`;
 
   const { images } = await generateImage({
     model: IMAGE_MODEL,

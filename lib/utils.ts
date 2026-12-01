@@ -2,7 +2,7 @@ import { clsx } from "clsx";
 import type { ClassValue } from "clsx";
 import type { CSSProperties } from "react";
 import { twMerge } from "tailwind-merge";
-import { getPublicBlobUrl } from "./config.public";
+import { clientConfig } from "./config.client";
 
 export type CSSPropertiesWithVariables = CSSProperties &
   Record<`--${string}`, string | number | undefined>;
@@ -15,7 +15,7 @@ export function createBlobUrl(blobKey: string): string {
   if (blobKey.startsWith("https://")) {
     return blobKey;
   }
-  return new URL(blobKey, getPublicBlobUrl()).toString();
+  return new URL(blobKey, clientConfig.NEXT_PUBLIC_BLOB_URL).toString();
 }
 
 export function formatDate(dateString: string | Date) {

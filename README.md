@@ -9,7 +9,7 @@ NeuroGranada helps non-technical rehabilitation professionals turn an idea into 
 - AI-assisted requirements discovery and iterative exercise creation.
 - Exercise previews, configuration forms, and reusable presets.
 - A media library with uploads, image creation, and search.
-- Patient records, session notes, templates, results, and speech tools.
+- Patient records, session notes, templates, and exercise results.
 - Administrator-managed accounts and organizations.
 
 The primary focus is professional-led rehabilitation. Share links already exist, but independent patient use is not the main release goal. Automated browser review and deliberate sharing between organizations are future directions.

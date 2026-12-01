@@ -8,7 +8,7 @@ The author explains an idea to a chatbot, clarifies requirements, and improves t
 
 ## Current scope
 
-The project supports AI-assisted authoring, saved requirements drafts, previews, configurable exercises, reusable presets, and media management. It also includes patient records, session notes, templates, results, speech tools, accounts, and organizations.
+The project supports AI-assisted authoring, saved requirements drafts, previews, configurable exercises, reusable presets, and media management. It also includes patient records, session notes, templates, results, accounts, and organizations.
 
 Share links are already implemented, but were introduced earlier than the owner now considers appropriate. Independent patient use is not the primary release focus. Their presence does not imply a complete unsupervised rehabilitation workflow.
 

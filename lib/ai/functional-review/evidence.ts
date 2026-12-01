@@ -11,11 +11,11 @@ import { MAX_REVIEW_SCREENSHOTS, MAX_SCREENSHOT_BYTES } from "./report";
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10]);
 
 export function hasReviewBlobConfiguration() {
-  return Boolean(config.PRIVATE_STORE_ID);
+  return Boolean(config.PRIVATE_BLOB_STORE_ID);
 }
 
 export async function getReviewBlobCredentials() {
-  const storeId = config.PRIVATE_STORE_ID;
+  const storeId = config.PRIVATE_BLOB_STORE_ID;
   return storeId ? { oidcToken: await getVercelOidcToken(), storeId } : null;
 }
 

@@ -66,6 +66,7 @@ test("configuration loads local defaults and skips .env on Vercel", (t) => {
   const deploymentConfig = {
     BLOB_STORE_ID: "store_fixture",
     E2E_TOKEN: "synthetic-preview-token-at-least-32-characters",
+    PRIVATE_BLOB_STORE_ID: "store_private_fixture",
     SANDBOX_NAMESPACE: "preview-test",
     VERCEL_ENV: "preview",
     VERCEL_GIT_COMMIT_REF: "feature/test",

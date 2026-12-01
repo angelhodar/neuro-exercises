@@ -24,7 +24,7 @@ const configSchema = z
       z.url({ protocol: postgresProtocol }).optional()
     ),
     E2E_TOKEN: z.string().optional(),
-    PRIVATE_STORE_ID: z.string().optional(),
+    PRIVATE_BLOB_STORE_ID: z.string().optional(),
     REPO_URL: z
       .url({ protocol: /^https$/ })
       .default("https://github.com/angelhodar/neuro-exercises.git"),

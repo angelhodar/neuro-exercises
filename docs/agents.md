@@ -24,7 +24,7 @@ Other AI features support media, descriptions, search, and speech. Model choices
 - An **implementation workspace** supports ongoing edits.
 - A **preview** lets the author try a saved version separately from editing.
 
-Each independent database/environment needs a unique stable `SANDBOX_NAMESPACE`. Stored editing state from another environment is rejected rather than silently resumed. Existing or copied database references may need an explicit reset; see [deployment](deployment.md).
+Each independent database/environment needs a unique stable `SANDBOX_NAMESPACE`. Stored editing state from another environment is rejected rather than silently resumed. See [deployment](deployment.md#existing-or-copied-databases) for copied databases.
 
 Generated code remains untrusted. Isolated execution helps protect the application host, but prompt instructions are not a hard permission boundary, and shared service credentials still need careful handling.
 
@@ -36,12 +36,12 @@ Anyone with the temporary preview URL can open it while the preview is running. 
 
 To enable reviews, apply the database migrations and follow the [preview and evidence storage setup](environment-variables.md#remote-workspaces-and-previews).
 
-### Browser review smoke test
+### Manual browser review setup
 
-From the linked Vercel project, run the smoke test with an exercise base snapshot to check whether the browser detects a scoring regression in a synthetic exercise:
+From the linked Vercel project, set `AGENT_BROWSER_SNAPSHOT_ID` and pass an exercise base snapshot ID:
 
 ```bash
 vercel env run -- pnpm exec tsx scripts/agent-browser-review-spike.ts snap_exercise_base
 ```
 
-Add `--pi` or `--pi-word-category` to run an agent review of the corresponding fixture. These modes require `AGENT_BROWSER_SNAPSHOT_ID` and use metered AI Gateway inference. The smoke test uses temporary public previews and does not need the app database.
+The script serves a synthetic Color Sequence exercise in one sandbox, then opens it with agent-browser in another. It prints the temporary public preview URL and commands to start Pi interactively and stop both sandboxes. Setup does not need the app database or run inference. Pi uses AI Gateway when you prompt it. Both sandboxes time out after 10 minutes by default.

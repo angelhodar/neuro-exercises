@@ -1,16 +1,16 @@
-import "../lib/load-env";
-
 import { Pool } from "pg";
 import {
   bootstrapAdmin,
   bootstrapAdminSchema,
 } from "../lib/auth/bootstrap-admin";
+import { config } from "../lib/config";
 
 async function main() {
-  if (!process.env.DATABASE_URL) {
+  const connectionString = config.DATABASE_URL;
+  if (!connectionString) {
     throw new Error("DATABASE_URL is required");
   }
-  const target = new URL(process.env.DATABASE_URL);
+  const target = new URL(connectionString);
   console.log(
     `Bootstrap target: ${target.hostname}:${target.port || "5432"}${target.pathname}`
   );
@@ -20,9 +20,9 @@ async function main() {
     );
   }
   const input = bootstrapAdminSchema.safeParse({
-    email: process.env.BOOTSTRAP_ADMIN_EMAIL,
-    name: process.env.BOOTSTRAP_ADMIN_NAME,
-    password: process.env.BOOTSTRAP_ADMIN_PASSWORD,
+    email: config.BOOTSTRAP_ADMIN_EMAIL,
+    name: config.BOOTSTRAP_ADMIN_NAME,
+    password: config.BOOTSTRAP_ADMIN_PASSWORD,
   });
   if (!input.success) {
     throw new Error(
@@ -30,7 +30,7 @@ async function main() {
     );
   }
 
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  const pool = new Pool({ connectionString });
   try {
     const client = await pool.connect();
     try {

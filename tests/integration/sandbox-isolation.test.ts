@@ -5,26 +5,20 @@ import { PGlite } from "@electric-sql/pglite";
 import { Sandbox, Snapshot } from "@vercel/sandbox";
 import { drizzle } from "drizzle-orm/pglite";
 import * as schema from "../../lib/db/schema";
-import { resetSandboxReferences } from "../../lib/reset-sandbox-references";
 import {
   assertWorkspaceIdentity,
   canReusePreviewSandbox,
   getPreviewSandboxName,
   getSandboxNamespace,
   getWorkspaceIdentity,
-} from "../../lib/sandbox-identity";
+} from "../../lib/sandbox/identity";
 import { createZipBuffer } from "../../lib/zip";
 
 const INVALID_NAMESPACE = /SANDBOX_NAMESPACE/;
 const WRONG_WORKSPACE = /legacy or different/;
-const ACTIVE_LOCK = /Active generation/;
 const FOREIGN_SANDBOX = /different namespace/;
 const postgres = new PGlite();
 const database = drizzle(postgres, { schema });
-const client = {
-  query: (text: string, values?: unknown[]) =>
-    postgres.query<{ id: number }>(text, values),
-};
 const originalNamespace = process.env.SANDBOX_NAMESPACE;
 const calls: {
   method: string;
@@ -302,65 +296,6 @@ test("a review starts a fresh preview for the checkpoint on its public Sandbox U
     "--port",
     "3000",
   ]);
-});
-
-test("reset refuses live locks and clears cloned references while preserving checkpoints", async () => {
-  await postgres.exec(`UPDATE exercise_workspaces SET active_generation_id = 1,
-    lock_expires_at = now() + interval '10 minutes', harness_resume_state = '{"old":true}';`);
-  process.env.SANDBOX_NAMESPACE = "preview-pr-31";
-  await assert.rejects(resetSandboxReferences(client), ACTIVE_LOCK);
-  assert.equal(
-    (await database.query.exerciseWorkspaces.findFirst())?.harnessSessionId,
-    "local-test-exercise-1"
-  );
-  await postgres.exec(`UPDATE exercise_workspaces SET lock_expires_at = now() - interval '1 minute';
-    UPDATE exercise_chat_generation SET status = 'GENERATING';`);
-  const count = calls.length;
-  assert.deepEqual(await resetSandboxReferences(client), {
-    previews: 1,
-    workspaces: 1,
-  });
-  assert.equal(calls.length, count);
-  const workspace = await repository.getOrCreateExerciseWorkspace(1);
-  assert.equal(workspace.harnessSessionId, "preview-pr-31-exercise-1");
-  assert.equal(workspace.sandboxName, null);
-  assert.equal(workspace.harnessResumeState, null);
-  assert.equal(workspace.activeGenerationId, null);
-  assert.equal(workspace.lockExpiresAt, null);
-  const generation = await database.query.exerciseChatGeneration.findFirst();
-  assert.equal(generation?.sandboxId, null);
-  assert.equal(generation?.codeBlobKey, "generations/test.zip");
-  assert.equal(generation?.status, "ERROR");
-  assert.deepEqual(await resetSandboxReferences(client), {
-    previews: 0,
-    workspaces: 1,
-  });
-});
-
-test("a failed reset rolls back workspace and generation changes together", async () => {
-  await postgres.exec(`
-    UPDATE exercise_workspaces SET harness_session_id = 'exercise-1',
-      sandbox_name = 'exercise-workspace-1', harness_resume_state = '{"old":true}';
-    UPDATE exercise_chat_generation SET status = 'GENERATING', sandbox_id = 'old-preview';
-  `);
-  const failedClient = {
-    query: (text: string, values?: unknown[]) => {
-      if (text.startsWith("UPDATE exercise_chat_generation SET sandbox_id")) {
-        return Promise.reject(new Error("Simulated preview reset failure"));
-      }
-      return client.query(text, values);
-    },
-  };
-  await assert.rejects(resetSandboxReferences(failedClient), {
-    message: "Simulated preview reset failure",
-  });
-  const workspace = await database.query.exerciseWorkspaces.findFirst();
-  assert.equal(workspace?.harnessSessionId, "exercise-1");
-  assert.equal(workspace?.sandboxName, "exercise-workspace-1");
-  assert.deepEqual(workspace?.harnessResumeState, { old: true });
-  const generation = await database.query.exerciseChatGeneration.findFirst();
-  assert.equal(generation?.status, "GENERATING");
-  assert.equal(generation?.sandboxId, "old-preview");
 });
 
 test("missing namespace fails before workspace database writes and preview SDK calls", async () => {

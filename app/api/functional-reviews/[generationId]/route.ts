@@ -21,7 +21,7 @@ import {
   exerciseChatGeneration,
   exerciseFunctionalReviews,
 } from "@/lib/db/schema";
-import { getSandboxNamespace } from "@/lib/sandbox-identity";
+import { getSandboxNamespace } from "@/lib/sandbox/identity";
 
 export const maxDuration = 300;
 

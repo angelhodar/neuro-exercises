@@ -1,10 +1,6 @@
 import { Snapshot } from "@vercel/sandbox";
-import { getBaseSandboxName } from "@/lib/sandbox";
-
-export interface SnapshotInfo {
-  expiresAt: Date | undefined;
-  snapshotId: string;
-}
+import { getBaseSandboxName } from "@/lib/sandbox/snapshot";
+import type { SnapshotInfo } from "@/lib/sandbox/snapshot";
 
 export async function getLatestSnapshot(): Promise<SnapshotInfo | null> {
   try {

@@ -32,22 +32,13 @@ Every independent database/environment needs a unique stable `SANDBOX_NAMESPACE`
 
 This keeps editing workspaces, agent sessions, and previews from colliding when separate databases contain the same exercise IDs. Keep the value stable across deployments, and do not reuse a single value for every developer or PR.
 
-Enable Vercel's system environment variables and leave `SANDBOX_NAMESPACE` unset in the Preview scope to use automatic derivation. It requires `VERCEL_PROJECT_ID` and `VERCEL_GIT_COMMIT_REF`; missing metadata fails closed. Each branch must correspond to one independent database environment. Namespaces do not isolate database data. Renaming a branch or moving projects changes the derived identity; switching from an explicit namespace also changes it, so follow the reference-reset procedure below if stored workspaces exist.
+Enable Vercel's system environment variables and leave `SANDBOX_NAMESPACE` unset in the Preview scope to use automatic derivation. It requires `VERCEL_PROJECT_ID` and `VERCEL_GIT_COMMIT_REF`; missing metadata fails closed. Each branch must correspond to one independent database environment. Namespaces do not isolate database data. Renaming a branch, moving projects, or switching from an explicit namespace changes the identity and can leave existing workspaces unusable.
 
 Stored workspace references from another namespace are rejected. Foreign preview references are replaced with a new preview of the saved version. Namespacing prevents accidental collisions; it is not access control against shared credentials or a wrongly reused namespace.
 
 ## Existing or copied databases
 
-If workspace records are empty, configuring the namespace is enough—even if the project has never had live sandboxes. Otherwise, stale records can still point to an old environment.
-
-For a database clone or legacy workspace records:
-
-1. Set the target's unique namespace and verify its database URL.
-2. Stop generation traffic in that target application.
-3. Run `pnpm run sandbox:reset-references` to display the target without writing.
-4. Run `pnpm run sandbox:reset-references --confirm` deliberately against that target.
-
-The reset clears editing/session and preview references throughout the selected database. It refuses live generation locks and preserves saved checkpoints, but **loses unfinished editing/resume state**. It does not stop or delete remote sandboxes, and is not a routine deployment migration. Never reset production merely to prepare a clone.
+For a fresh database, set its unique namespace before generation. A copied database can still contain workspace references to its source environment even if the remote sandboxes no longer exist. Those references require separate database maintenance before generation can resume. Keep the target namespace distinct from the source.
 
 ## Before release
 

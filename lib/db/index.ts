@@ -1,17 +1,14 @@
-import "../load-env";
-
 import { drizzle as neonDrizzle } from "drizzle-orm/neon-http";
 import { drizzle as postgresDrizzle } from "drizzle-orm/node-postgres";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { Pool } from "pg";
-import { getDatabaseDriver } from "./driver";
+import { config } from "../config";
 import * as schema from "./schema";
 
-const connectionString = process.env.DATABASE_URL ?? "";
+const connectionString = config.DATABASE_URL;
 if (!connectionString) {
   throw new Error("DATABASE_URL is required");
 }
-const driver = getDatabaseDriver(connectionString, process.env.DATABASE_DRIVER);
 
 const globalDatabase = globalThis as typeof globalThis & {
   postgresPool?: Pool;
@@ -26,6 +23,6 @@ function getPostgresPool() {
 }
 
 export const db: PgDatabase<PgQueryResultHKT, typeof schema> =
-  driver === "neon"
+  config.DATABASE_DRIVER === "neon"
     ? neonDrizzle(connectionString, { schema })
     : postgresDrizzle(getPostgresPool(), { schema });

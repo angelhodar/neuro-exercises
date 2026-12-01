@@ -1,6 +1,6 @@
 import { generateImage, generateText, Output } from "ai";
 import { generatedExerciseSchema } from "@/lib/schemas/exercises";
-import { uploadBlobPathname } from "@/lib/storage";
+import { uploadBlobPathname } from "@/lib/storage/server";
 import { generateAudio } from "./audio";
 
 export async function generateExerciseData(prompt: string) {

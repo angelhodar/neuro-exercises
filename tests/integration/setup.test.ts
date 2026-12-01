@@ -4,9 +4,7 @@ import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { verifyPassword } from "better-auth/crypto";
 import { bootstrapAdmin } from "../../lib/auth/bootstrap-admin";
-import { getDatabaseDriver } from "../../lib/db/driver";
 
-const INVALID_DRIVER = /DATABASE_DRIVER/;
 const EXISTING_ADMIN = /already exists/;
 const EXISTING_USER = /refusing/;
 
@@ -15,29 +13,6 @@ const input = {
   name: "Initial Admin",
   password: "Test-only-password-2026",
 };
-
-test("database transport selection supports PostgreSQL and preserves Neon", () => {
-  assert.equal(
-    getDatabaseDriver("postgresql://user:pass@localhost:5432/dev"),
-    "postgres"
-  );
-  assert.equal(
-    getDatabaseDriver("postgresql://user:pass@db.example.com/dev"),
-    "postgres"
-  );
-  assert.equal(
-    getDatabaseDriver("postgresql://user:pass@ep-example.neon.tech/dev"),
-    "neon"
-  );
-  assert.equal(
-    getDatabaseDriver(
-      "postgresql://user:pass@ep-example.neon.tech/dev",
-      "postgres"
-    ),
-    "postgres"
-  );
-  assert.throws(() => getDatabaseDriver("", "invalid"), INVALID_DRIVER);
-});
 
 test("bootstrap creates login credentials atomically and never overwrites accounts", async () => {
   const postgres = new PGlite();

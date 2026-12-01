@@ -4,9 +4,8 @@
   "private": true,
   "scripts": {
     "agent:generate-exercise": "tsx scripts/agent/run.ts",
-    "build": "drizzle-kit migrate && next build && tsx scripts/deploy-snapshot.ts",
+    "build": "drizzle-kit migrate && next build && tsx scripts/create-sandbox-snapshot.ts --deploy",
     "check": "ultracite check",
-    "db:backfill-embeddings": "tsx scripts/backfill-media-embeddings.ts",
     "db:bootstrap-admin": "tsx scripts/bootstrap-admin.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
@@ -16,8 +15,7 @@
     "fix": "ultracite fix",
     "generate-media-metadata": "tsx scripts/populate-media-metadata.ts",
     "sandbox": "sandbox",
-    "sandbox:reset-references": "tsx scripts/reset-sandbox-references.ts",
-    "sandbox:snapshot": "tsx scripts/sandbox.ts",
+    "sandbox:snapshot": "tsx scripts/create-sandbox-snapshot.ts",
     "start": "next start",
     "test:e2e": "playwright test",
     "test:integration": "node --import tsx --test \"tests/integration/**/*.test.ts\"",
@@ -73,7 +71,6 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@agent-browser/sandbox": "0.45.0",
     "@ai-sdk/provider": "4.0.39",
     "@playwright/test": "1.65.1",
     "@tailwindcss/postcss": "4.3.5",

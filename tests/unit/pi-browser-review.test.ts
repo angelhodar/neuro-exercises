@@ -1,18 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readPiReviewReport } from "../../scripts/pi-browser-review";
+import { readPiAnswer } from "../../lib/ai/functional-review/pi-runtime";
 
-const check = {
-  expected: "The exercise accepts an exact match.",
-  observed: "The result showed 1/1.",
-  status: "pass",
-  steps: ["Replay the sequence."],
-};
-const report = {
-  configuration: check,
-  playback: check,
-  scoring: { ...check, score: "1/1" },
-};
+const report = { summary: "The exercise accepts an exact match." };
 
 function piOutput(text: string, stopReason = "stop") {
   return [
@@ -37,37 +27,17 @@ function piOutput(text: string, stopReason = "stop") {
 
 test("Pi review accepts a raw or fenced JSON final message", () => {
   const json = JSON.stringify(report, null, 2);
-  assert.deepEqual(readPiReviewReport(piOutput(json)), report);
+  assert.deepEqual(readPiAnswer(piOutput(json)), report);
   assert.deepEqual(
-    readPiReviewReport(piOutput(`\`\`\`json\n${json}\n\`\`\``)),
+    readPiAnswer(piOutput(`\`\`\`json\n${json}\n\`\`\``)),
     report
   );
 });
 
-test("Pi review rejects incomplete or invalid reports", () => {
+test("Pi review rejects an unsuccessful final message or malformed JSON", () => {
   assert.throws(
-    () => readPiReviewReport(piOutput("{}", "error")),
+    () => readPiAnswer(piOutput("{}", "error")),
     /without a final report/
   );
-  assert.throws(() => readPiReviewReport(piOutput("{}")));
-});
-
-test("Pi review accepts a missing score only when scoring is unverified", () => {
-  const unverified = {
-    ...report,
-    scoring: { ...check, score: null, status: "unverified" },
-  };
-  assert.deepEqual(
-    readPiReviewReport(piOutput(JSON.stringify(unverified))),
-    unverified
-  );
-  assert.throws(
-    () =>
-      readPiReviewReport(
-        piOutput(
-          JSON.stringify({ ...report, scoring: { ...check, score: null } })
-        )
-      ),
-    /without observing a score/
-  );
+  assert.throws(() => readPiAnswer(piOutput("{")), SyntaxError);
 });

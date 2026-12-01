@@ -5,7 +5,7 @@ import {
   assertWorkspaceIdentity,
   getSandboxNamespace,
   getWorkspaceIdentity,
-} from "../../lib/sandbox-identity";
+} from "../../lib/sandbox/identity";
 
 const DERIVED_NAMESPACE = /^preview-[a-f0-9]{16}$/;
 const MISSING_METADATA = /requires VERCEL_PROJECT_ID/;

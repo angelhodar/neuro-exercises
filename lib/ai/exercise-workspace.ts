@@ -2,14 +2,15 @@ import { setTimeout as delay } from "node:timers/promises";
 import { Sandbox } from "@vercel/sandbox";
 import type { NetworkPolicy } from "@vercel/sandbox";
 import { getLatestSnapshot } from "@/app/actions/snapshots";
+import { config } from "@/lib/config";
 import type { Exercise } from "@/lib/db/schema";
-import { createSnapshot, SANDBOX_PROJECT_DIR } from "@/lib/sandbox";
 import {
   assertWorkspaceIdentity,
   canReusePreviewSandbox,
   getPreviewSandboxName,
   getSandboxNamespace,
-} from "@/lib/sandbox-identity";
+} from "@/lib/sandbox/identity";
+import { createSnapshot } from "@/lib/sandbox/snapshot";
 import { createBlobUrl } from "@/lib/utils";
 import { extractFiles } from "@/lib/zip";
 import {
@@ -45,7 +46,7 @@ async function writeSandboxEnv(
     [
       {
         content: Buffer.from(createSandboxEnv(exercise)),
-        path: `${SANDBOX_PROJECT_DIR}/.env`,
+        path: `${config.SANDBOX_PROJECT_DIR}/.env`,
       },
     ],
     { signal }
@@ -95,7 +96,7 @@ async function restoreCheckpoint(
       args: [
         "-e",
         'const fs = require("node:fs"); try { fs.renameSync(process.argv[1], process.argv[2]); } catch (error) { if (error.code !== "ENOENT") throw error; }',
-        `${SANDBOX_PROJECT_DIR}/${directory}`,
+        `${config.SANDBOX_PROJECT_DIR}/${directory}`,
         `/vercel/sandbox/review-base-${crypto.randomUUID()}`,
       ],
       cmd: "node",
@@ -108,7 +109,7 @@ async function restoreCheckpoint(
   await sandbox.writeFiles(
     files.map((file) => ({
       content: Buffer.from(file.content),
-      path: `${SANDBOX_PROJECT_DIR}/${file.path}`,
+      path: `${config.SANDBOX_PROJECT_DIR}/${file.path}`,
     })),
     { signal: review?.signal }
   );
@@ -153,7 +154,7 @@ async function ensureDevServer(sandbox: Sandbox) {
   await sandbox.runCommand({
     args: ["run", "dev"],
     cmd: "pnpm",
-    cwd: SANDBOX_PROJECT_DIR,
+    cwd: config.SANDBOX_PROJECT_DIR,
     detached: true,
   });
   await waitForUrl(
@@ -342,7 +343,7 @@ export async function createReviewPreviewSandbox({
         String(DEV_SERVER_PORT),
       ],
       cmd: "pnpm",
-      cwd: SANDBOX_PROJECT_DIR,
+      cwd: config.SANDBOX_PROJECT_DIR,
       detached: true,
       signal,
     });

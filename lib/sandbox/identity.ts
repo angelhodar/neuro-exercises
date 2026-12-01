@@ -58,7 +58,7 @@ export function assertWorkspaceIdentity(
       workspace.sandboxName !== expected.sandboxName)
   ) {
     throw new Error(
-      "Stored workspace belongs to a legacy or different Sandbox namespace. Stop generation traffic, verify DATABASE_URL and SANDBOX_NAMESPACE, then run pnpm run sandbox:reset-references --confirm"
+      "Stored workspace belongs to a legacy or different Sandbox namespace. Verify DATABASE_URL and SANDBOX_NAMESPACE before retrying"
     );
   }
   return expected;

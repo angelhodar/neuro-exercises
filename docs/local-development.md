@@ -65,7 +65,7 @@ Unit and integration tests run without a development database. `pnpm test:e2e` r
 
 Contributor testing conventions are in [the test guide](../tests/README.md).
 
-**Do not treat `pnpm run build` as a harmless check:** it applies migrations to the configured database. Confirm targets before maintenance, backfills, or reset commands.
+**Do not treat `pnpm run build` as a harmless check:** it applies migrations to the configured database. Confirm targets before database maintenance.
 
 ## Stopping and troubleshooting
 

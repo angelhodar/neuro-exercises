@@ -23,7 +23,7 @@ import { searchImages as searchImagesFromSerper } from "@/lib/media/serper";
 import type { DownloadableImage } from "@/lib/media/serper";
 import type { CreateManualMediaSchema } from "@/lib/schemas/medias";
 import { mediaMetadataSchema } from "@/lib/schemas/medias";
-import { deleteBlobs, uploadBlob } from "@/lib/storage";
+import { deleteBlobs, uploadBlob } from "@/lib/storage/server";
 import { createBlobUrl, downloadFromUrl } from "@/lib/utils";
 
 const IMAGE_MODEL = "spacexai/grok-imagine-image-2.0";

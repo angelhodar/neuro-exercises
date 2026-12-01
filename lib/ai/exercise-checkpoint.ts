@@ -1,6 +1,6 @@
 import type { Sandbox } from "@vercel/sandbox";
-import { SANDBOX_PROJECT_DIR } from "@/lib/sandbox";
-import { uploadBlob } from "@/lib/storage";
+import { config } from "@/lib/config";
+import { uploadBlob } from "@/lib/storage/server";
 import { createZipBuffer } from "@/lib/zip";
 
 const ALLOWED_FILE = /\.(?:json|md|ts|tsx)$/;
@@ -32,7 +32,7 @@ async function collectExerciseFiles(sandbox: Sandbox, slug: string) {
   const symlinks = await sandbox.runCommand({
     args: [directory, "-type", "l", "-print"],
     cmd: "find",
-    cwd: SANDBOX_PROJECT_DIR,
+    cwd: config.SANDBOX_PROJECT_DIR,
   });
 
   if ((await symlinks.stdout()).trim()) {
@@ -42,7 +42,7 @@ async function collectExerciseFiles(sandbox: Sandbox, slug: string) {
   const result = await sandbox.runCommand({
     args: [directory, "-type", "f", "-print"],
     cmd: "find",
-    cwd: SANDBOX_PROJECT_DIR,
+    cwd: config.SANDBOX_PROJECT_DIR,
   });
 
   if (result.exitCode !== 0) {
@@ -82,7 +82,7 @@ async function collectExerciseFiles(sandbox: Sandbox, slug: string) {
   const files = await Promise.all(
     paths.map(async (path): Promise<ExerciseFile> => {
       const content = await sandbox.readFileToBuffer({
-        path: `${SANDBOX_PROJECT_DIR}/${path}`,
+        path: `${config.SANDBOX_PROJECT_DIR}/${path}`,
       });
 
       if (!content) {
@@ -109,7 +109,7 @@ async function verifyExercise(sandbox: Sandbox, slug: string) {
   const typecheck = await sandbox.runCommand({
     args: ["run", "ts-check"],
     cmd: "pnpm",
-    cwd: SANDBOX_PROJECT_DIR,
+    cwd: config.SANDBOX_PROJECT_DIR,
   });
 
   if (typecheck.exitCode !== 0) {
@@ -122,7 +122,7 @@ async function verifyExercise(sandbox: Sandbox, slug: string) {
   const lint = await sandbox.runCommand({
     args: ["run", "check", directory],
     cmd: "pnpm",
-    cwd: SANDBOX_PROJECT_DIR,
+    cwd: config.SANDBOX_PROJECT_DIR,
   });
 
   if (lint.exitCode !== 0) {

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { functionalReviewReportSchema } from "../../lib/ai/functional-review/report";
 import { getReviewSpecification } from "../../lib/ai/functional-review/specification";
 import { formatExerciseBrief } from "../../lib/ai/refinement/format-brief";
-import { wordCategoryBrief } from "../../scripts/fixtures/word-category/brief";
+import { wordCategoryBrief } from "../../scripts/demo-exercise/word-category/brief";
 
 test("a selected checkpoint uses the original brief and completed revisions through that checkpoint", () => {
   const approvedBrief = formatExerciseBrief(wordCategoryBrief);

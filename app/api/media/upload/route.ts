@@ -4,7 +4,7 @@ import type { HandleUploadPresignedBody } from "@vercel/blob/client";
 import { metric } from "@vercel/functions";
 import { NextResponse } from "next/server";
 import { AuthError, requireAuth } from "@/lib/auth/require-auth";
-import { getPublicBlobCredentials } from "@/lib/storage";
+import { getPublicBlobCredentials } from "@/lib/storage/server";
 
 const allowedContentTypes = ["image/*", "audio/*", "video/*"];
 

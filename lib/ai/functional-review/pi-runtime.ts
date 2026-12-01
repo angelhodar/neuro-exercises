@@ -2,9 +2,8 @@ import { getVercelOidcToken } from "@vercel/oidc";
 import type { NetworkPolicy, Sandbox } from "@vercel/sandbox";
 import { z } from "zod";
 
-const PI_PACKAGE = "@earendil-works/pi-coding-agent@1.6.1";
 const GATEWAY_HOST = "ai-gateway.vercel.sh";
-const MODEL = "anthropic/claude-sonnet-5.5";
+export const PI_MODEL = "anthropic/claude-sonnet-5.5";
 export const PI_DIR = "/vercel/sandbox/pi-review";
 const GATEWAY_PLACEHOLDER = "sandbox-pi-review";
 export const BROWSER_TOOLS = [
@@ -60,18 +59,6 @@ export async function preparePiSession({
   signal?: AbortSignal;
   tools: string[];
 }) {
-  const installed = await browser.runCommand({
-    args: ["install", "--global", PI_PACKAGE],
-    cmd: "npm",
-    signal: signal
-      ? AbortSignal.any([signal, AbortSignal.timeout(90_000)])
-      : AbortSignal.timeout(90_000),
-  });
-  if (installed.exitCode !== 0) {
-    throw new Error(
-      `Pinned Pi installation failed (exit ${installed.exitCode})`
-    );
-  }
   const networkPolicy: NetworkPolicy = {
     allow: {
       ...hosts,
@@ -171,6 +158,14 @@ export function createReviewBrowserEnv(url: URL) {
   };
 }
 
+export function createPiEnvironment(env: Record<string, string>) {
+  return {
+    ...env,
+    AI_GATEWAY_API_KEY: GATEWAY_PLACEHOLDER,
+    PI_CODING_AGENT_DIR: PI_DIR,
+  };
+}
+
 export async function runPiSession({
   brief,
   browser,
@@ -213,7 +208,7 @@ export async function runPiSession({
       "--provider",
       "vercel-ai-gateway",
       "--model",
-      MODEL,
+      PI_MODEL,
       "--thinking",
       "off",
       "--system-prompt",
@@ -223,11 +218,7 @@ export async function runPiSession({
     ],
     cmd: "timeout",
     cwd: PI_DIR,
-    env: {
-      ...env,
-      AI_GATEWAY_API_KEY: GATEWAY_PLACEHOLDER,
-      PI_CODING_AGENT_DIR: PI_DIR,
-    },
+    env: createPiEnvironment(env),
     signal,
   });
   if (result.exitCode !== 0) {

@@ -1,0 +1,122 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+
+const invalidSettings = /DATABASE_DRIVER/;
+const invalidSandboxSettings = /SANDBOX_PROJECT_DIR/;
+const databaseUrl = "postgresql://localhost/from-file";
+const sandboxDefaults = {
+  REPO_URL: "https://github.com/angelhodar/neuro-exercises.git",
+  SANDBOX_PROJECT_DIR: "/vercel/neuro-exercises",
+};
+
+function readConfig(directory: string, env: Record<string, string> = {}) {
+  return spawnSync(
+    process.execPath,
+    [
+      "--import",
+      "tsx",
+      "--eval",
+      `
+        process.chdir(process.argv[1]);
+        const { config } = require("./lib/config.ts");
+        console.log(JSON.stringify(config));
+      `,
+      directory,
+    ],
+    { encoding: "utf-8", env: { NODE_ENV: "test", ...env } }
+  );
+}
+
+test("configuration loads local defaults and skips .env on Vercel", (t) => {
+  const directory = mkdtempSync(path.join(tmpdir(), "neuro-config-"));
+  t.after(() => rmSync(directory, { recursive: true }));
+
+  const withoutFile = readConfig(directory);
+  assert.equal(withoutFile.status, 0, withoutFile.stderr);
+  assert.deepEqual(JSON.parse(withoutFile.stdout), {
+    ...sandboxDefaults,
+    DATABASE_DRIVER: "postgres",
+  });
+
+  writeFileSync(
+    path.join(directory, ".env"),
+    `DATABASE_URL=${databaseUrl}\nDATABASE_DRIVER=postgres\nSANDBOX_NAME=local\n`
+  );
+  const local = readConfig(directory, { SANDBOX_NAME: "from-process" });
+  assert.equal(local.status, 0, local.stderr);
+  assert.deepEqual(JSON.parse(local.stdout), {
+    ...sandboxDefaults,
+    DATABASE_DRIVER: "postgres",
+    DATABASE_URL: databaseUrl,
+    SANDBOX_NAME: "from-process",
+  });
+
+  const hosted = readConfig(directory, { VERCEL: "1" });
+  assert.equal(hosted.status, 0, hosted.stderr);
+  assert.deepEqual(JSON.parse(hosted.stdout), {
+    ...sandboxDefaults,
+    DATABASE_DRIVER: "postgres",
+    VERCEL: "1",
+  });
+
+  const invalid = readConfig(directory, { DATABASE_DRIVER: "mysql" });
+  assert.equal(invalid.status, 1);
+  assert.match(invalid.stderr, invalidSettings);
+});
+
+test("configuration infers the database driver and honors explicit overrides", () => {
+  const cases = [
+    { databaseUrl, expected: "postgres" },
+    {
+      databaseUrl: "postgresql://db.example.invalid/dev",
+      expected: "postgres",
+    },
+    { databaseUrl: "postgresql://ep-example.neon.tech/dev", expected: "neon" },
+    {
+      databaseUrl: "postgresql://ep-example.neon.tech/dev",
+      driver: "postgres",
+      expected: "postgres",
+    },
+  ];
+
+  for (const { databaseUrl: url, driver, expected } of cases) {
+    const result = readConfig(process.cwd(), {
+      DATABASE_DRIVER: driver ?? "",
+      DATABASE_URL: url,
+      VERCEL: "1",
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), {
+      ...sandboxDefaults,
+      DATABASE_DRIVER: expected,
+      DATABASE_URL: url,
+      VERCEL: "1",
+    });
+  }
+});
+
+test("configuration accepts a sandbox repository and checkout override", () => {
+  const result = readConfig(process.cwd(), {
+    REPO_URL: "https://github.com/example/demo.git",
+    SANDBOX_PROJECT_DIR: "/vercel/demo/",
+    VERCEL: "1",
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), {
+    DATABASE_DRIVER: "postgres",
+    REPO_URL: "https://github.com/example/demo.git",
+    SANDBOX_PROJECT_DIR: "/vercel/demo",
+    VERCEL: "1",
+  });
+
+  const invalid = readConfig(process.cwd(), {
+    SANDBOX_PROJECT_DIR: "demo",
+    VERCEL: "1",
+  });
+  assert.equal(invalid.status, 1);
+  assert.match(invalid.stderr, invalidSandboxSettings);
+});

@@ -29,4 +29,4 @@ Review generated changes and verify the target database before applying them. Di
 
 Organizations do not currently provide complete separation of every resource. Some information is owned by individual creators, while some catalog resources have broader read access.
 
-When copying a database into another environment, configure a distinct `SANDBOX_NAMESPACE` and clear copied remote workspace references before generation. Otherwise, stored editing state can still belong to the source environment. Follow [deployment](deployment.md); do not modify production records merely to prepare a preview.
+When copying a database into another environment, configure a distinct `SANDBOX_NAMESPACE`. Copied workspace references need separate maintenance before generation can resume. See [deployment](deployment.md#existing-or-copied-databases).

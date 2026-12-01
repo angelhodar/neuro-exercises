@@ -25,7 +25,7 @@ import type {
   RegisterExerciseSchema,
   UpdateExerciseSchema,
 } from "@/lib/schemas/exercises";
-import { uploadBlobPathname } from "@/lib/storage";
+import { uploadBlobPathname } from "@/lib/storage/server";
 import { createExerciseGeneration } from "./generations";
 
 // Función para subir thumbnail manualmente

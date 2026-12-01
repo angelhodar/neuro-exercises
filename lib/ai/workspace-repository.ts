@@ -5,7 +5,7 @@ import type { ExerciseWorkspace } from "@/lib/db/schema";
 import {
   assertWorkspaceIdentity,
   getWorkspaceIdentity,
-} from "@/lib/sandbox-identity";
+} from "@/lib/sandbox/identity";
 
 const WORKSPACE_LOCK_MS = 30 * 60 * 1000;
 

@@ -1,6 +1,6 @@
 # Environment variables
 
-Use [`.env.example`](../.env.example) as a starting point. Never commit real secrets. Standalone scripts load `.env`; deployment settings can be supplied directly. Restart processes after changes.
+Use [`.env.example`](../.env.example) as a starting point. Never commit real secrets. Standalone scripts load `.env` locally and skip it when `VERCEL` is set, using the environment variables provided by Vercel. Restart processes after changes.
 
 ## Application and database
 
@@ -33,10 +33,14 @@ Only configure services needed for the features you use. Shared credentials do n
 | `SANDBOX_NAMESPACE` | Unique, stable identifier per independent database/environment. Required locally and in production, e.g. `local-angel` or `production`. Optional in Vercel previews: when unset, derived from the project and Git branch. Explicit values use 1–24 lowercase letters/digits/hyphens with alphanumeric ends. |
 | `SANDBOX_BRANCH` | Optional published source revision for creating the prepared preview environment. |
 | `SANDBOX_NAME` | Optional existing sandbox to use when creating a snapshot. |
-| `AGENT_BROWSER_SNAPSHOT_ID` | Prepared browser snapshot for manual functional review. Create it with `pnpm exec tsx scripts/create-agent-browser-snapshot.ts` in the intended Vercel project and replace it before it expires. |
+| `REPO_URL` | Optional HTTPS Git URL used to create exercise base snapshots. Defaults to this project's repository. |
+| `SANDBOX_PROJECT_DIR` | Optional absolute path to the checkout inside exercise sandboxes. Defaults to `/vercel/neuro-exercises`; update it if the checkout location changes. |
+| `AGENT_BROWSER_SNAPSHOT_ID` | Prepared snapshot with agent-browser, Chrome, and Pi for functional reviews. Create it with `pnpm run sandbox:snapshot --agent-browser` in the intended Vercel project, then set this variable to the ID it prints. Rebuild any older snapshot that does not include Pi, and replace snapshots before they expire. |
 | `PRIVATE_STORE_ID` | ID of a separate **private** Vercel Blob store connected to this environment. The reviewer uses Vercel OIDC to store and read report screenshots. |
 
 Use the platform's project-linking/authentication flow for local Sandbox access. Importing remote environment settings can overwrite local database configuration; verify the result carefully.
+
+Set repository and checkout overrides before creating base snapshots and workspaces. Existing sandboxes and snapshots retain their original checkout.
 
 For local media uploads and checkpoint saves, connect the public Blob store to Development and use a valid `VERCEL_OIDC_TOKEN` from the linked project. The public store's `BLOB_STORE_ID` and `NEXT_PUBLIC_BLOB_URL` must refer to the same store.
 
@@ -49,7 +53,7 @@ vercel storage connect review-evidence --prefix PRIVATE --environment developmen
 
 Connect only the environments that should run reviews. For local reviews, the store must be connected to Development and the app must have a valid `VERCEL_OIDC_TOKEN` from the linked project.
 
-Do not use a single namespace for all previews or change it on every deployment. Existing/copied workspace references may need an explicit reset; see [deployment](deployment.md).
+Do not use a single namespace for all previews or change it on every deployment. See [deployment](deployment.md#existing-or-copied-databases) for copied databases.
 
 For automatic preview namespaces, enable Vercel's system environment variables. `VERCEL_ENV=preview`, `VERCEL_PROJECT_ID`, and `VERCEL_GIT_COMMIT_REF` must be available at build and runtime. The derived `preview-` namespace is stable across redeployments and PR creation and differs between projects/branches. Missing metadata fails closed; non-Git previews can use an explicit unique namespace. Remove any shared Preview-scoped `SANDBOX_NAMESPACE` to enable derivation.
 

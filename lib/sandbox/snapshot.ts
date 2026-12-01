@@ -1,8 +1,13 @@
 import { execSync } from "node:child_process";
 import { Sandbox } from "@vercel/sandbox";
-import type { SnapshotInfo } from "@/app/actions/snapshots";
+import { config } from "../config";
 
-const REPO_URL = "https://github.com/angelhodar/neuro-exercises.git";
+const LEADING_DOT_SLASH = /^\.\//;
+
+export interface SnapshotInfo {
+  expiresAt: Date | undefined;
+  snapshotId: string;
+}
 
 function detectGitBranch(): string | null {
   try {
@@ -17,18 +22,25 @@ function detectGitBranch(): string | null {
   }
 }
 
-const SOURCE_REVISION =
-  process.env.SANDBOX_BRANCH ??
-  process.env.VERCEL_GIT_COMMIT_SHA ??
-  detectGitBranch() ??
-  "main";
-const LEADING_DOT_SLASH = /^\.\//;
-export const SANDBOX_PROJECT_DIR = "/vercel/neuro-exercises";
+let sourceRevision: string | undefined;
+
+function getSnapshotSource() {
+  sourceRevision ??=
+    config.SANDBOX_BRANCH ??
+    config.VERCEL_GIT_COMMIT_SHA ??
+    detectGitBranch() ??
+    "main";
+  const nameRevision =
+    config.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ?? sourceRevision;
+  return {
+    name: `exercise-base-${nameRevision}`.replaceAll(/[^a-zA-Z0-9_-]/g, "-"),
+    revision: sourceRevision,
+  };
+}
 
 export function getBaseSandboxName() {
-  const revision =
-    process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ?? SOURCE_REVISION;
-  return `exercise-base-${revision}`.replaceAll(/[^a-zA-Z0-9_-]/g, "-");
+  const { name } = getSnapshotSource();
+  return name;
 }
 
 async function copySandboxVariants(sandbox: Sandbox) {
@@ -36,7 +48,7 @@ async function copySandboxVariants(sandbox: Sandbox) {
   const findResult = await sandbox.runCommand({
     args: [".", "-name", "*.sandbox.ts", "-o", "-name", "*.sandbox.tsx"],
     cmd: "find",
-    cwd: SANDBOX_PROJECT_DIR,
+    cwd: config.SANDBOX_PROJECT_DIR,
   });
   const sandboxFiles = (await findResult.stdout())
     .split("\n")
@@ -51,7 +63,7 @@ async function copySandboxVariants(sandbox: Sandbox) {
       await sandbox.runCommand({
         args: [src, dst],
         cmd: "cp",
-        cwd: SANDBOX_PROJECT_DIR,
+        cwd: config.SANDBOX_PROJECT_DIR,
       });
       console.log(`  Copied ${src} -> ${dst}`);
     })
@@ -70,12 +82,13 @@ export async function createSnapshot(
     console.log(`Connected (status: ${sandbox.status})`);
   } else {
     console.log("Creating sandbox from git repo...");
+    const { name, revision } = getSnapshotSource();
     sandbox = await Sandbox.getOrCreate({
       image: "vercel/sandbox/node:26",
-      name: getBaseSandboxName(),
+      name,
       persistent: true,
       ports: [3000],
-      source: { revision: SOURCE_REVISION, type: "git", url: REPO_URL },
+      source: { revision, type: "git", url: config.REPO_URL },
       timeout: 600_000,
     });
     console.log(`Sandbox created: ${sandbox.name}`);
@@ -85,7 +98,7 @@ export async function createSnapshot(
   const installResult = await sandbox.runCommand({
     args: ["install", "--frozen-lockfile"],
     cmd: "pnpm",
-    cwd: SANDBOX_PROJECT_DIR,
+    cwd: config.SANDBOX_PROJECT_DIR,
   });
   const installOutput =
     (await installResult.stderr()) || (await installResult.stdout());

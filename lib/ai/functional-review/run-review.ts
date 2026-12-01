@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { Sandbox } from "@vercel/sandbox";
 import { createReviewPreviewSandbox } from "@/lib/ai/exercise-workspace";
 import type { Exercise } from "@/lib/db/schema";
-import { getSandboxNamespace } from "@/lib/sandbox-identity";
+import { getSandboxNamespace } from "@/lib/sandbox/identity";
 import { EVIDENCE_DIR, REVIEW_TOOLS } from "./browser-tools";
 import { collectReviewScreenshots } from "./evidence";
 import {
@@ -116,7 +116,7 @@ export async function runCheckpointReview({
     }),
     Sandbox.create({
       name: `review-browser-${reviewId}`,
-      networkPolicy: { allow: ["registry.npmjs.org"] },
+      networkPolicy: "deny-all",
       persistent: false,
       ports: [],
       signal,

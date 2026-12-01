@@ -1,7 +1,6 @@
 import { issueSignedToken } from "@vercel/blob";
 import { handleUploadPresigned } from "@vercel/blob/client";
 import type { HandleUploadPresignedBody } from "@vercel/blob/client";
-import { metric } from "@vercel/functions";
 import { NextResponse } from "next/server";
 import { AuthError, requireAuth } from "@/lib/auth/require-auth";
 import { getPublicBlobCredentials } from "@/lib/storage/server";
@@ -27,30 +26,16 @@ export async function POST(request: Request): Promise<NextResponse> {
         ) {
           throw new Error("Invalid upload pathname");
         }
-        const startedAt = performance.now();
-        let outcome = "failed";
-        try {
-          const token = await issueSignedToken({
-            ...(await getPublicBlobCredentials()),
-            allowedContentTypes,
-            operations: ["put"],
-            pathname,
-          });
-          outcome = "issued";
-          return {
-            token,
-            urlOptions: { addRandomSuffix: true, allowedContentTypes },
-          };
-        } finally {
-          metric("media_upload.delegations", 1, { outcome });
-          metric(
-            "media_upload.delegation_duration_ms",
-            performance.now() - startedAt,
-            {
-              outcome,
-            }
-          );
-        }
+        const token = await issueSignedToken({
+          ...(await getPublicBlobCredentials()),
+          allowedContentTypes,
+          operations: ["put"],
+          pathname,
+        });
+        return {
+          token,
+          urlOptions: { addRandomSuffix: true, allowedContentTypes },
+        };
       },
       request,
     });

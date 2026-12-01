@@ -33,7 +33,7 @@ import type {
   DownloadableImage,
   ImageResult,
   SearchResponse,
-} from "@/lib/media/serper";
+} from "@/lib/media/search";
 
 const searchSchema = z.object({
   query: z.string().min(1, "Introduce un criterio de búsqueda"),

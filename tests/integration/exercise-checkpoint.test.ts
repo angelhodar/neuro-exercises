@@ -4,7 +4,6 @@ import { createServer } from "node:http";
 import { buffer } from "node:stream/consumers";
 import { test } from "node:test";
 import type { Sandbox } from "@vercel/sandbox";
-import { createExerciseCheckpoint } from "../../lib/ai/exercise-checkpoint";
 import { extractFiles } from "../../lib/zip";
 
 const slug = "attention";
@@ -102,6 +101,8 @@ test(
       process.env = previous;
     });
 
+    const { createExerciseCheckpoint } =
+      await import("../../lib/ai/exercise-checkpoint");
     await assert.rejects(
       createExerciseCheckpoint(sandbox({ listed: files.slice(0, -1) }), slug),
       {

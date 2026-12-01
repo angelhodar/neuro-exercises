@@ -13,20 +13,19 @@ import {
 } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { generateEmbedding, generateQueryEmbedding } from "@/lib/ai/embedding";
-import { translatePromptToEnglish } from "@/lib/ai/translate";
 import { requireAuth } from "@/lib/auth/require-auth";
+import { config } from "@/lib/config";
 import { db } from "@/lib/db";
 import { medias } from "@/lib/db/schema";
 import type { Media } from "@/lib/db/schema";
 import { optimizeImage } from "@/lib/media/optimize";
-import { searchImages as searchImagesFromSerper } from "@/lib/media/serper";
-import type { DownloadableImage } from "@/lib/media/serper";
+import { searchImages as searchWebImages } from "@/lib/media/search";
+import type { DownloadableImage } from "@/lib/media/search";
 import type { CreateManualMediaSchema } from "@/lib/schemas/medias";
 import { mediaMetadataSchema } from "@/lib/schemas/medias";
 import { deleteBlobs, uploadBlob } from "@/lib/storage/server";
 import { createBlobUrl, downloadFromUrl } from "@/lib/utils";
 
-const IMAGE_MODEL = "spacexai/grok-imagine-image-2.0";
 const BASE64_PREFIX_REGEX = /^data:image\/\w+;base64,/;
 
 async function generateImageMetadata(imageUrl: string) {
@@ -46,7 +45,7 @@ async function generateImageMetadata(imageUrl: string) {
         role: "user",
       },
     ],
-    model: "google/gemini-3.8-flash",
+    model: config.AI_METADATA_MODEL,
     output: Output.object({ schema: mediaMetadataSchema }),
   });
 
@@ -61,14 +60,12 @@ async function generateOptimizedImage(
   prompt: string,
   sourceImage?: Buffer
 ): Promise<Buffer> {
-  const translatedPrompt = await translatePromptToEnglish(prompt);
-
   const imagePrompt = sourceImage
-    ? { images: [sourceImage], text: translatedPrompt }
-    : `Generate an image of ${translatedPrompt.toLowerCase()}, clear and simple, centered, white background`;
+    ? { images: [sourceImage], text: prompt }
+    : `Generate an image of "${prompt}", clear and simple, centered, white background`;
 
   const { images } = await generateImage({
-    model: IMAGE_MODEL,
+    model: config.AI_IMAGE_MODEL,
     prompt: imagePrompt,
     size: "512x512",
   });
@@ -103,7 +100,7 @@ async function uploadAndInsertMedia(
     derivedFrom: derivedFrom ?? null,
     description: metadata.description,
     embedding,
-    metadata: { model: IMAGE_MODEL, prompt },
+    metadata: { model: config.AI_IMAGE_MODEL, prompt },
     mimeType: "image/webp",
     name:
       metadata.name.charAt(0).toUpperCase() +
@@ -193,7 +190,7 @@ export async function deleteMedia(media: Media) {
 }
 
 export async function searchImages(query: string, numResults?: number) {
-  return await searchImagesFromSerper(query, numResults);
+  return await searchWebImages(query, numResults);
 }
 
 export async function transferImagesToLibrary(images: DownloadableImage[]) {

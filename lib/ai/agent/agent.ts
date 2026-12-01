@@ -1,6 +1,7 @@
 import { createPi } from "@ai-sdk/harness-pi";
 import { HarnessAgent } from "@ai-sdk/harness/agent";
 import { z } from "zod";
+import { config } from "@/lib/config";
 import { buildSystemPrompt } from "./prompts";
 
 const pi = createPi({
@@ -11,7 +12,7 @@ const pi = createPi({
 export const exerciseAgent = new HarnessAgent({
   callOptionsSchema: z.object({ slug: z.string() }),
   harness: pi,
-  model: "anthropic/claude-sonnet-5.5",
+  model: config.AI_IMPLEMENTATION_MODEL,
   permissionMode: "allow-all",
   prepareCall: ({ options, ...call }) => ({
     ...call,

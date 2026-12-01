@@ -1,9 +1,9 @@
 import { getVercelOidcToken } from "@vercel/oidc";
 import type { NetworkPolicy, Sandbox } from "@vercel/sandbox";
 import { z } from "zod";
+import { config } from "@/lib/config";
 
 const GATEWAY_HOST = "ai-gateway.vercel.sh";
-export const PI_MODEL = "anthropic/claude-sonnet-5.5";
 export const PI_DIR = "/vercel/sandbox/pi-review";
 const GATEWAY_PLACEHOLDER = "sandbox-pi-review";
 export const BROWSER_TOOLS = [
@@ -29,8 +29,8 @@ const assistantMessageEnd = z.object({
 });
 
 export async function getReviewCredential() {
-  if (process.env.AI_GATEWAY_API_KEY) {
-    return process.env.AI_GATEWAY_API_KEY;
+  if (config.AI_GATEWAY_API_KEY) {
+    return config.AI_GATEWAY_API_KEY;
   }
   try {
     return await getVercelOidcToken();
@@ -208,7 +208,7 @@ export async function runPiSession({
       "--provider",
       "vercel-ai-gateway",
       "--model",
-      PI_MODEL,
+      config.AI_REVIEW_MODEL,
       "--thinking",
       "off",
       "--system-prompt",

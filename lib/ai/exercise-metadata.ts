@@ -1,4 +1,5 @@
 import { generateImage, generateText, Output } from "ai";
+import { config } from "@/lib/config";
 import { generatedExerciseSchema } from "@/lib/schemas/exercises";
 import { uploadBlobPathname } from "@/lib/storage/server";
 import { generateAudio } from "./audio";
@@ -7,7 +8,7 @@ export async function generateExerciseData(prompt: string) {
   const { output } = await generateText({
     instructions:
       "Eres un especialista en neuropsicología y diseño de ejercicios cognitivos. Tu tarea es generar metadatos completos para un ejercicio neurocognitivo basándote en la descripción del usuario. Cada campo del objeto que generes debe seguir exactamente las especificaciones descritas",
-    model: "google/gemini-3.8-flash",
+    model: config.AI_METADATA_MODEL,
     output: Output.object({ schema: generatedExerciseSchema }),
     prompt,
   });
@@ -23,7 +24,7 @@ export async function generateThumbnail(
 ): Promise<string | null> {
   try {
     const { images } = await generateImage({
-      model: "spacexai/grok-imagine-image-2.0",
+      model: config.AI_IMAGE_MODEL,
       prompt: `Generate an image of ${thumbnailPrompt.toLowerCase()}, clear and simple, centered, white background`,
       size: "512x512",
     });

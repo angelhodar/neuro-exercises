@@ -16,14 +16,26 @@ Use [`.env.example`](../.env.example) as a starting point. Never commit real sec
 
 | Variable | Purpose |
 | --- | --- |
-| `AI_GATEWAY_API_KEY` | AI service access for authoring and supporting features; hosted deployments may use provider-managed authentication. |
+| `AI_GATEWAY_API_KEY` | AI service access for authoring and supporting features, including generated speech. Vercel deployments can use OIDC instead. |
 | `BLOB_STORE_ID` | Public Vercel Blob store for media and checkpoints. Writes and deletes use Vercel OIDC. |
 | `BLOB_WEBHOOK_PUBLIC_KEY` | Public store's webhook verification key, supplied by the Vercel Blob connection for presigned browser uploads. |
 | `NEXT_PUBLIC_BLOB_URL` | Public base URL matching that storage account. Browser-visible, not a secret. |
-| `CARTESIA_API_KEY` | Generated speech audio. |
 | `SERPER_API_KEY` | Web image search. |
 
 Only configure services needed for the features you use. Shared credentials do not imply isolated development/production resources.
+
+### AI model overrides
+
+These are optional server-side settings. Use an [AI Gateway model ID](https://vercel.com/ai-gateway/models) in `provider/model` format, or leave the variable unset to use the app's default.
+
+| Variable | Used for |
+| --- | --- |
+| `AI_IMAGE_MODEL` | Media generation and editing, and exercise thumbnails. Use a model that supports image editing and the requested image size. |
+| `AI_SPEECH_MODEL` | Exercise narration. Use a speech model that supports Spanish, the configured voice, and MP3 output. |
+| `AI_METADATA_MODEL` | Exercise metadata and media image analysis. Use a model that accepts image input and supports structured output. |
+| `AI_REQUIREMENTS_MODEL` | The requirements agent. Use a text model with tool calling. |
+| `AI_IMPLEMENTATION_MODEL` | The implementation agent. Use a model supported by Pi for tool use through AI Gateway. |
+| `AI_REVIEW_MODEL` | Functional review and its manual review script. Use a Pi-compatible model that supports tool use through AI Gateway's Anthropic Messages API. |
 
 ## Remote workspaces and previews
 
@@ -36,7 +48,7 @@ Only configure services needed for the features you use. Shared credentials do n
 | `REPO_URL` | Optional HTTPS Git URL used to create exercise base snapshots. Defaults to this project's repository. |
 | `SANDBOX_PROJECT_DIR` | Optional absolute path to the checkout inside exercise sandboxes. Defaults to `/vercel/neuro-exercises`; update it if the checkout location changes. |
 | `AGENT_BROWSER_SNAPSHOT_ID` | Prepared snapshot with agent-browser, Chrome, and Pi for functional reviews. Create it with `pnpm run sandbox:snapshot --agent-browser` in the intended Vercel project, then set this variable to the ID it prints. Rebuild any older snapshot that does not include Pi, and replace snapshots before they expire. |
-| `PRIVATE_STORE_ID` | ID of a separate **private** Vercel Blob store connected to this environment. The reviewer uses Vercel OIDC to store and read report screenshots. |
+| `PRIVATE_BLOB_STORE_ID` | ID of a separate **private** Vercel Blob store connected to this environment. The reviewer uses Vercel OIDC to store and read report screenshots. |
 
 Use the platform's project-linking/authentication flow for local Sandbox access. Importing remote environment settings can overwrite local database configuration; verify the result carefully.
 
@@ -44,12 +56,14 @@ Set repository and checkout overrides before creating base snapshots and workspa
 
 For local media uploads and checkpoint saves, connect the public Blob store to Development and use a valid `VERCEL_OIDC_TOKEN` from the linked project. The public store's `BLOB_STORE_ID` and `NEXT_PUBLIC_BLOB_URL` must refer to the same store.
 
-For review evidence, connect the private Blob store with the `PRIVATE` environment-variable prefix. This keeps the existing media connection's default variables available to the rest of the app. For example, from the intended linked Vercel project:
+For review evidence, connect the private Blob store with the `PRIVATE_BLOB` environment-variable prefix. This creates `PRIVATE_BLOB_STORE_ID` alongside the public store's `BLOB_STORE_ID`. For example, from the intended linked Vercel project:
 
 ```bash
 vercel storage create review-evidence --type blob --access private
-vercel storage connect review-evidence --prefix PRIVATE --environment development --yes
+vercel storage connect review-evidence --prefix PRIVATE_BLOB --environment development --yes
 ```
+
+For an existing connection using the `PRIVATE` prefix, update it to `PRIVATE_BLOB` before deploying this change. Use `vercel storage update review-evidence --prefix PRIVATE_BLOB` for the store and project you intend to update, then refresh local environment variables if Development is connected.
 
 Connect only the environments that should run reviews. For local reviews, the store must be connected to Development and the app must have a valid `VERCEL_OIDC_TOKEN` from the linked project.
 

@@ -4,7 +4,7 @@ The media library provides reusable images, audio, and video that professionals 
 
 ## Adding and finding resources
 
-Resources can be uploaded manually. Images can also be created or refined with AI, or imported from web search.
+Resources can be uploaded manually. Images can also be created or refined with AI, or imported from web search. The image model uses prompts in the language you write them in.
 
 Names, descriptions, and tags help organize the library. Semantic search helps find resources by meaning rather than only exact keywords. Search quality depends on the available descriptions and indexing.
 

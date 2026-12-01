@@ -10,6 +10,7 @@ import { SandboxProvider } from "@/hooks/use-sandbox";
 import { hasReviewBlobConfiguration } from "@/lib/ai/functional-review/evidence";
 import { canEditExercise } from "@/lib/auth/can-edit-exercise";
 import { requireAuth } from "@/lib/auth/require-auth";
+import { config } from "@/lib/config";
 import { Chat } from "./chat";
 import { ExerciseHeader } from "./exercise-header";
 import { FunctionalReview } from "./functional-review";
@@ -107,7 +108,7 @@ export default async function ExerciseChatPage({ params }: PageProps) {
               <FunctionalReview
                 checkpoints={checkpoints}
                 configured={Boolean(
-                  process.env.AGENT_BROWSER_SNAPSHOT_ID &&
+                  config.AGENT_BROWSER_SNAPSHOT_ID &&
                   hasReviewBlobConfiguration()
                 )}
               />

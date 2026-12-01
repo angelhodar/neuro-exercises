@@ -24,7 +24,6 @@ export default function Home() {
         <div className="text-sm text-gray-500">
           Environment: Development Sandbox
         </div>
-        <pre>{JSON.stringify(process.env, null, 2)}</pre>
       </div>
     </div>
   );

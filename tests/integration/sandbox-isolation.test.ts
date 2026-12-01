@@ -6,13 +6,13 @@ import { Sandbox, Snapshot } from "@vercel/sandbox";
 import { drizzle } from "drizzle-orm/pglite";
 import * as schema from "../../lib/db/schema";
 import { createZipBuffer } from "../../lib/zip";
+import { mockServerConfig } from "../support/mock-server-config";
 
 const INVALID_NAMESPACE = /SANDBOX_NAMESPACE/;
 const WRONG_WORKSPACE = /legacy or different/;
 const FOREIGN_SANDBOX = /different namespace/;
 const postgres = new PGlite();
 const database = drizzle(postgres, { schema });
-const originalNamespace = process.env.SANDBOX_NAMESPACE;
 const calls: {
   method: string;
   name: string;
@@ -23,6 +23,7 @@ const commands: { cmd: string; args: string[] }[] = [];
 let identity: typeof import("../../lib/sandbox/identity");
 let repository: typeof import("../../lib/ai/workspace-repository");
 let sandboxes: typeof import("../../lib/ai/exercise-workspace");
+let configModule: Awaited<ReturnType<typeof mockServerConfig>>;
 
 function fakeSandbox(name: string) {
   return {
@@ -41,6 +42,8 @@ before(async () => {
   // No configured database or Sandbox/Gateway credentials are used by this suite.
   process.env.DATABASE_URL = "postgresql://audit:audit@localhost:5432/audit";
   process.env.SANDBOX_NAMESPACE = "local-test";
+  process.env.VERCEL_ENV = "development";
+  configModule = await mockServerConfig();
   identity = await import("../../lib/sandbox/identity");
   for (const file of [
     "0000_sudden_sunspot.sql",
@@ -123,15 +126,10 @@ before(async () => {
 
 after(async () => {
   mock.restoreAll();
-  if (originalNamespace === undefined) {
-    delete process.env.SANDBOX_NAMESPACE;
-  } else {
-    process.env.SANDBOX_NAMESPACE = originalNamespace;
-  }
   await postgres.close();
 });
 
-test("namespace is mandatory, validated without lossy normalization and bounded", () => {
+test("namespace is mandatory, validated without lossy normalization and bounded", (t) => {
   const { getPreviewSandboxName, getSandboxNamespace } = identity;
   for (const value of [
     "",
@@ -146,22 +144,27 @@ test("namespace is mandatory, validated without lossy normalization and bounded"
   }
   assert.equal(getSandboxNamespace("preview-pr-31"), "preview-pr-31");
   assert.equal(getSandboxNamespace("a"), "a");
-  process.env.SANDBOX_NAMESPACE = "a".repeat(24);
+  t.mock.property(configModule, "config", {
+    ...configModule.config,
+    SANDBOX_NAMESPACE: "a".repeat(24),
+  });
   assert.ok(getPreviewSandboxName(2_147_483_647).length <= 63);
-  process.env.SANDBOX_NAMESPACE = "local-test";
 });
 
-test("same IDs get distinct identities; preview matching is exact", () => {
+test("same IDs get distinct identities; preview matching is exact", (t) => {
   const {
     assertWorkspaceIdentity,
     canReusePreviewSandbox,
     getPreviewSandboxName,
     getWorkspaceIdentity,
   } = identity;
-  process.env.SANDBOX_NAMESPACE = "production";
+  const override = t.mock.property(configModule, "config", {
+    ...configModule.config,
+    SANDBOX_NAMESPACE: "production",
+  });
   const production = getWorkspaceIdentity(1);
   const preview = getPreviewSandboxName(1);
-  process.env.SANDBOX_NAMESPACE = "local-test";
+  override.mock.restore();
   const local = getWorkspaceIdentity(1);
   assert.notEqual(production.sandboxName, local.sandboxName);
   assert.notEqual(production.harnessSessionId, local.harnessSessionId);
@@ -227,9 +230,12 @@ test("workspace uses namespace tags and preserves sessions within that namespace
   );
 });
 
-test("cloned workspace is rejected before SDK access or stale resume reuse", async () => {
+test("cloned workspace is rejected before SDK access or stale resume reuse", async (t) => {
   const count = calls.length;
-  process.env.SANDBOX_NAMESPACE = "preview-pr-31";
+  t.mock.property(configModule, "config", {
+    ...configModule.config,
+    SANDBOX_NAMESPACE: "preview-pr-31",
+  });
   const exercise = await database.query.exercises.findFirst();
   assert.ok(exercise);
   await assert.rejects(
@@ -241,7 +247,6 @@ test("cloned workspace is rejected before SDK access or stale resume reuse", asy
   );
   assert.equal(calls.length, count);
   assert.equal(await repository.releaseExerciseWorkspace(1, 1, {}), null);
-  process.env.SANDBOX_NAMESPACE = "local-test";
 });
 
 test("foreign previews are recreated, current previews are reusable", async () => {
@@ -300,8 +305,11 @@ test("a review starts a fresh preview for the checkpoint on its public Sandbox U
   ]);
 });
 
-test("missing namespace fails before workspace database writes and preview SDK calls", async () => {
-  delete process.env.SANDBOX_NAMESPACE;
+test("missing namespace fails before workspace database writes and preview SDK calls", async (t) => {
+  t.mock.property(configModule, "config", {
+    ...configModule.config,
+    SANDBOX_NAMESPACE: undefined,
+  });
   const count = calls.length;
   await assert.rejects(
     repository.getOrCreateExerciseWorkspace(2),
@@ -320,7 +328,6 @@ test("missing namespace fails before workspace database writes and preview SDK c
   );
   assert.equal(calls.length, count);
   assert.equal((await database.query.exerciseWorkspaces.findMany()).length, 1);
-  process.env.SANDBOX_NAMESPACE = "local-test";
 });
 
 test("only one competing generation can claim and release a workspace", async () => {

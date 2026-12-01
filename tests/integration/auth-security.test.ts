@@ -77,6 +77,7 @@ before(async () => {
   process.env.DATABASE_URL = "postgresql://audit:audit@localhost:5432/audit";
   process.env.BETTER_AUTH_SECRET = "isolated-auth-regression-test-secret-2026";
   process.env.BETTER_AUTH_URL = "http://localhost:3000";
+  process.env.BLOB_STORE_ID = "store_fixture";
 
   // The vector-only migration is unrelated to auth/patients and requires pgvector.
   const migrations = await Promise.all(
@@ -470,7 +471,6 @@ test("media upload delegation requires authentication and uses OIDC for one path
 
   process.env = {
     ...originalEnv,
-    BLOB_STORE_ID: "",
     BLOB_WEBHOOK_PUBLIC_KEY: "",
     VERCEL_BLOB_API_URL: `http://127.0.0.1:${address.port}`,
   };
@@ -498,7 +498,6 @@ test("media upload delegation requires authentication and uses OIDC for one path
     JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })
   ).toString("base64url");
   const oidcToken = `e30.${claims}.fixture`;
-  process.env.BLOB_STORE_ID = "store_fixture";
   process.env.BLOB_WEBHOOK_PUBLIC_KEY = "fixture-webhook-public-key";
   process.env.VERCEL_OIDC_TOKEN = oidcToken;
   delete process.env.VERCEL_OIDC_TOKEN_FILE;

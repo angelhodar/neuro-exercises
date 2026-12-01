@@ -13,7 +13,11 @@ const sandboxDefaults = {
   SANDBOX_PROJECT_DIR: "/vercel/neuro-exercises",
 };
 
-function readConfig(directory: string, env: Record<string, string> = {}) {
+function readConfig(
+  directory: string,
+  env: Record<string, string> = {},
+  envAfterImport: Record<string, string> = {}
+) {
   return spawnSync(
     process.execPath,
     [
@@ -23,9 +27,11 @@ function readConfig(directory: string, env: Record<string, string> = {}) {
       `
         process.chdir(process.argv[1]);
         const { config } = require("./lib/config.ts");
+        Object.assign(process.env, JSON.parse(process.argv[2]));
         console.log(JSON.stringify(config));
       `,
       directory,
+      JSON.stringify(envAfterImport),
     ],
     { encoding: "utf-8", env: { NODE_ENV: "test", ...env } }
   );
@@ -56,10 +62,24 @@ test("configuration loads local defaults and skips .env on Vercel", (t) => {
     SERPER_API_KEY: "fixture-search-key",
   });
 
-  const hosted = readConfig(directory, { VERCEL: "1" });
+  const deploymentConfig = {
+    BLOB_STORE_ID: "store_fixture",
+    SANDBOX_NAMESPACE: "preview-test",
+    VERCEL_ENV: "preview",
+    VERCEL_GIT_COMMIT_REF: "feature/test",
+    VERCEL_PROJECT_ID: "prj-test",
+  };
+  const hosted = readConfig(
+    directory,
+    { ...deploymentConfig, BLOB_STORE_ID: " store_fixture ", VERCEL: "1" },
+    Object.fromEntries(
+      Object.keys(deploymentConfig).map((key) => [key, "changed-after-import"])
+    )
+  );
   assert.equal(hosted.status, 0, hosted.stderr);
   assert.deepEqual(JSON.parse(hosted.stdout), {
     ...sandboxDefaults,
+    ...deploymentConfig,
     DATABASE_DRIVER: "postgres",
     VERCEL: "1",
   });

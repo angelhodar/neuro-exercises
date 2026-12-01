@@ -6,6 +6,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { verifyPassword } from "better-auth/crypto";
 import { drizzle } from "drizzle-orm/pglite";
 import { e2eIdentities } from "../../lib/e2e/fixtures";
+import { mockServerConfig } from "../support/mock-server-config";
 
 const token = "isolated-e2e-endpoint-token-at-least-32-characters";
 const namespace = "preview-endpoint-tests";
@@ -14,6 +15,7 @@ const database = drizzle(postgres);
 let DELETE: typeof import("../../app/api/e2e/cleanup/route").DELETE;
 let POST: typeof import("../../app/api/e2e/setup/route").POST;
 let authorizeE2E: typeof import("../../lib/e2e/access").authorizeE2E;
+let configModule: Awaited<ReturnType<typeof mockServerConfig>>;
 
 function request(runId: string, body?: unknown) {
   return new Request("http://localhost:3000/api/e2e/setup", {
@@ -31,6 +33,7 @@ before(async () => {
   process.env.E2E_TOKEN = token;
   process.env.SANDBOX_NAMESPACE = namespace;
   process.env.VERCEL_ENV = "preview";
+  configModule = await mockServerConfig();
   ({ DELETE } = await import("../../app/api/e2e/cleanup/route"));
   ({ POST } = await import("../../app/api/e2e/setup/route"));
   ({ authorizeE2E } = await import("../../lib/e2e/access"));
@@ -55,22 +58,26 @@ after(async () => {
   await postgres.close();
 });
 
-test("fixture endpoints are disabled by default and in production, including with a valid token", () => {
+test("fixture endpoints are disabled by default and in production, including with a valid token", (t) => {
   const previous = process.env;
+  const previewConfig = configModule.config;
+  t.mock.property(configModule, "config");
   try {
-    for (const override of [
-      { VERCEL_ENV: "production" },
-      { VERCEL_ENV: "development" },
-      { E2E_TOKEN: "" },
-      { E2E_TOKEN: "short" },
-      { SANDBOX_NAMESPACE: "production" },
-      { DATABASE_URL: "not a URL" },
+    for (const { env, overrides } of [
+      { overrides: { VERCEL_ENV: "production" } },
+      { overrides: { VERCEL_ENV: "development" } },
+      { env: { E2E_TOKEN: "" } },
+      { env: { E2E_TOKEN: "short" } },
+      { overrides: { SANDBOX_NAMESPACE: "production" } },
+      { env: { DATABASE_URL: "not a URL" } },
     ]) {
-      process.env = { ...previous, ...override };
+      configModule.config = { ...previewConfig, ...overrides };
+      process.env = { ...previous, ...env };
       const denied = authorizeE2E(request(randomUUID()));
       assert.ok(denied instanceof Response);
       assert.equal(denied.status, 404);
     }
+    configModule.config = previewConfig;
     process.env = { ...previous, NODE_ENV: "production" };
     assert.ok(
       !(authorizeE2E(request(randomUUID())) instanceof Response),
@@ -257,11 +264,14 @@ test("cleanup removes only the selected run's owned records and is idempotent", 
   await DELETE(request(second));
 });
 
-test("a different namespace cannot clean copied test identities", async () => {
+test("a different namespace cannot clean copied test identities", async (t) => {
   const runId = randomUUID();
   await POST(request(runId));
   const { id } = e2eIdentities(runId, namespace, token).professional;
-  process.env.SANDBOX_NAMESPACE = "preview-other";
+  const override = t.mock.property(configModule, "config", {
+    ...configModule.config,
+    SANDBOX_NAMESPACE: "preview-other",
+  });
   try {
     assert.equal((await DELETE(request(runId))).status, 200);
     assert.equal(
@@ -270,7 +280,7 @@ test("a different namespace cannot clean copied test identities", async () => {
       1
     );
   } finally {
-    process.env.SANDBOX_NAMESPACE = namespace;
+    override.mock.restore();
     await DELETE(request(runId));
   }
 });

@@ -11,6 +11,7 @@ const configSchema = z
     AI_GATEWAY_API_KEY: z.string().optional(),
     BETTER_AUTH_BASE_URL: z.string().optional(),
     BETTER_AUTH_URL: z.string().optional(),
+    BLOB_STORE_ID: z.string().trim().optional(),
     BOOTSTRAP_ADMIN_EMAIL: z.string().optional(),
     BOOTSTRAP_ADMIN_NAME: z.string().optional(),
     BOOTSTRAP_ADMIN_PASSWORD: z.string().optional(),
@@ -28,6 +29,7 @@ const configSchema = z
       .default("https://github.com/angelhodar/neuro-exercises.git"),
     SANDBOX_BRANCH: z.string().optional(),
     SANDBOX_NAME: z.string().optional(),
+    SANDBOX_NAMESPACE: z.string().optional(),
     SANDBOX_PROJECT_DIR: z
       .string()
       .trim()
@@ -37,7 +39,10 @@ const configSchema = z
       .default("/vercel/neuro-exercises"),
     SERPER_API_KEY: z.string().optional(),
     VERCEL: z.string().optional(),
+    VERCEL_ENV: z.string().optional(),
+    VERCEL_GIT_COMMIT_REF: z.string().optional(),
     VERCEL_GIT_COMMIT_SHA: z.string().optional(),
+    VERCEL_PROJECT_ID: z.string().optional(),
   })
   .transform((env) => ({
     ...env,
@@ -46,7 +51,8 @@ const configSchema = z
       (URL.parse(env.DATABASE_URL ?? "")?.hostname.endsWith(".neon.tech")
         ? "neon"
         : "postgres"),
-  }));
+  }))
+  .readonly();
 
 if (!process.env.VERCEL) {
   try {
@@ -62,25 +68,7 @@ if (!process.env.VERCEL) {
   }
 }
 
-export const config = Object.freeze({
-  ...configSchema.parse(process.env),
-  // Storage and sandbox checks read their environment when invoked.
-  get BLOB_STORE_ID() {
-    return process.env.BLOB_STORE_ID?.trim();
-  },
-  get SANDBOX_NAMESPACE() {
-    return process.env.SANDBOX_NAMESPACE;
-  },
-  get VERCEL_ENV() {
-    return process.env.VERCEL_ENV;
-  },
-  get VERCEL_GIT_COMMIT_REF() {
-    return process.env.VERCEL_GIT_COMMIT_REF;
-  },
-  get VERCEL_PROJECT_ID() {
-    return process.env.VERCEL_PROJECT_ID;
-  },
-});
+export const config = configSchema.parse(process.env);
 
 export function getPreviewFixtureConfig() {
   // The fixture gate must reject missing or malformed runtime values without throwing.

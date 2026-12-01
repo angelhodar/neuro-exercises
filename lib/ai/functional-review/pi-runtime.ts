@@ -4,7 +4,6 @@ import { z } from "zod";
 import { config } from "@/lib/config";
 
 const GATEWAY_HOST = "ai-gateway.vercel.sh";
-export const PI_MODEL = "anthropic/claude-sonnet-5.5";
 export const PI_DIR = "/vercel/sandbox/pi-review";
 const GATEWAY_PLACEHOLDER = "sandbox-pi-review";
 export const BROWSER_TOOLS = [
@@ -209,7 +208,7 @@ export async function runPiSession({
       "--provider",
       "vercel-ai-gateway",
       "--model",
-      PI_MODEL,
+      config.AI_REVIEW_MODEL,
       "--thinking",
       "off",
       "--system-prompt",

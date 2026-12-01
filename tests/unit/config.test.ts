@@ -9,7 +9,13 @@ const invalidSettings = /DATABASE_DRIVER/;
 const invalidDatabaseUrl = /DATABASE_URL/;
 const invalidSandboxSettings = /SANDBOX_PROJECT_DIR/;
 const databaseUrl = "postgresql://localhost/from-file";
-const sandboxDefaults = {
+const configDefaults = {
+  AI_IMAGE_MODEL: "spacexai/grok-imagine-image-2.0",
+  AI_IMPLEMENTATION_MODEL: "anthropic/claude-sonnet-5.5",
+  AI_METADATA_MODEL: "google/gemini-4-neon",
+  AI_REQUIREMENTS_MODEL: "anthropic/claude-sonnet-5.5",
+  AI_REVIEW_MODEL: "anthropic/claude-sonnet-5.5",
+  AI_SPEECH_MODEL: "assemblyai/tts-1",
   REPO_URL: "https://github.com/angelhodar/neuro-exercises.git",
   SANDBOX_PROJECT_DIR: "/vercel/neuro-exercises",
 };
@@ -45,7 +51,7 @@ test("configuration loads local defaults and skips .env on Vercel", (t) => {
   const withoutFile = readConfig(directory);
   assert.equal(withoutFile.status, 0, withoutFile.stderr);
   assert.deepEqual(JSON.parse(withoutFile.stdout), {
-    ...sandboxDefaults,
+    ...configDefaults,
     DATABASE_DRIVER: "postgres",
   });
 
@@ -56,7 +62,7 @@ test("configuration loads local defaults and skips .env on Vercel", (t) => {
   const local = readConfig(directory, { SANDBOX_NAME: "from-process" });
   assert.equal(local.status, 0, local.stderr);
   assert.deepEqual(JSON.parse(local.stdout), {
-    ...sandboxDefaults,
+    ...configDefaults,
     DATABASE_DRIVER: "postgres",
     DATABASE_URL: databaseUrl,
     SANDBOX_NAME: "from-process",
@@ -64,6 +70,12 @@ test("configuration loads local defaults and skips .env on Vercel", (t) => {
   });
 
   const deploymentConfig = {
+    AI_IMAGE_MODEL: "fixture/images",
+    AI_IMPLEMENTATION_MODEL: "fixture/implementation",
+    AI_METADATA_MODEL: "fixture/metadata",
+    AI_REQUIREMENTS_MODEL: "fixture/requirements",
+    AI_REVIEW_MODEL: "fixture/review",
+    AI_SPEECH_MODEL: "fixture/speech",
     BLOB_STORE_ID: "store_fixture",
     E2E_TOKEN: "synthetic-preview-token-at-least-32-characters",
     PRIVATE_BLOB_STORE_ID: "store_private_fixture",
@@ -81,7 +93,7 @@ test("configuration loads local defaults and skips .env on Vercel", (t) => {
   );
   assert.equal(hosted.status, 0, hosted.stderr);
   assert.deepEqual(JSON.parse(hosted.stdout), {
-    ...sandboxDefaults,
+    ...configDefaults,
     ...deploymentConfig,
     DATABASE_DRIVER: "postgres",
     VERCEL: "1",
@@ -119,7 +131,7 @@ test("configuration infers the database driver and honors explicit overrides", (
     });
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(JSON.parse(result.stdout), {
-      ...sandboxDefaults,
+      ...configDefaults,
       DATABASE_DRIVER: expected,
       DATABASE_URL: url,
       VERCEL: "1",
@@ -135,6 +147,7 @@ test("configuration accepts a sandbox repository and checkout override", () => {
   });
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(JSON.parse(result.stdout), {
+    ...configDefaults,
     DATABASE_DRIVER: "postgres",
     REPO_URL: "https://github.com/example/demo.git",
     SANDBOX_PROJECT_DIR: "/vercel/demo",

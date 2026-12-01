@@ -1,12 +1,12 @@
 import { ToolLoopAgent } from "ai";
 import type { InferAgentUIMessage } from "ai";
-import { refinementModel } from "@/lib/ai/refinement/model";
+import { config } from "@/lib/config";
 import { refinementInstructions } from "./prompt";
 import { askUserQuestionTool, proposeExerciseBriefTool } from "./tools";
 
 export const exerciseRefinementAgent = new ToolLoopAgent({
   instructions: refinementInstructions,
-  model: refinementModel,
+  model: config.AI_REQUIREMENTS_MODEL,
   providerOptions: {
     anthropic: {
       thinking: {

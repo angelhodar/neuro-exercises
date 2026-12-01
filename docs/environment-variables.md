@@ -24,6 +24,19 @@ Use [`.env.example`](../.env.example) as a starting point. Never commit real sec
 
 Only configure services needed for the features you use. Shared credentials do not imply isolated development/production resources.
 
+### AI model overrides
+
+These are optional server-side settings. Use an [AI Gateway model ID](https://vercel.com/ai-gateway/models) in `provider/model` format, or leave the variable unset to use the app's default.
+
+| Variable | Used for |
+| --- | --- |
+| `AI_IMAGE_MODEL` | Media generation and editing, and exercise thumbnails. Use a model that supports image editing and the requested image size. |
+| `AI_SPEECH_MODEL` | Exercise narration. Use a speech model that supports Spanish, the configured voice, and MP3 output. |
+| `AI_METADATA_MODEL` | Exercise metadata and media image analysis. Use a model that accepts image input and supports structured output. |
+| `AI_REQUIREMENTS_MODEL` | The requirements agent. Use a text model with tool calling. |
+| `AI_IMPLEMENTATION_MODEL` | The implementation agent. Use a model supported by Pi for tool use through AI Gateway. |
+| `AI_REVIEW_MODEL` | Functional review and its manual review script. Use a Pi-compatible model that supports tool use through AI Gateway's Anthropic Messages API. |
+
 ## Remote workspaces and previews
 
 | Variable | Purpose |

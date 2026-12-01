@@ -1,3 +1,4 @@
+import { shellQuote } from "@ai-sdk/harness/utils";
 import { Sandbox } from "@vercel/sandbox";
 import {
   BROWSER_TOOLS,
@@ -5,7 +6,6 @@ import {
   createReviewBrowserEnv,
   getReviewCredential,
   MCP_TOOL_PREFIX,
-  PI_MODEL,
   preparePiSession,
 } from "../lib/ai/functional-review/pi-runtime";
 import { config } from "../lib/config";
@@ -141,7 +141,7 @@ async function main() {
       ...piEnv,
       "pi --no-session --no-context-files --no-skills --no-extensions",
       `--extension builtin:mcp --tools ${tools}`,
-      `--provider vercel-ai-gateway --model ${PI_MODEL}`,
+      `--provider vercel-ai-gateway --model ${shellQuote(config.AI_REVIEW_MODEL)}`,
     ].join(" \\\n  ");
     console.info(`Preview: ${url.href}`);
     console.info(`Start Pi:\n${piCommand}`);

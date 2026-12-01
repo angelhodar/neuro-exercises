@@ -812,59 +812,6 @@ export const exerciseConfigPresetsRelations = relations(
   })
 );
 
-// Speech recognition tables
-export const speechTexts = pgTable(
-  "speech_texts",
-  {
-    id: serial().primaryKey(),
-    name: varchar("name", { length: 255 }).notNull(),
-    referenceText: text("reference_text").notNull(),
-    userId: text("user_id").notNull(),
-    ...timestamps,
-  },
-  (table) => [
-    index("speech_texts_user_idx").on(table.userId),
-    index("speech_texts_name_idx").on(table.name),
-    foreignKey({
-      columns: [table.userId],
-      foreignColumns: [users.id],
-      name: "speech_texts_user_fk",
-    }).onDelete("cascade"),
-  ]
-);
-
-export const transcriptionResults = pgTable(
-  "transcription_results",
-  {
-    // Stored as a percentage (0–100).
-    accuracy: integer("accuracy").notNull(),
-    audioBlobKey: varchar("audio_blob_key", { length: 500 }).notNull(),
-    id: serial().primaryKey(),
-    matchingWords: integer("matching_words").notNull(),
-    nonMatchingWords: integer("non_matching_words").notNull(),
-    referenceTextId: integer("reference_text_id").notNull(),
-    targetUserId: text("target_user_id").notNull(),
-    transcribedText: text("transcribed_text").notNull(),
-    ...timestamps,
-  },
-  (table) => [
-    index("transcription_results_reference_text_idx").on(table.referenceTextId),
-    index("transcription_results_target_user_idx").on(table.targetUserId),
-    index("transcription_results_accuracy_idx").on(table.accuracy),
-    index("transcription_results_created_at_idx").on(table.createdAt),
-    foreignKey({
-      columns: [table.referenceTextId],
-      foreignColumns: [speechTexts.id],
-      name: "transcription_results_reference_text_fk",
-    }).onDelete("cascade"),
-    foreignKey({
-      columns: [table.targetUserId],
-      foreignColumns: [users.id],
-      name: "transcription_results_target_user_fk",
-    }).onDelete("cascade"),
-  ]
-);
-
 export const userRelations = relations(users, ({ many }) => ({
   accounts: many(accounts),
   createdExerciseLinks: many(exerciseLinks, {
@@ -879,13 +826,11 @@ export const userRelations = relations(users, ({ many }) => ({
   exercises: many(exercises),
   medias: many(medias),
   memberships: many(member),
-  referenceTexts: many(speechTexts),
   sentInvitations: many(invitation, { relationName: "sentInvitations" }),
   sessions: many(sessions),
   targetedExerciseLinks: many(exerciseLinks, {
     relationName: "targetedExerciseLinks",
   }),
-  transcriptionResults: many(transcriptionResults),
 }));
 
 export const organizationRelations = relations(organization, ({ many }) => ({
@@ -915,28 +860,6 @@ export const invitationRelations = relations(invitation, ({ one }) => ({
     references: [organization.id],
   }),
 }));
-
-export const speechTextsRelations = relations(speechTexts, ({ one, many }) => ({
-  transcriptionResults: many(transcriptionResults),
-  user: one(users, {
-    fields: [speechTexts.userId],
-    references: [users.id],
-  }),
-}));
-
-export const transcriptionResultsRelations = relations(
-  transcriptionResults,
-  ({ one }) => ({
-    referenceText: one(speechTexts, {
-      fields: [transcriptionResults.referenceTextId],
-      references: [speechTexts.id],
-    }),
-    targetUser: one(users, {
-      fields: [transcriptionResults.targetUserId],
-      references: [users.id],
-    }),
-  })
-);
 
 // Patient relations
 export const patientsRelations = relations(patients, ({ one, many }) => ({
@@ -1025,17 +948,6 @@ export const exerciseWorkspaceInsertSchema =
 export const exerciseWorkspaceUpdateSchema =
   createUpdateSchema(exerciseWorkspaces);
 
-export const speechTextSelectSchema = createSelectSchema(speechTexts);
-export const speechTextInsertSchema = createInsertSchema(speechTexts);
-export const speechTextUpdateSchema = createUpdateSchema(speechTexts);
-
-export const transcriptionResultSelectSchema =
-  createSelectSchema(transcriptionResults);
-export const transcriptionResultInsertSchema =
-  createInsertSchema(transcriptionResults);
-export const transcriptionResultUpdateSchema =
-  createUpdateSchema(transcriptionResults);
-
 export const exerciseConfigPresetSelectSchema = createSelectSchema(
   exerciseConfigPresets
 );
@@ -1107,12 +1019,6 @@ export type NewMember = typeof member.$inferInsert;
 
 export type Invitation = typeof invitation.$inferSelect;
 export type NewInvitation = typeof invitation.$inferInsert;
-
-export type SpeechText = typeof speechTexts.$inferSelect;
-export type NewSpeechText = typeof speechTexts.$inferInsert;
-
-export type TranscriptionResult = typeof transcriptionResults.$inferSelect;
-export type NewTranscriptionResult = typeof transcriptionResults.$inferInsert;
 
 export type Patient = typeof patients.$inferSelect;
 export type NewPatient = typeof patients.$inferInsert;

@@ -9,7 +9,6 @@ import {
   Image as ImageIcon,
   ImagePlus,
   Link as LinkIcon,
-  Mic,
   Palette,
   Plus,
   ScanSearch,
@@ -126,23 +125,6 @@ const data = {
       url: "/dashboard/links?create-link=true",
     },
   ],
-  tools: [
-    {
-      icon: BookOpen,
-      title: "Textos",
-      url: "/dashboard/speech/texts",
-    },
-    {
-      icon: Mic,
-      title: "Transcripciones",
-      url: "/dashboard/speech/transcriptions",
-    },
-    {
-      icon: Plus,
-      title: "Crear transcripción",
-      url: "/dashboard/speech/transcript",
-    },
-  ],
 };
 
 export function AppSidebar({
@@ -235,22 +217,6 @@ export function AppSidebar({
           <SidebarGroupContent>
             <SidebarMenu>
               {data.sharing.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton render={<Link href={item.url} />}>
-                    <item.icon />
-                    <span>{item.title}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-
-        <SidebarGroup>
-          <SidebarGroupLabel>Voz</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {data.tools.map((item) => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton render={<Link href={item.url} />}>
                     <item.icon />

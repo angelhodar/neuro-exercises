@@ -15,8 +15,7 @@ export async function setupE2ERun(
     hashPassword(professional.password),
     hashPassword(stranger.password),
   ]);
-  // One atomic statement works with both PostgreSQL and Neon HTTP. Retries do
-  // not overwrite existing accounts or reset their passwords/permissions.
+  // Create both accounts atomically without overwriting existing credentials.
   await db.execute(sql`
     WITH inserted AS (
       INSERT INTO users (id, email, name, role) VALUES

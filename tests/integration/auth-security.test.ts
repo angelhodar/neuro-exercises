@@ -10,7 +10,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
-import type { ExerciseRefinementMessage } from "../../lib/ai/refinement/agent";
+import type { ExerciseRefinementMessage } from "../../lib/ai/agents/refiner/agent";
 import * as schema from "../../lib/db/schema";
 
 const require = createRequire(`${process.cwd()}/package.json`);
@@ -528,7 +528,7 @@ test("media upload delegation requires authentication and uses OIDC for one path
 test("generation requests enforce authentication, validation, and exercise ownership", async (t) => {
   // The Pi runtime is ESM-only; this suite runs through tsx's CommonJS loader.
   // Substitute the agent before loading the route, also preventing paid calls.
-  const agentPath = require.resolve("./lib/ai/agent/agent.ts");
+  const agentPath = require.resolve("./lib/ai/agents/implementator/agent.ts");
   const previousAgent = require.cache[agentPath];
   const agentModule = new Module(agentPath);
   agentModule.exports = {
@@ -809,7 +809,7 @@ test("requirements drafts persist messages and are private to their creator", as
     listRequirementDrafts,
     saveRequirementDraftTurn,
     saveRequirementDraftResponse,
-  } = await import("../../lib/ai/refinement/draft-repository");
+  } = await import("../../lib/ai/agents/refiner/draft-repository");
   setRequestCookie();
   await assert.rejects(createRequirementDraft("Private idea"));
   setRequestCookie(ownerCookie);
@@ -943,7 +943,7 @@ test("requirements API rejects foreign and stale drafts before calling the agent
     await import("../../app/actions/exercise-requirement-drafts");
   const { POST } = await import("../../app/api/exercise-refinement/route");
   const { findRequirementDraft } =
-    await import("../../lib/ai/refinement/draft-repository");
+    await import("../../lib/ai/agents/refiner/draft-repository");
   setRequestCookie(ownerCookie);
   const { id } = await createRequirementDraft("Private requirements");
   const draft = await findRequirementDraft(id, ownerId);

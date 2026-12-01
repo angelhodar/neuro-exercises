@@ -10,7 +10,7 @@ It does not hold everything needed to run an exercise. Exercise implementations 
 
 Use local PostgreSQL with the vector-search extension for everyday development. Hosted deployments use a compatible database; PR previews should use a dedicated Neon database branch rather than production data.
 
-Connection configuration is described in [environment variables](environment-variables.md). Use synthetic patient information while developing.
+The app connects to Neon over secure WebSockets to support interactive database transactions. Connection configuration is described in [environment variables](environment-variables.md). Use synthetic patient information while developing.
 
 ## Schema changes
 

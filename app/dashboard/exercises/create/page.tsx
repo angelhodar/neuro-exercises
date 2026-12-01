@@ -2,12 +2,12 @@ import { validateUIMessages } from "ai";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { getExerciseById } from "@/app/actions/exercises";
-import { exerciseRefinementAgent } from "@/lib/ai/refinement/agent";
-import type { ExerciseRefinementMessage } from "@/lib/ai/refinement/agent";
+import { exerciseRefinementAgent } from "@/lib/ai/agents/refiner/agent";
+import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
 import {
   findRequirementDraft,
   listRequirementDrafts,
-} from "@/lib/ai/refinement/draft-repository";
+} from "@/lib/ai/agents/refiner/draft-repository";
 import { requireAuth } from "@/lib/auth/require-auth";
 import CreateExercise from "./create-exercise";
 

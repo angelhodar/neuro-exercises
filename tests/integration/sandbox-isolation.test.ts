@@ -21,8 +21,8 @@ const calls: {
 }[] = [];
 const commands: { cmd: string; args: string[] }[] = [];
 let identity: typeof import("../../lib/sandbox/identity");
-let repository: typeof import("../../lib/ai/workspace-repository");
-let sandboxes: typeof import("../../lib/ai/exercise-workspace");
+let repository: typeof import("../../lib/ai/agents/common/workspace-repository");
+let sandboxes: typeof import("../../lib/ai/agents/common/exercise-workspace");
 let configModule: Awaited<ReturnType<typeof mockServerConfig>>;
 
 function fakeSandbox(name: string) {
@@ -105,7 +105,7 @@ before(async () => {
   const archive = createZipBuffer(
     ["config.tsx", "exercise.tsx", "results.tsx", "schema.ts"].map(
       (suffix) => ({
-        content: "// test",
+        content: Buffer.from("// test"),
         path: `app/exercises/test/test.${suffix}`,
       })
     )
@@ -120,8 +120,8 @@ before(async () => {
     )
   );
   process.env.NEXT_PUBLIC_BLOB_URL = "https://blob.example.invalid";
-  repository = await import("../../lib/ai/workspace-repository");
-  sandboxes = await import("../../lib/ai/exercise-workspace");
+  repository = await import("../../lib/ai/agents/common/workspace-repository");
+  sandboxes = await import("../../lib/ai/agents/common/exercise-workspace");
 });
 
 after(async () => {

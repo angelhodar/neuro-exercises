@@ -26,10 +26,10 @@ The example configuration matches the local database service. If using your own 
 
 ## First administrator
 
-Public sign-up is disabled. Set `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_NAME`, and a unique `BOOTSTRAP_ADMIN_PASSWORD` (12–128 characters) in the ignored environment file:
+Public sign-up is disabled. Verify that `DATABASE_URL` points to your development database. Set `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_NAME`, and a unique `BOOTSTRAP_ADMIN_PASSWORD` (12–128 characters) in the ignored environment file:
 
 ```bash
-pnpm run db:bootstrap-admin --confirm
+pnpm run db:bootstrap-admin
 pnpm run dev
 ```
 

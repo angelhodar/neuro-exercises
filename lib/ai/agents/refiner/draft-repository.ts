@@ -3,6 +3,13 @@ import { db } from "@/lib/db";
 import { exerciseRequirementDrafts } from "@/lib/db/schema";
 import type { ExerciseRefinementMessage } from "./agent";
 
+interface SaveRequirementDraftInput {
+  id: string;
+  creatorId: string;
+  revision: number;
+  messages: ExerciseRefinementMessage[];
+}
+
 export function findRequirementDraft(id: string, creatorId: string) {
   return db.query.exerciseRequirementDrafts.findFirst({
     where: and(
@@ -35,12 +42,7 @@ export async function saveRequirementDraftTurn({
   creatorId,
   revision,
   messages,
-}: {
-  id: string;
-  creatorId: string;
-  revision: number;
-  messages: ExerciseRefinementMessage[];
-}) {
+}: SaveRequirementDraftInput) {
   const [draft] = await db
     .update(exerciseRequirementDrafts)
     .set({ messages, revision: sql`${exerciseRequirementDrafts.revision} + 1` })
@@ -61,12 +63,7 @@ export async function saveRequirementDraftResponse({
   creatorId,
   revision,
   messages,
-}: {
-  id: string;
-  creatorId: string;
-  revision: number;
-  messages: ExerciseRefinementMessage[];
-}) {
+}: SaveRequirementDraftInput) {
   const [saved] = await db
     .update(exerciseRequirementDrafts)
     .set({ messages })

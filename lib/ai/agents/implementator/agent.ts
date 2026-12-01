@@ -2,7 +2,7 @@ import { createPi } from "@ai-sdk/harness-pi";
 import { HarnessAgent } from "@ai-sdk/harness/agent";
 import { z } from "zod";
 import { config } from "@/lib/config";
-import { buildSystemPrompt } from "./prompts";
+import { buildSystemPrompt } from "./prompt";
 
 const pi = createPi({
   auth: "ai-gateway",

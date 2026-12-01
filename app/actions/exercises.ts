@@ -2,14 +2,14 @@
 
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { formatExerciseBrief } from "@/lib/ai/agents/common/exercise-brief";
+import { getBriefApproval } from "@/lib/ai/agents/refiner/brief-approval";
+import { findRequirementDraft } from "@/lib/ai/agents/refiner/draft-repository";
 import {
   generateAudioInstructions,
   generateExerciseData,
   generateThumbnail,
 } from "@/lib/ai/exercise-metadata";
-import { findRequirementDraft } from "@/lib/ai/refinement/draft-repository";
-import { formatExerciseBrief } from "@/lib/ai/refinement/format-brief";
-import { getRefinementState } from "@/lib/ai/refinement/state";
 import { assertCanEditExercise } from "@/lib/auth/can-edit-exercise";
 import { requireAuth } from "@/lib/auth/require-auth";
 import { db } from "@/lib/db";
@@ -105,16 +105,11 @@ export async function createExercise(
       if (draft.createdExerciseId) {
         return await getExerciseById(draft.createdExerciseId);
       }
-      const { pendingBrief, canUseBrief } = getRefinementState({
-        creating: false,
-        hasError: false,
-        messages: draft.messages,
-        status: "ready",
-      });
-      if (!(canUseBrief && pendingBrief)) {
+      const { approvableBrief } = getBriefApproval(draft.messages);
+      if (!approvableBrief) {
         throw new Error("El borrador no está listo para crear el ejercicio.");
       }
-      ({ brief } = pendingBrief.input);
+      ({ brief } = approvableBrief.input);
     }
     const prompt = formatExerciseBrief(brief);
 

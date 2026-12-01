@@ -1,17 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { ExerciseRefinementMessage } from "../../lib/ai/refinement/agent";
 import {
-  getPendingSiblingBriefs,
-  getRequirementsStatus,
   shouldContinueRefinement,
   withoutUnfinishedStep,
-} from "../../lib/ai/refinement/conversation";
-import { getRefinementState } from "../../lib/ai/refinement/state";
+} from "../../app/dashboard/exercises/create/refinement-chat";
+import {
+  getRefinementState,
+  getRequirementsStatus,
+} from "../../app/dashboard/exercises/create/refinement-view-state";
+import type { ExerciseRefinementMessage } from "../../lib/ai/agents/refiner/agent";
+import { getBriefApproval } from "../../lib/ai/agents/refiner/brief-approval";
+import { proposeExerciseBriefOutputSchema } from "../../lib/ai/agents/refiner/tools/propose-exercise-brief";
 import {
   exerciseRevisionSchema,
   MAX_BRIEF_FEEDBACK_LENGTH,
-  proposeExerciseBriefOutputSchema,
 } from "../../lib/schemas/exercise-refinement";
 import type { ExerciseBrief } from "../../lib/schemas/exercise-refinement";
 
@@ -138,15 +140,6 @@ test("retry drops only an unfinished latest step and does not mutate history", (
   assert.equal(withoutUnfinishedStep([]).length, 0);
 });
 
-test("sibling proposals are invalidated for questions, not text or themselves", () => {
-  assert.deepEqual(getPendingSiblingBriefs(question, [proposal]), [proposal]);
-  assert.deepEqual(getPendingSiblingBriefs(proposal, [proposal]), []);
-  assert.deepEqual(
-    getPendingSiblingBriefs({ text: "Test", type: "text" }, [proposal]),
-    []
-  );
-});
-
 test("requirements status preserves priority and has no warning for ready briefs", () => {
   const ready = {
     busy: false,
@@ -203,7 +196,7 @@ test("empty or oversized feedback is rejected before the proposed brief changes"
     }).success,
     false
   );
-  assert.equal(state(messages).pendingBrief, proposal);
+  assert.equal(state(messages).approvableBrief, proposal);
   assert.equal(state(messages).canUseBrief, true);
 });
 
@@ -270,7 +263,7 @@ test("a rejected proposal stays visible during clarification and revision", () =
     status: "streaming",
   });
   assert.equal(result.displayBrief, rejected);
-  assert.equal(result.pendingBrief, undefined);
+  assert.equal(result.approvableBrief, undefined);
   assert.equal(result.canUseBrief, false);
 
   const replacement: Part = {
@@ -330,7 +323,7 @@ test("an older brief is not actionable after a newer assistant response", () => 
     assistant([{ text: "Revisando...", type: "text" }], "assistant-2"),
   ]);
   assert.equal(result.displayBrief, proposal);
-  assert.equal(result.pendingBrief, undefined);
+  assert.equal(result.approvableBrief, undefined);
   assert.equal(result.canUseBrief, false);
 });
 
@@ -345,4 +338,16 @@ test("a new user message also prevents approving an older proposal", () => {
   ]);
   assert.equal(result.displayBrief, proposal);
   assert.equal(result.canUseBrief, false);
+});
+
+test("a resolved proposal in the latest message supersedes an earlier pending proposal", () => {
+  const resolved: Part = {
+    ...proposal,
+    output: { accepted: false, feedback: "Aumenta la dificultad" },
+    state: "output-available",
+    toolCallId: "brief-2",
+  };
+  const messages = [assistant([proposal, { type: "step-start" }, resolved])];
+  assert.equal(getBriefApproval(messages).approvableBrief, undefined);
+  assert.equal(state(messages).displayBrief, resolved);
 });

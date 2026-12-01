@@ -17,17 +17,17 @@ import {
   getExerciseGenerations,
   updateExerciseGeneration,
 } from "@/app/actions/generations";
-import { exerciseAgent } from "@/lib/ai/agent/agent";
-import { createExerciseCheckpoint } from "@/lib/ai/exercise-checkpoint";
-import { getExerciseWorkspaceSandbox } from "@/lib/ai/exercise-workspace";
-import { createGenerationLifecycle } from "@/lib/ai/generation-lifecycle";
-import { createGenerationSummaryStream } from "@/lib/ai/generation-summary-stream";
+import { getExerciseWorkspaceSandbox } from "@/lib/ai/agents/common/exercise-workspace";
 import {
   claimExerciseWorkspace,
   getOrCreateExerciseWorkspace,
   refreshExerciseWorkspaceLock,
   releaseExerciseWorkspace,
-} from "@/lib/ai/workspace-repository";
+} from "@/lib/ai/agents/common/workspace-repository";
+import { exerciseAgent } from "@/lib/ai/agents/implementator/agent";
+import { createExerciseCheckpoint } from "@/lib/ai/agents/implementator/exercise-checkpoint";
+import { createGenerationLifecycle } from "@/lib/ai/agents/implementator/generation-lifecycle";
+import { createGenerationSummaryStream } from "@/lib/ai/agents/implementator/generation-summary-stream";
 import { auth } from "@/lib/auth/auth.server";
 import { assertCanEditExercise } from "@/lib/auth/can-edit-exercise";
 

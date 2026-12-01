@@ -2,11 +2,10 @@ import "server-only";
 
 import { readFile } from "node:fs/promises";
 import { Sandbox } from "@vercel/sandbox";
-import { createReviewPreviewSandbox } from "@/lib/ai/exercise-workspace";
 import { config } from "@/lib/config.client";
 import type { Exercise } from "@/lib/db/schema";
 import { getSandboxNamespace } from "@/lib/sandbox/identity";
-import { EVIDENCE_DIR, REVIEW_TOOLS } from "./browser-tools";
+import { createReviewPreviewSandbox } from "../common/exercise-workspace";
 import { collectReviewScreenshots } from "./evidence";
 import {
   createReviewBrowserEnv,
@@ -15,12 +14,13 @@ import {
   readPiAnswer,
   runPiSession,
 } from "./pi-runtime";
+import { REVIEW_INSTRUCTIONS } from "./prompt";
 import {
   functionalReviewReportSchema,
   MAX_REVIEW_SCREENSHOTS,
   MAX_SCREENSHOT_BYTES,
 } from "./report";
-import { REVIEW_INSTRUCTIONS } from "./specification";
+import { EVIDENCE_DIR, REVIEW_TOOLS } from "./tools/browser-tools";
 
 const BROWSER_MCP_PATH = `${PI_DIR}/browser-mcp.ts`;
 
@@ -103,7 +103,7 @@ export async function runCheckpointReview({
   signal: AbortSignal;
 }) {
   const browserMcp = await readFile(
-    "lib/ai/functional-review/sandbox/browser-mcp.ts",
+    "lib/ai/agents/reviewer/tools/browser-mcp.ts",
     { signal }
   );
   const namespace = getSandboxNamespace();

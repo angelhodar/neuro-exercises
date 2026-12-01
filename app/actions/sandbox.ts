@@ -5,7 +5,7 @@ import {
   getLastCompletedGeneration,
   updateExerciseGeneration,
 } from "@/app/actions/generations";
-import { getGenerationPreviewSandbox } from "@/lib/ai/exercise-workspace";
+import { getGenerationPreviewSandbox } from "@/lib/ai/agents/common/exercise-workspace";
 import { assertCanEditExercise } from "@/lib/auth/can-edit-exercise";
 import { requireAuth } from "@/lib/auth/require-auth";
 import { getExerciseById } from "./exercises";

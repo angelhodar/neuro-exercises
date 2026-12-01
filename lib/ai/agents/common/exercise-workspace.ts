@@ -85,7 +85,7 @@ async function restoreCheckpoint(
       files.some(
         ({ path }) =>
           !path.startsWith(`${directory}/`) ||
-          path.includes("..") ||
+          path.split("/").includes("..") ||
           path.includes("\\")
       )
     ) {
@@ -109,7 +109,7 @@ async function restoreCheckpoint(
   }
   await sandbox.writeFiles(
     files.map((file) => ({
-      content: Buffer.from(file.content),
+      content: file.content,
       path: `${config.SANDBOX_PROJECT_DIR}/${file.path}`,
     })),
     { signal: review?.signal }

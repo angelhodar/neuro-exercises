@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readPiAnswer } from "../../lib/ai/functional-review/pi-runtime";
+import { readPiAnswer } from "../../lib/ai/agents/reviewer/pi-runtime";
 
 const report = { summary: "The exercise accepts an exact match." };
 

@@ -1,4 +1,13 @@
-import { BROWSER_TOOLS, PI_DIR } from "./pi-runtime";
+import { PI_DIR } from "../pi-runtime";
+
+export const BROWSER_TOOLS = [
+  "click",
+  "fill",
+  "get_attr",
+  "snapshot",
+  "wait_for_selector",
+  "wait_for_text",
+];
 
 export const REVIEW_TOOLS = [
   ...BROWSER_TOOLS,

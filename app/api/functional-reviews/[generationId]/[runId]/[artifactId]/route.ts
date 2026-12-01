@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
-import { getReviewScreenshot } from "@/lib/ai/functional-review/evidence";
-import { reviewArtifactId } from "@/lib/ai/functional-review/report";
-import { getAuthorizedReviewCheckpoint } from "@/lib/ai/functional-review/repository";
+import { getReviewScreenshot } from "@/lib/ai/agents/reviewer/evidence";
+import { reviewArtifactId } from "@/lib/ai/agents/reviewer/report";
+import { getAuthorizedReviewCheckpoint } from "@/lib/ai/agents/reviewer/repository";
 import { db } from "@/lib/db";
 import { exerciseFunctionalReviews } from "@/lib/db/schema";
 

@@ -2,11 +2,11 @@
 
 import type { ChatStatus } from "ai";
 import { createContext, use } from "react";
-import type { ExerciseRefinementMessage } from "@/lib/ai/refinement/agent";
-import type { ProposeBriefPart } from "@/lib/ai/refinement/conversation";
-import type { getRefinementState } from "@/lib/ai/refinement/state";
-import type { AskUserQuestionOutput } from "@/lib/schemas/exercise-refinement";
+import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
+import type { ProposeBriefPart } from "@/lib/ai/agents/refiner/brief-approval";
+import type { AskUserQuestionOutput } from "@/lib/ai/agents/refiner/tools/ask-user-question";
 import type { ExerciseIdeaSchema } from "@/lib/schemas/exercises";
+import type { getRefinementState } from "./refinement-view-state";
 
 export interface ExerciseCreationState {
   busy: boolean;

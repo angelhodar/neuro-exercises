@@ -96,13 +96,10 @@ test("explicit namespaces retain validation and non-preview environments require
 });
 
 test("fixture authorization accepts an automatically derived preview namespace", (t) => {
-  previewConfig(t);
+  const fixture = previewConfig(t);
   const token = "synthetic-preview-token-at-least-32-characters";
-  t.mock.property(process, "env", {
-    ...process.env,
-    DATABASE_URL: "postgresql://test:test@localhost/test",
-    E2E_TOKEN: token,
-  });
+  fixture.DATABASE_URL = "postgresql://test:test@localhost/test";
+  fixture.E2E_TOKEN = token;
   const access = authorizeE2E(
     new Request("https://preview.example/api/e2e/setup", {
       headers: { authorization: `Bearer ${token}` },

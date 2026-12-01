@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { config, getPreviewFixtureConfig } from "../config";
+import { config } from "../config";
 import { getSandboxNamespace } from "../sandbox/identity";
 
 const headers = { "cache-control": "no-store" };
@@ -13,12 +13,12 @@ export function e2eResponse(body: unknown, status = 200) {
 }
 
 export function authorizeE2E(request: Request) {
-  const { hasDatabaseUrl, token } = getPreviewFixtureConfig();
+  const { E2E_TOKEN: token } = config;
   if (
     config.VERCEL_ENV !== "preview" ||
     !token ||
     token.length < 32 ||
-    !hasDatabaseUrl
+    !config.DATABASE_URL
   ) {
     return e2eResponse({ error: "Not found" }, 404);
   }

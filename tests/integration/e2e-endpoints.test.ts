@@ -59,33 +59,28 @@ after(async () => {
 });
 
 test("fixture endpoints are disabled by default and in production, including with a valid token", (t) => {
-  const previous = process.env;
   const previewConfig = configModule.config;
   t.mock.property(configModule, "config");
-  try {
-    for (const { env, overrides } of [
-      { overrides: { VERCEL_ENV: "production" } },
-      { overrides: { VERCEL_ENV: "development" } },
-      { env: { E2E_TOKEN: "" } },
-      { env: { E2E_TOKEN: "short" } },
-      { overrides: { SANDBOX_NAMESPACE: "production" } },
-      { env: { DATABASE_URL: "not a URL" } },
-    ]) {
-      configModule.config = { ...previewConfig, ...overrides };
-      process.env = { ...previous, ...env };
-      const denied = authorizeE2E(request(randomUUID()));
-      assert.ok(denied instanceof Response);
-      assert.equal(denied.status, 404);
-    }
-    configModule.config = previewConfig;
-    process.env = { ...previous, NODE_ENV: "production" };
-    assert.ok(
-      !(authorizeE2E(request(randomUUID())) instanceof Response),
-      "a deployed preview uses production-mode Next.js"
-    );
-  } finally {
-    process.env = previous;
+  for (const overrides of [
+    { VERCEL_ENV: "production" },
+    { VERCEL_ENV: "development" },
+    { E2E_TOKEN: undefined },
+    { E2E_TOKEN: "" },
+    { E2E_TOKEN: "short" },
+    { SANDBOX_NAMESPACE: "production" },
+    { DATABASE_URL: undefined },
+  ]) {
+    configModule.config = { ...previewConfig, ...overrides };
+    const denied = authorizeE2E(request(randomUUID()));
+    assert.ok(denied instanceof Response);
+    assert.equal(denied.status, 404);
   }
+  configModule.config = previewConfig;
+  t.mock.property(process, "env", { ...process.env, NODE_ENV: "production" });
+  assert.ok(
+    !(authorizeE2E(request(randomUUID())) instanceof Response),
+    "a deployed preview uses production-mode Next.js"
+  );
 });
 
 test("authentication and strict run validation happen before fixture writes", async () => {

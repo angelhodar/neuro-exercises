@@ -3,7 +3,7 @@ import "server-only";
 import { readFile } from "node:fs/promises";
 import { Sandbox } from "@vercel/sandbox";
 import { createReviewPreviewSandbox } from "@/lib/ai/exercise-workspace";
-import { clientConfig } from "@/lib/config.client";
+import { config } from "@/lib/config.client";
 import type { Exercise } from "@/lib/db/schema";
 import { getSandboxNamespace } from "@/lib/sandbox/identity";
 import { EVIDENCE_DIR, REVIEW_TOOLS } from "./browser-tools";
@@ -136,7 +136,7 @@ export async function runCheckpointReview({
 
     const { url } = previewResult.value;
     const browser = browserResult.value;
-    const mediaUrl = clientConfig.NEXT_PUBLIC_BLOB_URL;
+    const mediaUrl = config.NEXT_PUBLIC_BLOB_URL;
     const mediaHost = mediaUrl ? new URL(mediaUrl).hostname : null;
     await preparePiSession({
       browser,

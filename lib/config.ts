@@ -23,6 +23,7 @@ const configSchema = z
       emptyAsUndefined,
       z.url({ protocol: postgresProtocol }).optional()
     ),
+    E2E_TOKEN: z.string().optional(),
     PRIVATE_STORE_ID: z.string().optional(),
     REPO_URL: z
       .url({ protocol: /^https$/ })
@@ -69,11 +70,3 @@ if (!process.env.VERCEL) {
 }
 
 export const config = configSchema.parse(process.env);
-
-export function getPreviewFixtureConfig() {
-  // The fixture gate must reject missing or malformed runtime values without throwing.
-  return {
-    hasDatabaseUrl: URL.canParse(process.env.DATABASE_URL ?? ""),
-    token: process.env.E2E_TOKEN,
-  };
-}

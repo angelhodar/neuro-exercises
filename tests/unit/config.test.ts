@@ -6,6 +6,7 @@ import path from "node:path";
 import { test } from "node:test";
 
 const invalidSettings = /DATABASE_DRIVER/;
+const invalidDatabaseUrl = /DATABASE_URL/;
 const invalidSandboxSettings = /SANDBOX_PROJECT_DIR/;
 const databaseUrl = "postgresql://localhost/from-file";
 const sandboxDefaults = {
@@ -64,6 +65,7 @@ test("configuration loads local defaults and skips .env on Vercel", (t) => {
 
   const deploymentConfig = {
     BLOB_STORE_ID: "store_fixture",
+    E2E_TOKEN: "synthetic-preview-token-at-least-32-characters",
     SANDBOX_NAMESPACE: "preview-test",
     VERCEL_ENV: "preview",
     VERCEL_GIT_COMMIT_REF: "feature/test",
@@ -87,6 +89,10 @@ test("configuration loads local defaults and skips .env on Vercel", (t) => {
   const invalid = readConfig(directory, { DATABASE_DRIVER: "mysql" });
   assert.equal(invalid.status, 1);
   assert.match(invalid.stderr, invalidSettings);
+
+  const invalidDatabase = readConfig(directory, { DATABASE_URL: "not a URL" });
+  assert.equal(invalidDatabase.status, 1);
+  assert.match(invalidDatabase.stderr, invalidDatabaseUrl);
 });
 
 test("configuration infers the database driver and honors explicit overrides", () => {

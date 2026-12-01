@@ -47,7 +47,7 @@ export async function generateAudioInstructions(
 ): Promise<string | null> {
   try {
     const audioBuffer = await generateAudio(audioPrompt);
-    return await uploadBlobPathname(`audio/${slug}.wav`, audioBuffer);
+    return await uploadBlobPathname(`audio/${slug}.mp3`, audioBuffer);
   } catch (error) {
     console.error("Error generando audio:", error);
     return null;

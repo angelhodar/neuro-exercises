@@ -3,6 +3,7 @@ import { Sandbox } from "@vercel/sandbox";
 import type { NetworkPolicy } from "@vercel/sandbox";
 import { getLatestSnapshot } from "@/app/actions/snapshots";
 import { config } from "@/lib/config";
+import { getPublicBlobUrl } from "@/lib/config.public";
 import type { Exercise } from "@/lib/db/schema";
 import {
   assertWorkspaceIdentity,
@@ -31,7 +32,7 @@ function createSandboxEnv(exercise: Exercise) {
     // Marks the dev server as an exercise preview so next.config.ts can hide
     // the Next.js dev tools indicator.
     "SANDBOX_PREVIEW=1",
-    `NEXT_PUBLIC_BLOB_URL=${process.env.NEXT_PUBLIC_BLOB_URL ?? ""}`,
+    `NEXT_PUBLIC_BLOB_URL=${getPublicBlobUrl() ?? ""}`,
     `SANDBOX_EXERCISE=${serializedExercise}`,
     `SANDBOX_EXERCISE_BASE64=${Buffer.from(serializedExercise).toString("base64")}`,
   ].join("\n");
@@ -198,7 +199,7 @@ export async function getExerciseWorkspaceSandbox({
   });
 
   await updateExerciseWorkspace(exercise.id, {
-    baseCommitSha: process.env.VERCEL_GIT_COMMIT_SHA ?? null,
+    baseCommitSha: config.VERCEL_GIT_COMMIT_SHA ?? null,
     lastActiveAt: new Date(),
     lastError: null,
     sandboxName: sandbox.name,
@@ -262,7 +263,7 @@ export async function getGenerationPreviewSandbox({
 }
 
 function getReviewMediaHost() {
-  const url = process.env.NEXT_PUBLIC_BLOB_URL;
+  const url = getPublicBlobUrl();
   return url ? new URL(url).hostname : null;
 }
 

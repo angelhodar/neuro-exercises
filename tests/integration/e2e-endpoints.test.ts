@@ -5,15 +5,15 @@ import { after, before, mock, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { verifyPassword } from "better-auth/crypto";
 import { drizzle } from "drizzle-orm/pglite";
-import { DELETE } from "../../app/api/e2e/cleanup/route";
-import { POST } from "../../app/api/e2e/setup/route";
-import { authorizeE2E } from "../../lib/e2e/access";
 import { e2eIdentities } from "../../lib/e2e/fixtures";
 
 const token = "isolated-e2e-endpoint-token-at-least-32-characters";
 const namespace = "preview-endpoint-tests";
 const postgres = new PGlite();
 const database = drizzle(postgres);
+let DELETE: typeof import("../../app/api/e2e/cleanup/route").DELETE;
+let POST: typeof import("../../app/api/e2e/setup/route").POST;
+let authorizeE2E: typeof import("../../lib/e2e/access").authorizeE2E;
 
 function request(runId: string, body?: unknown) {
   return new Request("http://localhost:3000/api/e2e/setup", {
@@ -31,6 +31,9 @@ before(async () => {
   process.env.E2E_TOKEN = token;
   process.env.SANDBOX_NAMESPACE = namespace;
   process.env.VERCEL_ENV = "preview";
+  ({ DELETE } = await import("../../app/api/e2e/cleanup/route"));
+  ({ POST } = await import("../../app/api/e2e/setup/route"));
+  ({ authorizeE2E } = await import("../../lib/e2e/access"));
   const files = (await readdir("drizzle"))
     .filter((file) => file.endsWith(".sql") && !file.startsWith("0003_"))
     .toSorted();

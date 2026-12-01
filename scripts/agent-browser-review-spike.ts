@@ -8,6 +8,7 @@ import {
   PI_MODEL,
   preparePiSession,
 } from "../lib/ai/functional-review/pi-runtime";
+import { config } from "../lib/config";
 
 const SNAPSHOT_ID = /^snap_[a-zA-Z0-9]+$/;
 const TIMEOUT_MS = 10 * 60_000;
@@ -62,8 +63,7 @@ async function main() {
       "Usage: pnpm exec tsx scripts/agent-browser-review-spike.ts <snap_ID>"
     );
   }
-  const { config } = await import("../lib/config");
-  const browserSnapshotId = process.env.AGENT_BROWSER_SNAPSHOT_ID;
+  const browserSnapshotId = config.AGENT_BROWSER_SNAPSHOT_ID;
   if (!(browserSnapshotId && SNAPSHOT_ID.test(browserSnapshotId))) {
     throw new Error("Set AGENT_BROWSER_SNAPSHOT_ID to a browser snapshot ID");
   }

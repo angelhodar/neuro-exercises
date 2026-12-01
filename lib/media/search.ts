@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { config } from "@/lib/config";
 
 export interface DownloadableImage {
   imageHeight: number;
@@ -45,7 +46,7 @@ export async function searchImages(
       }),
       headers: {
         "Content-Type": "application/json",
-        "X-API-KEY": process.env.SERPER_API_KEY ?? "",
+        "X-API-KEY": config.SERPER_API_KEY ?? "",
       },
       method: "POST",
     });

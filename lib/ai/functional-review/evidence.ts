@@ -3,6 +3,7 @@ import "server-only";
 import { del, get, put } from "@vercel/blob";
 import { getVercelOidcToken } from "@vercel/oidc";
 import type { Sandbox } from "@vercel/sandbox";
+import { config } from "@/lib/config";
 import { EVIDENCE_DIR } from "./browser-tools";
 import type { FunctionalReviewReport } from "./report";
 import { MAX_REVIEW_SCREENSHOTS, MAX_SCREENSHOT_BYTES } from "./report";
@@ -10,11 +11,11 @@ import { MAX_REVIEW_SCREENSHOTS, MAX_SCREENSHOT_BYTES } from "./report";
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10]);
 
 export function hasReviewBlobConfiguration() {
-  return Boolean(process.env.PRIVATE_STORE_ID);
+  return Boolean(config.PRIVATE_STORE_ID);
 }
 
 export async function getReviewBlobCredentials() {
-  const storeId = process.env.PRIVATE_STORE_ID;
+  const storeId = config.PRIVATE_STORE_ID;
   return storeId ? { oidcToken: await getVercelOidcToken(), storeId } : null;
 }
 

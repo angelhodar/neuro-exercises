@@ -1,5 +1,6 @@
 import { del, put } from "@vercel/blob";
 import { getVercelOidcToken } from "@vercel/oidc";
+import { config } from "@/lib/config";
 
 interface UploadBlobOptions {
   access?: "public";
@@ -12,7 +13,7 @@ interface UploadBlobResult {
 }
 
 export async function getPublicBlobCredentials() {
-  const storeId = process.env.BLOB_STORE_ID?.trim();
+  const storeId = config.BLOB_STORE_ID;
   if (!storeId) {
     throw new Error("BLOB_STORE_ID is required for public Blob storage");
   }

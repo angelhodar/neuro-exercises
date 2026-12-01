@@ -5,13 +5,6 @@ import { PGlite } from "@electric-sql/pglite";
 import { Sandbox, Snapshot } from "@vercel/sandbox";
 import { drizzle } from "drizzle-orm/pglite";
 import * as schema from "../../lib/db/schema";
-import {
-  assertWorkspaceIdentity,
-  canReusePreviewSandbox,
-  getPreviewSandboxName,
-  getSandboxNamespace,
-  getWorkspaceIdentity,
-} from "../../lib/sandbox/identity";
 import { createZipBuffer } from "../../lib/zip";
 
 const INVALID_NAMESPACE = /SANDBOX_NAMESPACE/;
@@ -27,6 +20,7 @@ const calls: {
   tags?: Record<string, string>;
 }[] = [];
 const commands: { cmd: string; args: string[] }[] = [];
+let identity: typeof import("../../lib/sandbox/identity");
 let repository: typeof import("../../lib/ai/workspace-repository");
 let sandboxes: typeof import("../../lib/ai/exercise-workspace");
 
@@ -47,6 +41,7 @@ before(async () => {
   // No configured database or Sandbox/Gateway credentials are used by this suite.
   process.env.DATABASE_URL = "postgresql://audit:audit@localhost:5432/audit";
   process.env.SANDBOX_NAMESPACE = "local-test";
+  identity = await import("../../lib/sandbox/identity");
   for (const file of [
     "0000_sudden_sunspot.sql",
     "0001_charming_aaron_stack.sql",
@@ -137,6 +132,7 @@ after(async () => {
 });
 
 test("namespace is mandatory, validated without lossy normalization and bounded", () => {
+  const { getPreviewSandboxName, getSandboxNamespace } = identity;
   for (const value of [
     "",
     "Production",
@@ -156,6 +152,12 @@ test("namespace is mandatory, validated without lossy normalization and bounded"
 });
 
 test("same IDs get distinct identities; preview matching is exact", () => {
+  const {
+    assertWorkspaceIdentity,
+    canReusePreviewSandbox,
+    getPreviewSandboxName,
+    getWorkspaceIdentity,
+  } = identity;
   process.env.SANDBOX_NAMESPACE = "production";
   const production = getWorkspaceIdentity(1);
   const preview = getPreviewSandboxName(1);

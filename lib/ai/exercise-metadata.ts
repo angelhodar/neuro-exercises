@@ -7,7 +7,7 @@ export async function generateExerciseData(prompt: string) {
   const { output } = await generateText({
     instructions:
       "Eres un especialista en neuropsicología y diseño de ejercicios cognitivos. Tu tarea es generar metadatos completos para un ejercicio neurocognitivo basándote en la descripción del usuario. Cada campo del objeto que generes debe seguir exactamente las especificaciones descritas",
-    model: "google/gemini-3.8-flash",
+    model: "google/gemini-4-neon",
     output: Output.object({ schema: generatedExerciseSchema }),
     prompt,
   });
@@ -47,7 +47,7 @@ export async function generateAudioInstructions(
 ): Promise<string | null> {
   try {
     const audioBuffer = await generateAudio(audioPrompt);
-    return await uploadBlobPathname(`audio/${slug}.mp3`, audioBuffer);
+    return await uploadBlobPathname(`audio/${slug}.wav`, audioBuffer);
   } catch (error) {
     console.error("Error generando audio:", error);
     return null;

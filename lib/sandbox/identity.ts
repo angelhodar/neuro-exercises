@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
+import { config } from "../config";
 
 const NAMESPACE_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,22}[a-z0-9])?$/;
 const PREVIEW_SUFFIX_PATTERN = /^[a-f0-9]{8}$/;
 
-export function getSandboxNamespace(value = process.env.SANDBOX_NAMESPACE) {
-  if (!value && process.env.VERCEL_ENV === "preview") {
-    const project = process.env.VERCEL_PROJECT_ID;
-    const branch = process.env.VERCEL_GIT_COMMIT_REF;
+export function getSandboxNamespace(value = config.SANDBOX_NAMESPACE) {
+  if (!value && config.VERCEL_ENV === "preview") {
+    const project = config.VERCEL_PROJECT_ID;
+    const branch = config.VERCEL_GIT_COMMIT_REF;
     if (!(project?.trim() && branch?.trim())) {
       throw new Error(
         "Preview SANDBOX_NAMESPACE requires VERCEL_PROJECT_ID and VERCEL_GIT_COMMIT_REF, or an explicit unique SANDBOX_NAMESPACE"

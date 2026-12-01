@@ -1,6 +1,7 @@
 import { getVercelOidcToken } from "@vercel/oidc";
 import type { NetworkPolicy, Sandbox } from "@vercel/sandbox";
 import { z } from "zod";
+import { config } from "@/lib/config";
 
 const GATEWAY_HOST = "ai-gateway.vercel.sh";
 export const PI_MODEL = "anthropic/claude-sonnet-5.5";
@@ -29,8 +30,8 @@ const assistantMessageEnd = z.object({
 });
 
 export async function getReviewCredential() {
-  if (process.env.AI_GATEWAY_API_KEY) {
-    return process.env.AI_GATEWAY_API_KEY;
+  if (config.AI_GATEWAY_API_KEY) {
+    return config.AI_GATEWAY_API_KEY;
   }
   try {
     return await getVercelOidcToken();

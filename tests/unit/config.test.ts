@@ -44,7 +44,7 @@ test("configuration loads local defaults and skips .env on Vercel", (t) => {
 
   writeFileSync(
     path.join(directory, ".env"),
-    `DATABASE_URL=${databaseUrl}\nDATABASE_DRIVER=postgres\nSANDBOX_NAME=local\n`
+    `DATABASE_URL=${databaseUrl}\nDATABASE_DRIVER=postgres\nSANDBOX_NAME=local\nSERPER_API_KEY=fixture-search-key\n`
   );
   const local = readConfig(directory, { SANDBOX_NAME: "from-process" });
   assert.equal(local.status, 0, local.stderr);
@@ -53,6 +53,7 @@ test("configuration loads local defaults and skips .env on Vercel", (t) => {
     DATABASE_DRIVER: "postgres",
     DATABASE_URL: databaseUrl,
     SANDBOX_NAME: "from-process",
+    SERPER_API_KEY: "fixture-search-key",
   });
 
   const hosted = readConfig(directory, { VERCEL: "1" });

@@ -66,7 +66,7 @@ export function ExerciseAudioButton({ audioSrc }: ExerciseAudioButtonProps) {
         preload="none"
         ref={audioRef}
       >
-        <source src={audioSrc} type="audio/mpeg" />
+        <source src={audioSrc} />
         Tu navegador no soporta el elemento de audio.
       </audio>
     </>

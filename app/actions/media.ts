@@ -19,8 +19,8 @@ import { db } from "@/lib/db";
 import { medias } from "@/lib/db/schema";
 import type { Media } from "@/lib/db/schema";
 import { optimizeImage } from "@/lib/media/optimize";
-import { searchImages as searchImagesFromSerper } from "@/lib/media/serper";
-import type { DownloadableImage } from "@/lib/media/serper";
+import { searchImages as searchWebImages } from "@/lib/media/search";
+import type { DownloadableImage } from "@/lib/media/search";
 import type { CreateManualMediaSchema } from "@/lib/schemas/medias";
 import { mediaMetadataSchema } from "@/lib/schemas/medias";
 import { deleteBlobs, uploadBlob } from "@/lib/storage/server";
@@ -46,7 +46,7 @@ async function generateImageMetadata(imageUrl: string) {
         role: "user",
       },
     ],
-    model: "google/gemini-3.8-flash",
+    model: "google/gemini-4-neon",
     output: Output.object({ schema: mediaMetadataSchema }),
   });
 
@@ -193,7 +193,7 @@ export async function deleteMedia(media: Media) {
 }
 
 export async function searchImages(query: string, numResults?: number) {
-  return await searchImagesFromSerper(query, numResults);
+  return await searchWebImages(query, numResults);
 }
 
 export async function transferImagesToLibrary(images: DownloadableImage[]) {

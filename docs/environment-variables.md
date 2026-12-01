@@ -16,11 +16,10 @@ Use [`.env.example`](../.env.example) as a starting point. Never commit real sec
 
 | Variable | Purpose |
 | --- | --- |
-| `AI_GATEWAY_API_KEY` | AI service access for authoring and supporting features; hosted deployments may use provider-managed authentication. |
+| `AI_GATEWAY_API_KEY` | AI service access for authoring and supporting features, including generated speech. Vercel deployments can use OIDC instead. |
 | `BLOB_STORE_ID` | Public Vercel Blob store for media and checkpoints. Writes and deletes use Vercel OIDC. |
 | `BLOB_WEBHOOK_PUBLIC_KEY` | Public store's webhook verification key, supplied by the Vercel Blob connection for presigned browser uploads. |
 | `NEXT_PUBLIC_BLOB_URL` | Public base URL matching that storage account. Browser-visible, not a secret. |
-| `CARTESIA_API_KEY` | Generated speech audio. |
 | `SERPER_API_KEY` | Web image search. |
 
 Only configure services needed for the features you use. Shared credentials do not imply isolated development/production resources.

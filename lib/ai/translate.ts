@@ -8,14 +8,8 @@ export async function translatePromptToEnglish(text: string): Promise<string> {
         role: "user",
       },
     ],
-    model: "google/gemini-3.8-flash",
-    providerOptions: {
-      google: {
-        thinkingConfig: {
-          thinkingBudget: 0,
-        },
-      },
-    },
+    model: "google/gemini-4-neon",
+    reasoning: "low",
   });
 
   return translated.trim();

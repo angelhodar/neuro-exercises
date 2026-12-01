@@ -6,13 +6,13 @@ Users sign in with email and password. Public sign-up is disabled; administrator
 
 PR previews may enable token-protected smoke-test provisioning of fixed synthetic ordinary accounts. This cannot create administrators or recover existing accounts, and is unavailable in production. See [deployment](deployment.md).
 
-The first administrator is created explicitly by an operator after database setup:
+After database setup, verify that `DATABASE_URL` points to the intended database and create the first administrator:
 
 ```bash
-pnpm run db:bootstrap-admin --confirm
+pnpm run db:bootstrap-admin
 ```
 
-Provide the bootstrap email, name, and password through the environment, verify the database target, and remove those credentials after provisioning. See [local development](local-development.md).
+Provide the bootstrap email, name, and password through the environment and remove those credentials after provisioning. See [local development](local-development.md).
 
 The bootstrap creates credentials safely without overwriting an existing account. It refuses to promote an existing non-admin or create another initial administrator when one already exists. It is not a password-reset or account-recovery tool.
 

@@ -6,6 +6,7 @@ import {
   DashboardHeaderDescription,
   DashboardHeaderTitle,
 } from "@/app/dashboard/dashboard-header";
+import AddUserButton from "@/app/dashboard/users/add-user-button";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -18,7 +19,6 @@ import {
 import { requireAuth } from "@/lib/auth/require-auth";
 import { hasRole } from "@/lib/auth/roles";
 import { formatDate } from "@/lib/utils";
-import AddUserButton from "./add-user-button";
 
 export const dynamic = "force-dynamic";
 

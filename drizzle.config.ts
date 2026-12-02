@@ -1,5 +1,5 @@
 import { defineConfig } from "drizzle-kit";
-import { config } from "./lib/config";
+import { config } from "@/lib/config";
 
 export default defineConfig({
   dbCredentials: {

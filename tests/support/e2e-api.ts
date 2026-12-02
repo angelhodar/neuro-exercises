@@ -1,5 +1,5 @@
-import { e2eSetupSchema } from "../../lib/e2e/fixtures";
-import { deploymentHeaders } from "./preview-environment";
+import { e2eSetupSchema } from "@/lib/e2e/fixtures";
+import { deploymentHeaders } from "@/tests/support/preview-environment";
 
 async function request(
   baseURL: string,

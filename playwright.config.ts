@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 import {
   deploymentHeaders,
   previewBaseUrl,
-} from "./tests/support/preview-environment";
+} from "@/tests/support/preview-environment";
 
 export default defineConfig({
   forbidOnly: Boolean(process.env.CI),

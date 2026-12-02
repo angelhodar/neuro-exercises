@@ -1,6 +1,6 @@
 import { getExercises } from "@/app/actions/exercises";
+import CreateTemplateForm from "@/app/dashboard/templates/create/create-template-form";
 import { exerciseHasAssets } from "@/app/exercises/loader";
-import CreateTemplateForm from "./create-template-form";
 
 export const dynamic = "force-dynamic";
 

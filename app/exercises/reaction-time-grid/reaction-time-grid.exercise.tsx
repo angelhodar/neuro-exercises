@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useExerciseExecution } from "@/hooks/use-exercise-execution";
-import { Cell } from "./cell";
+import { Cell } from "@/app/exercises/reaction-time-grid/cell";
 import type {
   ReactionTimeGridConfig,
   ReactionTimeQuestionResult,
-} from "./reaction-time-grid.schema";
+} from "@/app/exercises/reaction-time-grid/reaction-time-grid.schema";
+import { useExerciseExecution } from "@/hooks/use-exercise-execution";
 
 interface ReactionTimeGridProps {
   config: ReactionTimeGridConfig;

@@ -3,13 +3,13 @@ import { notFound } from "next/navigation";
 import type { SearchParams } from "nuqs/server";
 import { getExerciseBySlug } from "@/app/actions/exercises";
 import { getResultsById } from "@/app/actions/results";
-import { loadExerciseAssets } from "@/app/exercises/loader";
-import { Button } from "@/components/ui/button";
 import {
   exerciseResultsParamsSchema,
   parseConfigFromUrl,
   parseResultsFromUrl,
-} from "../parsers";
+} from "@/app/exercises/[slug]/parsers";
+import { loadExerciseAssets } from "@/app/exercises/loader";
+import { Button } from "@/components/ui/button";
 
 interface PageProps {
   params: Promise<{ slug: string }>;

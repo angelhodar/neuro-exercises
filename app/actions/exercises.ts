@@ -2,6 +2,7 @@
 
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { createExerciseGeneration } from "@/app/actions/generations";
 import { formatExerciseBrief } from "@/lib/ai/agents/common/exercise-brief";
 import { getBriefApproval } from "@/lib/ai/agents/refiner/brief-approval";
 import { findRequirementDraft } from "@/lib/ai/agents/refiner/draft-repository";
@@ -26,7 +27,6 @@ import type {
   UpdateExerciseSchema,
 } from "@/lib/schemas/exercises";
 import { uploadBlobPathname } from "@/lib/storage/server";
-import { createExerciseGeneration } from "./generations";
 
 // Función para subir thumbnail manualmente
 async function uploadThumbnail(

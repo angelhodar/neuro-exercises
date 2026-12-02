@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { test } from "../support/fixtures";
+import { test } from "@/tests/support/fixtures";
 
 const TEMPLATES_URL = /\/dashboard\/templates$/;
 const CONFIG_PATH = "/exercises/color-sequence/config";

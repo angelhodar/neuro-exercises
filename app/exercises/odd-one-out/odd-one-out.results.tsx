@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckCircle, XCircle } from "lucide-react";
+import type { OddOneOutResult } from "@/app/exercises/odd-one-out/odd-one-out.schema";
 import { AccuracyDonutChart } from "@/components/exercises/charts/result-chart-card";
 import {
   Card,
@@ -9,7 +10,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import type { OddOneOutResult } from "./odd-one-out.schema";
 
 interface OddOneOutResultsProps {
   results: OddOneOutResult[];

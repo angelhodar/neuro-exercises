@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { config } from "../config";
-import { getSandboxNamespace } from "../sandbox/identity";
+import { config } from "@/lib/config";
+import { getSandboxNamespace } from "@/lib/sandbox/identity";
 
 const headers = { "cache-control": "no-store" };
 

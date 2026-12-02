@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckCircle, XCircle } from "lucide-react";
+import type { WordMatchingQuestionResult } from "@/app/exercises/word-matching/word-matching.schema";
 import {
   ResultBarChart,
   StatRow,
@@ -29,7 +30,6 @@ import {
   TableCell as TCell,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { WordMatchingQuestionResult } from "./word-matching.schema";
 
 const wordMatchingChartConfig = {
   correcto: { color: "var(--chart-2)", label: "Sin errores" },

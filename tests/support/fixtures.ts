@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { test as base } from "@playwright/test";
-import { cleanupRun, setupRun } from "./e2e-api";
-import { signInUser } from "./sign-in";
+import { cleanupRun, setupRun } from "@/tests/support/e2e-api";
+import { signInUser } from "@/tests/support/sign-in";
 
 type TestRun = Awaited<ReturnType<typeof setupRun>>;
 

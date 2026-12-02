@@ -1,9 +1,9 @@
 import "server-only";
 
-import type { ExerciseAssets } from "./assets";
-import { loadClientAssets } from "./client-loader";
+import type { ExerciseAssets } from "@/app/exercises/assets";
+import { loadClientAssets } from "@/app/exercises/client-loader";
 
-export type { ClientAssets, ExerciseAssets } from "./assets";
+export type { ClientAssets, ExerciseAssets } from "@/app/exercises/assets";
 
 export async function loadExerciseAssets(
   slug: string
@@ -11,11 +11,11 @@ export async function loadExerciseAssets(
   try {
     const [{ Exercise }, { Results }, clientAssets] = await Promise.all([
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Exercise props correspond to the config schema in the same slug directory.
-      import(`./${slug}/${slug}.exercise`) as Promise<{
+      import(`@/app/exercises/${slug}/${slug}.exercise`) as Promise<{
         Exercise: ExerciseAssets["ExerciseComponent"];
       }>,
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Result props correspond to the schemas in the same slug directory.
-      import(`./${slug}/${slug}.results`) as Promise<{
+      import(`@/app/exercises/${slug}/${slug}.results`) as Promise<{
         Results: ExerciseAssets["ResultsComponent"];
       }>,
       loadClientAssets(slug),
@@ -38,7 +38,7 @@ export async function loadExerciseAssets(
 
 export async function exerciseHasAssets(slug: string): Promise<boolean> {
   try {
-    await import(`./${slug}/${slug}.schema`);
+    await import(`@/app/exercises/${slug}/${slug}.schema`);
     return true;
   } catch {
     return false;

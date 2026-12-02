@@ -8,7 +8,7 @@ import {
   FormItem,
   FormLabel,
 } from "@/components/ui/form";
-import type { WordCategoryConfig } from "./word-category.schema";
+import type { WordCategoryConfig } from "@/scripts/demo-exercise/word-category/word-category.schema";
 
 export function ConfigFields() {
   const { control } = useFormContext<WordCategoryConfig>();

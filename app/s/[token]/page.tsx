@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { getExerciseLinkByToken } from "@/app/actions/links";
-import { LinkExerciseCard } from "./link-exercise-card";
+import { LinkExerciseCard } from "@/app/s/[token]/link-exercise-card";
 
 export default async function SharedLinkPage({
   params,

@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import { DrizzleQueryError, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { config } from "../lib/config";
-import { accounts, users } from "../lib/db/schema";
+import { config } from "@/lib/config";
+import { accounts, users } from "@/lib/db/schema";
 
 async function main() {
   const parsed = z
@@ -25,7 +25,7 @@ async function main() {
   }
 
   const { email, name, password } = parsed.data;
-  const { db } = await import("../lib/db");
+  const { db } = await import("@/lib/db");
 
   try {
     const created = await db.transaction(

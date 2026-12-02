@@ -1,8 +1,8 @@
+import { MediaAudio } from "@/components/media/media-audio";
+import { MediaImage } from "@/components/media/media-image";
+import { MediaVideo } from "@/components/media/media-video";
 import type { Media } from "@/lib/db/schema";
 import { createBlobUrl } from "@/lib/utils";
-import { MediaAudio } from "./media-audio";
-import { MediaImage } from "./media-image";
-import { MediaVideo } from "./media-video";
 
 interface MediaDisplayProps {
   media: Media;

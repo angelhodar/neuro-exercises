@@ -2,7 +2,10 @@
 
 import { Circle, Square, Star, Triangle } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
-import type { Shape, Stimulus } from "./stimulus-count.schema";
+import type {
+  Shape,
+  Stimulus,
+} from "@/app/exercises/stimulus-count/stimulus-count.schema";
 
 interface StimulusGridProps {
   allowOverlap: boolean;

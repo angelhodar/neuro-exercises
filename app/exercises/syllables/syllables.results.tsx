@@ -1,5 +1,6 @@
 "use client";
 
+import type { SyllablesQuestionResult } from "@/app/exercises/syllables/syllables.schema";
 import {
   ResultBarChart,
   StatRow,
@@ -21,7 +22,6 @@ import {
   TableCell as TCell,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { SyllablesQuestionResult } from "./syllables.schema";
 
 const syllablesChartConfig = {
   correcto: { color: "var(--chart-2)", label: "Correcto" },

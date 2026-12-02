@@ -3,7 +3,7 @@ import type { Sandbox } from "@vercel/sandbox";
 import type { UIMessage } from "ai";
 import { z } from "zod";
 import type { updateExerciseGeneration } from "@/app/actions/generations";
-import type { releaseExerciseWorkspace } from "../common/workspace-repository";
+import type { releaseExerciseWorkspace } from "@/lib/ai/agents/common/workspace-repository";
 
 interface GenerationDependencies {
   createCheckpoint: (sandbox: Sandbox, slug: string) => Promise<string>;

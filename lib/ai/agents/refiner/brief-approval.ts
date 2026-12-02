@@ -1,4 +1,4 @@
-import type { ExerciseRefinementMessage } from "./agent";
+import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
 
 export type ProposeBriefPart = Extract<
   ExerciseRefinementMessage["parts"][number],

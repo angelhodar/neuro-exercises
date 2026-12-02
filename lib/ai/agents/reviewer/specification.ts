@@ -1,5 +1,5 @@
+import { APPROVED_BRIEF_HEADING } from "@/lib/ai/agents/common/exercise-brief";
 import type { ExerciseChatGeneration } from "@/lib/db/schema";
-import { APPROVED_BRIEF_HEADING } from "../common/exercise-brief";
 
 type ReviewGeneration = Pick<
   ExerciseChatGeneration,

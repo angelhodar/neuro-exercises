@@ -6,6 +6,9 @@ import {
   DashboardHeaderDescription,
   DashboardHeaderTitle,
 } from "@/app/dashboard/dashboard-header";
+import CreateOrganizationButton from "@/app/dashboard/organizations/components/create-organization-button";
+import DeleteOrganizationButton from "@/app/dashboard/organizations/components/delete-organization-button";
+import EditOrganizationButton from "@/app/dashboard/organizations/components/edit-organization-button";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -18,9 +21,6 @@ import {
 import { requireAuth } from "@/lib/auth/require-auth";
 import { hasRole } from "@/lib/auth/roles";
 import { formatDate } from "@/lib/utils";
-import CreateOrganizationButton from "./components/create-organization-button";
-import DeleteOrganizationButton from "./components/delete-organization-button";
-import EditOrganizationButton from "./components/edit-organization-button";
 
 export const dynamic = "force-dynamic";
 

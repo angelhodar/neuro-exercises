@@ -2,6 +2,9 @@
 
 import { Globe, ImagePlus, Plus, Upload } from "lucide-react";
 import { parseAsBoolean, useQueryState } from "nuqs";
+import CreateMediaManual from "@/app/dashboard/media/create-media-manual";
+import CreateMediaWithAI from "@/app/dashboard/media/create-media-with-ai";
+import SearchImagesDialog from "@/app/dashboard/media/search-images-button";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -9,9 +12,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import CreateMediaManual from "./create-media-manual";
-import CreateMediaWithAI from "./create-media-with-ai";
-import SearchImagesDialog from "./search-images-button";
 
 export default function CreateMediaDropdownButton() {
   const [openAI, setOpenAI] = useQueryState(

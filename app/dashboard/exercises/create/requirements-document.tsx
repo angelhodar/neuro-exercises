@@ -4,13 +4,13 @@ import { Loader2, Sparkles } from "lucide-react";
 import type { ReactNode } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Button } from "@/components/ui/button";
-import { formatExerciseBrief } from "@/lib/ai/agents/common/exercise-brief";
-import type { ExerciseBrief } from "@/lib/schemas/exercise-refinement";
 import {
   useExerciseCreationActions,
   useExerciseCreationState,
-} from "./exercise-creation-context";
+} from "@/app/dashboard/exercises/create/exercise-creation-context";
+import { Button } from "@/components/ui/button";
+import { formatExerciseBrief } from "@/lib/ai/agents/common/exercise-brief";
+import type { ExerciseBrief } from "@/lib/schemas/exercise-refinement";
 
 export function RequirementsDocument({
   brief,

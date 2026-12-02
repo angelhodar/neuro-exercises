@@ -3,9 +3,9 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { admin } from "better-auth/plugins/admin";
 import { organization } from "better-auth/plugins/organization";
-import { config } from "../config";
-import { db } from "../db/index";
-import * as schema from "../db/schema";
+import { config } from "@/lib/config";
+import { db } from "@/lib/db/index";
+import * as schema from "@/lib/db/schema";
 
 export const auth = betterAuth({
   baseURL: config.BETTER_AUTH_URL ?? config.BETTER_AUTH_BASE_URL,

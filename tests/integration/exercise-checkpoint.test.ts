@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { buffer } from "node:stream/consumers";
 import { test } from "node:test";
 import type { Sandbox } from "@vercel/sandbox";
-import { extractFiles } from "../../lib/zip";
+import { extractFiles } from "@/lib/zip";
 
 const slug = "attention";
 const files = ["config.tsx", "exercise.tsx", "results.tsx", "schema.ts"].map(
@@ -100,7 +100,7 @@ test(
     });
 
     const { createExerciseCheckpoint } =
-      await import("../../lib/ai/agents/implementator/exercise-checkpoint");
+      await import("@/lib/ai/agents/implementator/exercise-checkpoint");
     await assert.rejects(
       createExerciseCheckpoint(sandbox({ listed: files.slice(0, -1) }), slug),
       {

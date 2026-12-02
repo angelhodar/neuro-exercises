@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import type { OddOneOutConfig } from "@/app/exercises/odd-one-out/odd-one-out.schema";
 import {
   MultimediaCard,
   MultimediaCardThumbnail,
@@ -10,7 +11,6 @@ import { Selectable } from "@/components/selectable";
 import { useExerciseExecution } from "@/hooks/use-exercise-execution";
 import type { SelectableMediaSchema } from "@/lib/schemas/medias";
 import { createBlobUrl } from "@/lib/utils";
-import type { OddOneOutConfig } from "./odd-one-out.schema";
 
 type ExerciseMedia = Pick<SelectableMediaSchema, "blobKey" | "id" | "name">;
 

@@ -6,9 +6,9 @@ import {
   DashboardHeaderDescription,
   DashboardHeaderTitle,
 } from "@/app/dashboard/dashboard-header";
-import CreateMediaDropdownButton from "./create-media-dropdown-button";
-import MediaSearch from "./media-filters";
-import { MediaGrid } from "./media-grid";
+import CreateMediaDropdownButton from "@/app/dashboard/media/create-media-dropdown-button";
+import MediaSearch from "@/app/dashboard/media/media-filters";
+import { MediaGrid } from "@/app/dashboard/media/media-grid";
 
 export default function MediaPageContent() {
   return (

@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { publicTest as test } from "../../../tests/support/fixtures";
-import { STROOP_COLORS } from "./stroop-color-interference.schema";
+import { STROOP_COLORS } from "@/app/exercises/stroop-color-interference/stroop-color-interference.schema";
+import { publicTest as test } from "@/tests/support/fixtures";
 
 const CONFIG_URL = /\/exercises\/stroop-color-interference\/config$/;
 const RESULTS_URL = /\/exercises\/stroop-color-interference\/results\?/;

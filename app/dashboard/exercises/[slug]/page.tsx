@@ -1,6 +1,10 @@
 import { notFound } from "next/navigation";
 import { getExerciseBySlug } from "@/app/actions/exercises";
 import { getExerciseGenerations } from "@/app/actions/generations";
+import { Chat } from "@/app/dashboard/exercises/[slug]/chat";
+import { ExerciseHeader } from "@/app/dashboard/exercises/[slug]/exercise-header";
+import { FunctionalReview } from "@/app/dashboard/exercises/[slug]/functional-review";
+import { PreviewIframe } from "@/app/dashboard/exercises/[slug]/preview-iframe";
 import {
   ResizableHandle,
   ResizablePanel,
@@ -11,10 +15,6 @@ import { hasReviewBlobConfiguration } from "@/lib/ai/agents/reviewer/evidence";
 import { canEditExercise } from "@/lib/auth/can-edit-exercise";
 import { requireAuth } from "@/lib/auth/require-auth";
 import { config } from "@/lib/config";
-import { Chat } from "./chat";
-import { ExerciseHeader } from "./exercise-header";
-import { FunctionalReview } from "./functional-review";
-import { PreviewIframe } from "./preview-iframe";
 
 interface PageProps {
   params: Promise<{ slug: string }>;

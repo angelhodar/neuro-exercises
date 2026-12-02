@@ -2,7 +2,7 @@
 
 import { Maximize, Minimize } from "lucide-react";
 import { useEffect, useState } from "react";
-import { FloatingBarButton } from "./exercise-floating-bar-button";
+import { FloatingBarButton } from "@/components/exercises/exercise-floating-bar-button";
 
 async function exitFullscreenOnUnmount() {
   try {

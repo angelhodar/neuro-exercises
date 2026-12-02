@@ -6,6 +6,12 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { updatePatientSession } from "@/app/actions/patients";
+import { SessionFormFields } from "@/app/dashboard/patients/session-form-fields";
+import {
+  sessionFormInput,
+  sessionFormSchema,
+} from "@/app/dashboard/patients/session-form-schema";
+import type { SessionFormValues } from "@/app/dashboard/patients/session-form-schema";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,9 +23,6 @@ import {
 } from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form";
 import type { PatientSession } from "@/lib/db/schema";
-import { SessionFormFields } from "../session-form-fields";
-import { sessionFormInput, sessionFormSchema } from "../session-form-schema";
-import type { SessionFormValues } from "../session-form-schema";
 
 export default function EditSessionButton({
   session,

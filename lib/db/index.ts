@@ -1,7 +1,7 @@
 import { drizzle as neonDrizzle } from "drizzle-orm/neon-serverless";
 import { drizzle as postgresDrizzle } from "drizzle-orm/node-postgres";
-import { config } from "../config";
-import * as schema from "./schema";
+import { config } from "@/lib/config";
+import * as schema from "@/lib/db/schema";
 
 const connectionString = config.DATABASE_URL;
 

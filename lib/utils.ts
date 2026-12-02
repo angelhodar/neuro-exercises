@@ -2,7 +2,7 @@ import { clsx } from "clsx";
 import type { ClassValue } from "clsx";
 import type { CSSProperties } from "react";
 import { twMerge } from "tailwind-merge";
-import { config } from "./config.client";
+import { config } from "@/lib/config.client";
 
 export type CSSPropertiesWithVariables = CSSProperties &
   Record<`--${string}`, string | number | undefined>;

@@ -1,5 +1,5 @@
+import { hasRole } from "@/lib/auth/roles";
 import type { Exercise, User } from "@/lib/db/schema";
-import { hasRole } from "./roles";
 
 type ExerciseUser = Pick<User, "id"> & { role?: string | null };
 

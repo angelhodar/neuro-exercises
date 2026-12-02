@@ -3,19 +3,19 @@ import { test } from "node:test";
 import {
   shouldContinueRefinement,
   withoutUnfinishedStep,
-} from "../../app/dashboard/exercises/create/refinement-chat";
+} from "@/app/dashboard/exercises/create/refinement-chat";
 import {
   getRefinementState,
   getRequirementsStatus,
-} from "../../app/dashboard/exercises/create/refinement-view-state";
-import type { ExerciseRefinementMessage } from "../../lib/ai/agents/refiner/agent";
-import { getBriefApproval } from "../../lib/ai/agents/refiner/brief-approval";
-import { proposeExerciseBriefOutputSchema } from "../../lib/ai/agents/refiner/tools/propose-exercise-brief";
+} from "@/app/dashboard/exercises/create/refinement-view-state";
+import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
+import { getBriefApproval } from "@/lib/ai/agents/refiner/brief-approval";
+import { proposeExerciseBriefOutputSchema } from "@/lib/ai/agents/refiner/tools/propose-exercise-brief";
 import {
   exerciseRevisionSchema,
   MAX_BRIEF_FEEDBACK_LENGTH,
-} from "../../lib/schemas/exercise-refinement";
-import type { ExerciseBrief } from "../../lib/schemas/exercise-refinement";
+} from "@/lib/schemas/exercise-refinement";
+import type { ExerciseBrief } from "@/lib/schemas/exercise-refinement";
 
 const brief: ExerciseBrief = {
   accessibilityConsiderations: [],

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { signInUser } from "../support/sign-in";
+import { signInUser } from "@/tests/support/sign-in";
 
 const credentials = {
   email: "synthetic@example.invalid",

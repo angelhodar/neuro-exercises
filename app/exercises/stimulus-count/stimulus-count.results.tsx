@@ -1,5 +1,6 @@
 "use client";
 
+import type { StimulusCountQuestionResult } from "@/app/exercises/stimulus-count/stimulus-count.schema";
 import {
   correctIncorrectChartConfig,
   ResultBarChart,
@@ -21,7 +22,6 @@ import {
   TableCell as TCell,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { StimulusCountQuestionResult } from "./stimulus-count.schema";
 
 interface StimulusCountResultsProps {
   results: StimulusCountQuestionResult[];

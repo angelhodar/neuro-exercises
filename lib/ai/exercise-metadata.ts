@@ -1,8 +1,8 @@
 import { generateImage, generateText, Output } from "ai";
+import { generateAudio } from "@/lib/ai/audio";
 import { config } from "@/lib/config";
 import { generatedExerciseSchema } from "@/lib/schemas/exercises";
 import { uploadBlobPathname } from "@/lib/storage/server";
-import { generateAudio } from "./audio";
 
 export async function generateExerciseData(prompt: string) {
   const { output } = await generateText({

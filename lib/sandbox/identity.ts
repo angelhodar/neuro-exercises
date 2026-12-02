@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { config } from "../config";
+import { config } from "@/lib/config";
 
 const NAMESPACE_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,22}[a-z0-9])?$/;
 const PREVIEW_SUFFIX_PATTERN = /^[a-f0-9]{8}$/;

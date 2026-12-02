@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { publicTest as test } from "../support/fixtures";
+import { publicTest as test } from "@/tests/support/fixtures";
 
 const EXERCISE_PATH = "/exercises/color-sequence";
 const COUNTDOWN = /^[1-3]$/;

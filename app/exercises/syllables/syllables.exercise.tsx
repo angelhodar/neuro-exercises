@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { useExerciseExecution } from "@/hooks/use-exercise-execution";
-import { getWordsBySyllableCount } from "./spanish-words-dataset";
-import type { SpanishWord } from "./spanish-words-dataset";
+import { getWordsBySyllableCount } from "@/app/exercises/syllables/spanish-words-dataset";
+import type { SpanishWord } from "@/app/exercises/syllables/spanish-words-dataset";
 import type {
   SyllablesConfig,
   SyllablesQuestionResult,
-} from "./syllables.schema";
+} from "@/app/exercises/syllables/syllables.schema";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { useExerciseExecution } from "@/hooks/use-exercise-execution";
 
 interface SyllablesExerciseProps {
   config: SyllablesConfig;

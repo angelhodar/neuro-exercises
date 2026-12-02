@@ -1,8 +1,8 @@
 import { hashPassword } from "better-auth/crypto";
 import { inArray, sql } from "drizzle-orm";
-import { db } from "../db";
-import { users } from "../db/schema";
-import { e2eIdentities } from "./fixtures";
+import { db } from "@/lib/db";
+import { users } from "@/lib/db/schema";
+import { e2eIdentities } from "@/lib/e2e/fixtures";
 
 export async function setupE2ERun(
   runId: string,

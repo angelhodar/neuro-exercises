@@ -1,20 +1,20 @@
 import assert from "node:assert/strict";
 import { after, before, mock, test } from "node:test";
 import type { TestContext } from "node:test";
-import { mockServerConfig } from "../support/mock-server-config";
+import { mockServerConfig } from "@/tests/support/mock-server-config";
 
 const DERIVED_NAMESPACE = /^preview-[a-f0-9]{16}$/;
 const MISSING_METADATA = /requires VERCEL_PROJECT_ID/;
 const INVALID_NAMESPACE = /SANDBOX_NAMESPACE/;
 
 let configModule: Awaited<ReturnType<typeof mockServerConfig>>;
-let identity: typeof import("../../lib/sandbox/identity");
-let authorizeE2E: typeof import("../../lib/e2e/access").authorizeE2E;
+let identity: typeof import("@/lib/sandbox/identity");
+let authorizeE2E: typeof import("@/lib/e2e/access").authorizeE2E;
 
 before(async () => {
   configModule = await mockServerConfig();
-  identity = await import("../../lib/sandbox/identity");
-  ({ authorizeE2E } = await import("../../lib/e2e/access"));
+  identity = await import("@/lib/sandbox/identity");
+  ({ authorizeE2E } = await import("@/lib/e2e/access"));
 });
 
 after(() => mock.restoreAll());

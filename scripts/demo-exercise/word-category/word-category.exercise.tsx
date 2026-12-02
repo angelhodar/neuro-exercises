@@ -2,11 +2,11 @@
 
 import { Button } from "@/components/ui/button";
 import { useExerciseExecution } from "@/hooks/use-exercise-execution";
-import { categories } from "./word-category.schema";
+import { categories } from "@/scripts/demo-exercise/word-category/word-category.schema";
 import type {
   WordCategoryConfig,
   WordCategoryResult,
-} from "./word-category.schema";
+} from "@/scripts/demo-exercise/word-category/word-category.schema";
 
 const words = [
   { category: "Frutas", text: "Manzana" },

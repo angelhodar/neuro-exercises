@@ -6,9 +6,9 @@ import {
   getReviewCredential,
   MCP_TOOL_PREFIX,
   preparePiSession,
-} from "../lib/ai/agents/reviewer/pi-runtime";
-import { BROWSER_TOOLS } from "../lib/ai/agents/reviewer/tools/browser-tools";
-import { config } from "../lib/config";
+} from "@/lib/ai/agents/reviewer/pi-runtime";
+import { BROWSER_TOOLS } from "@/lib/ai/agents/reviewer/tools/browser-tools";
+import { config } from "@/lib/config";
 
 const SNAPSHOT_ID = /^snap_[a-zA-Z0-9]+$/;
 const TIMEOUT_MS = 10 * 60_000;

@@ -2,6 +2,13 @@
 
 import { useFormContext } from "react-hook-form";
 import {
+  DISCIPLINE_LABELS,
+  DISCIPLINES,
+  SESSION_TYPE_LABELS,
+  SESSION_TYPES,
+} from "@/app/dashboard/patients/constants";
+import type { SessionFormValues } from "@/app/dashboard/patients/session-form-schema";
+import {
   FormControl,
   FormField,
   FormItem,
@@ -17,13 +24,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  DISCIPLINE_LABELS,
-  DISCIPLINES,
-  SESSION_TYPE_LABELS,
-  SESSION_TYPES,
-} from "./constants";
-import type { SessionFormValues } from "./session-form-schema";
 
 const sessionTypes = SESSION_TYPES.map((type) => ({
   label: SESSION_TYPE_LABELS[type],

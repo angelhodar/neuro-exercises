@@ -1,7 +1,7 @@
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
 import { db } from "@/lib/db";
 import { exerciseRequirementDrafts } from "@/lib/db/schema";
-import type { ExerciseRefinementMessage } from "./agent";
 
 interface SaveRequirementDraftInput {
   id: string;

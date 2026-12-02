@@ -1,12 +1,12 @@
 "use server";
 
+import { getCurrentUser } from "@/app/actions/users";
 import { db } from "@/lib/db";
 import { exerciseTemplateItems, exerciseTemplates } from "@/lib/db/schema";
 import type {
   NewExerciseTemplate,
   NewExerciseTemplateItem,
 } from "@/lib/db/schema";
-import { getCurrentUser } from "./users";
 
 export async function getExerciseTemplates() {
   const templates = await db.query.exerciseTemplates.findMany({

@@ -1,6 +1,6 @@
 import { Suspense } from "react";
+import MediaPageContent from "@/app/dashboard/media/media-page-content";
 import { Spinner } from "@/components/ui/spinner";
-import MediaPageContent from "./media-page-content";
 
 export default function MediasPage() {
   return (

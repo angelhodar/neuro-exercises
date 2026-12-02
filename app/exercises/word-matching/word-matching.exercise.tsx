@@ -2,20 +2,20 @@
 
 import { Check, Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { useExerciseExecution } from "@/hooks/use-exercise-execution";
 import {
   COLUMN_KEYS,
   COLUMN_LABELS,
   getRandomGroups,
-} from "./word-groups-dataset";
-import type { WordGroup } from "./word-groups-dataset";
+} from "@/app/exercises/word-matching/word-groups-dataset";
+import type { WordGroup } from "@/app/exercises/word-matching/word-groups-dataset";
 import type {
   MatchAttempt,
   WordMatchingConfig,
   WordMatchingQuestionResult,
-} from "./word-matching.schema";
+} from "@/app/exercises/word-matching/word-matching.schema";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useExerciseExecution } from "@/hooks/use-exercise-execution";
 
 // Vibrant card colors for matched groups
 const MATCH_COLORS = [

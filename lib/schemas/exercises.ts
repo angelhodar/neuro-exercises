@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { exerciseBriefSchema } from "./exercise-refinement";
+import { exerciseBriefSchema } from "@/lib/schemas/exercise-refinement";
 
 export const exerciseIdeaSchema = z.object({
   prompt: z

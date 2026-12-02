@@ -30,7 +30,6 @@ const errorMessages = {
   "exercise.INVALID_REFINEMENT_REQUEST": "La solicitud no es válida.",
   "exercise.NOT_FOUND": "No se encontró el ejercicio.",
   "exercise.PREVIEW_FAILED": "No se pudo iniciar la previsualización.",
-  "exercise.REGISTER_FAILED": "No se pudo registrar el ejercicio.",
   "exercise.SNAPSHOT_LOOKUP_FAILED":
     "No se pudo consultar la imagen base del ejercicio. Inténtalo de nuevo.",
   "exercise.UPDATE_FAILED": "No se pudo actualizar el ejercicio.",

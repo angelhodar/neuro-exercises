@@ -5,7 +5,10 @@ import { db } from "@/lib/db";
 import { exercises } from "@/lib/db/schema";
 import type { Exercise } from "@/lib/db/schema";
 
-export async function getExercises(slugs?: string[], query?: string) {
+export async function getExercises({
+  slugs,
+  query,
+}: { slugs?: string[]; query?: string } = {}) {
   if (slugs && slugs.length > 0) {
     return await db.query.exercises.findMany({
       where: (exerciseTable, { inArray }) => inArray(exerciseTable.slug, slugs),
@@ -44,9 +47,4 @@ export async function getExerciseBySlug(
     console.error("Error getting exercise by slug:", error);
     return null;
   }
-}
-
-export async function getRegisteredExerciseSlugs(): Promise<string[]> {
-  const rows = await db.query.exercises.findMany({ columns: { slug: true } });
-  return rows.map(({ slug }) => slug);
 }

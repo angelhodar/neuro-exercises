@@ -111,7 +111,6 @@ test("completion checkpoints, detaches, saves final summary, releases lock, then
     },
   ]);
   t.mock.timers.tick(120_000);
-  await lifecycle.destroySession();
   assert.equal(calls.length, 4);
 });
 
@@ -120,7 +119,7 @@ test("aborted and incomplete turns save recovery state without creating a checkp
   lifecycle.attachSession(session);
   await assert.rejects(
     lifecycle.onEnd(sandbox, { ...completed, isAborted: true }),
-    { message: "La generación no se completó" }
+    { code: "exercise.GENERATION_CANCELLED" }
   );
   assert.deepEqual(calls, [
     { args: [], method: "detach" },
@@ -131,7 +130,7 @@ test("aborted and incomplete turns save recovery state without creating a checkp
         2,
         {
           harnessResumeState: resumeState,
-          lastError: "La generación no se completó",
+          lastError: "exercise.GENERATION_CANCELLED",
         },
       ],
       method: "release",
@@ -140,7 +139,7 @@ test("aborted and incomplete turns save recovery state without creating a checkp
   calls.length = 0;
   await assert.rejects(
     lifecycle.onEnd(sandbox, { ...completed, outcome: { status: "failed" } }),
-    { message: "La generación no se completó" }
+    { code: "exercise.GENERATION_FAILED" }
   );
   assert.deepEqual(
     calls.map((call) => call.method),
@@ -163,15 +162,17 @@ test("checkpoint failures park the session and report failure instead of publish
   assert.deepEqual(calls.at(-1)?.args, [
     1,
     2,
-    { harnessResumeState: resumeState, lastError: "Checkpoint failed" },
+    {
+      harnessResumeState: resumeState,
+      lastError: "exercise.GENERATION_FAILED",
+    },
   ]);
 });
 
 test("failed detach still marks the generation failed and releases its lock", async (t) => {
-  t.mock.method(console, "error", () => {});
   const { calls, lifecycle, session } = fixture(t, { detachError: true });
   lifecycle.attachSession(session);
-  await lifecycle.fail(new Error("Generation failed"));
+  await lifecycle.fail();
   assert.deepEqual(
     calls.map((call) => call.method),
     ["detach", "update", "release"]
@@ -179,7 +180,7 @@ test("failed detach still marks the generation failed and releases its lock", as
   assert.deepEqual(calls.at(-1)?.args, [
     1,
     2,
-    { lastError: "Generation failed" },
+    { lastError: "exercise.GENERATION_FAILED" },
   ]);
 });
 
@@ -187,7 +188,7 @@ test("persistence failures retain existing error and release behavior after deta
   const { calls, lifecycle, session } = fixture(t, { updateError: true });
   lifecycle.attachSession(session);
   await assert.rejects(lifecycle.onEnd(sandbox, completed), {
-    message: "No se pudo guardar la generación",
+    code: "exercise.GENERATION_FAILED",
   });
   assert.deepEqual(
     calls.map((call) => call.method),
@@ -196,7 +197,7 @@ test("persistence failures retain existing error and release behavior after deta
   assert.deepEqual(calls.at(-1)?.args, [
     1,
     2,
-    { lastError: "No se pudo guardar la generación" },
+    { lastError: "exercise.GENERATION_FAILED" },
   ]);
 });
 
@@ -204,7 +205,7 @@ test("failed completion release follows the existing failure path", async (t) =>
   const { calls, lifecycle, session } = fixture(t, { releaseError: true });
   lifecycle.attachSession(session);
   await assert.rejects(lifecycle.onEnd(sandbox, completed), {
-    message: "No se pudo liberar el espacio de trabajo",
+    code: "exercise.GENERATION_FAILED",
   });
   assert.deepEqual(
     calls.map((call) => call.method),
@@ -217,21 +218,22 @@ test("failed completion release follows the existing failure path", async (t) =>
 test("setup failures destroy only active sessions before recording the error", async (t) => {
   const { calls, lifecycle, session } = fixture(t);
   lifecycle.attachSession(session);
-  await lifecycle.destroySession();
-  await lifecycle.fail("Unknown error");
+  await lifecycle.failSetup(false);
   assert.deepEqual(calls, [
     { args: [], method: "destroy" },
     { args: [2, { status: "ERROR" }], method: "update" },
-    { args: [1, 2, { lastError: "Error desconocido" }], method: "release" },
+    {
+      args: [1, 2, { lastError: "exercise.GENERATION_FAILED" }],
+      method: "release",
+    },
   ]);
-  await lifecycle.destroySession();
   assert.equal(calls.length, 3);
 });
 
 test("missing sessions cannot complete a generation", async (t) => {
   const { calls, lifecycle } = fixture(t);
   await assert.rejects(lifecycle.onEnd(sandbox, completed), {
-    message: "La sesión del agente no está disponible",
+    code: "exercise.GENERATION_FAILED",
   });
   assert.deepEqual(
     calls.map((call) => call.method),
@@ -268,7 +270,7 @@ test("concurrent lifecycle instances do not share active sessions", async (t) =>
       return Promise.resolve(resumeState);
     },
   });
-  await other.fail(new Error("Other failed"));
+  await other.fail();
   assert.deepEqual(otherCalls, ["detach", "update", "release"]);
   assert.equal(calls.length, 0);
   await lifecycle.onEnd(sandbox, completed);

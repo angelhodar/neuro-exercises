@@ -2,20 +2,29 @@ import { issueSignedToken } from "@vercel/blob";
 import { handleUploadPresigned } from "@vercel/blob/client";
 import type { HandleUploadPresignedBody } from "@vercel/blob/client";
 import { NextResponse } from "next/server";
-import { AuthError, requireAuth } from "@/lib/auth/require-auth";
+import { getAuthSession } from "@/lib/auth/require-auth";
+import { authErrors, mediaErrors } from "@/lib/errors/catalog";
+import { errorResponse, withAppRoute } from "@/lib/logs/request";
 import { getPublicBlobCredentials } from "@/lib/storage/server";
 
 const allowedContentTypes = ["image/*", "audio/*", "video/*"];
 
-export async function POST(request: Request): Promise<NextResponse> {
+export const POST = withAppRoute("media.upload", async (request) => {
+  const parsed: unknown = await request.json().catch(() => null);
+  if (!parsed || typeof parsed !== "object" || !("type" in parsed)) {
+    return errorResponse(mediaErrors.UPLOAD_REJECTED());
+  }
+  // Pass through the original SDK event; callback signature verification covers the full body.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The SDK checks the event shape and signature.
+  const body = parsed as HandleUploadPresignedBody;
+  // Completion callbacks remain authenticated by the SDK's signature check.
+  if (
+    body.type === "blob.generate-presigned-url" &&
+    !(await getAuthSession(request.headers))?.user
+  ) {
+    return errorResponse(authErrors.SESSION_REQUIRED());
+  }
   try {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Pass through the original SDK event; callback signature verification covers the full serialized body.
-    const body = (await request.json()) as HandleUploadPresignedBody;
-    // Reject anonymous upload requests even when Blob is not configured.
-    // Completion callbacks remain authenticated by the SDK's signature check.
-    if (body.type === "blob.generate-presigned-url") {
-      await requireAuth(request.headers);
-    }
     const jsonResponse = await handleUploadPresigned({
       body,
       getSignedToken: async (pathname) => {
@@ -41,15 +50,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     });
 
     return NextResponse.json(jsonResponse);
-  } catch (error) {
-    return NextResponse.json(
-      {
-        error:
-          error instanceof AuthError
-            ? error.message
-            : "No se pudo procesar la subida",
-      },
-      { status: error instanceof AuthError ? error.status : 400 }
-    );
+  } catch {
+    return errorResponse(mediaErrors.UPLOAD_REJECTED());
   }
-}
+});

@@ -5,6 +5,7 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
 import { db } from "@/lib/db";
 import { exerciseRequirementDrafts } from "@/lib/db/schema";
+import { exerciseErrors } from "@/lib/errors/catalog";
 
 interface SaveRequirementDraftInput {
   id: string;
@@ -105,9 +106,7 @@ export async function saveRequirementDraftResponse({
     )
     .returning({ id: exerciseRequirementDrafts.id });
   if (!saved) {
-    throw new Error(
-      "El borrador cambió en otra pestaña. Recarga para continuar."
-    );
+    throw exerciseErrors.DRAFT_CONFLICT();
   }
 }
 

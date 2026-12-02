@@ -1,8 +1,10 @@
 import type { HarnessAgentSession } from "@ai-sdk/harness/agent";
 import type { Sandbox } from "@vercel/sandbox";
 import type { UIMessage } from "ai";
+import type { RequestLogger } from "evlog";
 import { z } from "zod";
 import type { releaseExerciseWorkspace } from "@/lib/ai/agents/common/workspace-repository";
+import { exerciseErrors } from "@/lib/errors/catalog";
 import type { ExerciseGenerationUpdates } from "@/lib/exercises/generations";
 
 interface GenerationDependencies {
@@ -45,15 +47,19 @@ export function createGenerationLifecycle(
     generationId: number;
     slug: string;
   },
-  dependencies: GenerationDependencies
+  dependencies: GenerationDependencies,
+  log?: RequestLogger
 ) {
   // Keep session and heartbeat ownership local to this generation request.
   let session: GenerationSession | null = null;
+  let stopped = false;
   async function refreshHeartbeat() {
     try {
       await dependencies.refreshLock(exerciseId, generationId);
-    } catch (error) {
-      console.error("Error refreshing workspace lock:", error);
+    } catch {
+      if (!stopped) {
+        log?.set({ workspace: { heartbeatFailed: true } });
+      }
     }
   }
   const heartbeat = setInterval(() => {
@@ -61,43 +67,62 @@ export function createGenerationLifecycle(
   }, 60_000);
 
   function stopHeartbeat() {
+    stopped = true;
     clearInterval(heartbeat);
   }
 
   function parkSession() {
     if (!session) {
-      throw new Error("La sesión del agente no está disponible");
+      throw exerciseErrors.GENERATION_FAILED();
     }
     const activeSession = session;
     session = null;
     return activeSession.detach();
   }
 
-  async function fail(error: unknown) {
+  async function fail(cancelled = false) {
     stopHeartbeat();
-    const message =
-      error instanceof Error ? error.message : "Error desconocido";
-    let resumeState: Awaited<ReturnType<GenerationSession["detach"]>> | null =
-      null;
+    const failure = cancelled
+      ? exerciseErrors.GENERATION_CANCELLED
+      : exerciseErrors.GENERATION_FAILED;
+    let resumeState: Record<string, unknown> | undefined;
     if (session) {
       try {
-        resumeState = await parkSession();
-      } catch (detachError) {
-        console.error("Error detaching harness session:", detachError);
+        resumeState = serializableResumeState(await parkSession());
+      } catch {
+        log?.set({ workspace: { resumeStateUnavailable: true } });
       }
     }
-    await dependencies.updateGeneration(generationId, { status: "ERROR" });
-    await dependencies.releaseWorkspace(exerciseId, generationId, {
-      ...(resumeState
-        ? { harnessResumeState: serializableResumeState(resumeState) }
-        : {}),
-      lastError: message,
-    });
+    try {
+      const updated = await dependencies.updateGeneration(generationId, {
+        status: "ERROR",
+      });
+      if (!updated) {
+        log?.set({ workspace: { generationUpdateFailed: true } });
+      }
+    } finally {
+      const released = await dependencies.releaseWorkspace(
+        exerciseId,
+        generationId,
+        {
+          ...(resumeState ? { harnessResumeState: resumeState } : {}),
+          lastError: failure.code,
+        }
+      );
+      if (!released) {
+        log?.set({ workspace: { releaseFailed: true } });
+      }
+    }
+    if (cancelled) {
+      log?.set({ errorCode: failure.code, outcome: "cancelled" });
+    }
   }
 
   async function complete(sandbox: Sandbox, responseMessage: UIMessage) {
+    log?.set({ stage: "checkpoint" });
     const codeBlobKey = await dependencies.createCheckpoint(sandbox, slug);
     const resumeState = await parkSession();
+    log?.set({ stage: "persist_generation" });
     const completedGeneration = await dependencies.updateGeneration(
       generationId,
       {
@@ -107,8 +132,9 @@ export function createGenerationLifecycle(
       }
     );
     if (!completedGeneration) {
-      throw new Error("No se pudo guardar la generación");
+      throw exerciseErrors.GENERATION_FAILED();
     }
+    log?.set({ stage: "release_workspace" });
     const releasedWorkspace = await dependencies.releaseWorkspace(
       exerciseId,
       generationId,
@@ -118,9 +144,10 @@ export function createGenerationLifecycle(
       }
     );
     if (!releasedWorkspace) {
-      throw new Error("No se pudo liberar el espacio de trabajo");
+      throw exerciseErrors.GENERATION_FAILED();
     }
     stopHeartbeat();
+    log?.set({ outcome: "completed" });
   }
 
   async function onEnd(
@@ -131,13 +158,16 @@ export function createGenerationLifecycle(
       responseMessage: UIMessage;
     }
   ) {
+    if (event.isAborted || event.outcome.status !== "completed") {
+      await fail(event.isAborted);
+      throw event.isAborted
+        ? exerciseErrors.GENERATION_CANCELLED()
+        : exerciseErrors.GENERATION_FAILED();
+    }
     try {
-      if (event.isAborted || event.outcome.status !== "completed") {
-        throw new Error("La generación no se completó");
-      }
       await complete(sandbox, event.responseMessage);
     } catch (error) {
-      await fail(error);
+      await fail();
       throw error;
     }
   }
@@ -146,11 +176,18 @@ export function createGenerationLifecycle(
     attachSession(activeSession: GenerationSession) {
       session = activeSession;
     },
-    async destroySession() {
+    async failSetup(cancelled: boolean) {
+      stopHeartbeat();
       if (session) {
-        await session.destroy();
+        const activeSession = session;
         session = null;
+        try {
+          await activeSession.destroy();
+        } catch {
+          log?.set({ workspace: { sessionDestroyFailed: true } });
+        }
       }
+      await fail(cancelled);
     },
     fail,
     onEnd,

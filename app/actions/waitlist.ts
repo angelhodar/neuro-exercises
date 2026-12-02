@@ -4,15 +4,20 @@ import { checkBotId } from "botid/server";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { waitlistEmails } from "@/lib/db/schema";
+import { authErrors, commonErrors } from "@/lib/errors/catalog";
+import { recordFailure } from "@/lib/logs/failures";
+import { withEvlogServerAction } from "@/lib/logs/server-action";
 
 const emailSchema = z.email("Introduce un email válido");
 
-export async function joinWaitlist(email: string) {
-  try {
+export const joinWaitlist = withEvlogServerAction(
+  "waitlist.join",
+  commonErrors.INTERNAL_ERROR,
+  async (email: string) => {
     const verification = await checkBotId();
 
     if (verification.isBot) {
-      return { error: "Acceso denegado" };
+      return recordFailure(authErrors.FORBIDDEN());
     }
 
     emailSchema.parse(email);
@@ -22,13 +27,6 @@ export async function joinWaitlist(email: string) {
       .values({ email })
       .onConflictDoNothing({ target: waitlistEmails.email });
 
-    return { success: true };
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      return { error: error.issues[0]?.message ?? "Email no válido" };
-    }
-
-    console.error("Waitlist signup error:", error);
-    return { error: "Algo salió mal, inténtalo de nuevo" };
+    return { ok: true as const };
   }
-}
+);

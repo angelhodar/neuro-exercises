@@ -11,6 +11,7 @@ import {
 } from "react";
 import type { PropsWithChildren } from "react";
 import { initializeExercisePreview } from "@/app/actions/sandbox";
+import { getErrorMessage } from "@/lib/errors/messages";
 
 interface SandboxContextType {
   error: string | null;
@@ -62,16 +63,15 @@ export function SandboxProvider({
           generationId
         );
         if (requestId.current === currentRequestId) {
-          setSandboxUrl(result.sandboxUrl);
+          if (result.ok) {
+            setSandboxUrl(result.sandboxUrl);
+          } else {
+            setError(getErrorMessage(result.error.code));
+          }
         }
-      } catch (previewError) {
-        console.error("Error initializing preview:", previewError);
+      } catch {
         if (requestId.current === currentRequestId) {
-          setError(
-            previewError instanceof Error
-              ? previewError.message
-              : "No se pudo iniciar la previsualización"
-          );
+          setError(getErrorMessage("exercise.PREVIEW_FAILED"));
         }
       } finally {
         if (requestId.current === currentRequestId) {

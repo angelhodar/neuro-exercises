@@ -35,6 +35,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { Exercise } from "@/lib/db/schema";
+import { getErrorMessage } from "@/lib/errors/messages";
 import { AddExerciseButton } from "./add-exercise-button";
 import ConfigureExerciseButton from "./configure-exercise-button";
 
@@ -124,7 +125,7 @@ export default function CreateTemplateForm(props: CreateTemplateFormProps) {
   const onSubmit = async (data: TemplateFormData) => {
     try {
       setIsSubmitting(true);
-      await createExerciseTemplate({
+      const result = await createExerciseTemplate({
         description: data.description || null,
         items: data.exercises.map((exercise, index) => ({
           config: exercise.config,
@@ -133,6 +134,10 @@ export default function CreateTemplateForm(props: CreateTemplateFormProps) {
         })),
         title: data.title,
       });
+      if (!result.ok) {
+        toast.error(getErrorMessage(result.error.code));
+        return;
+      }
       toast.success("Plantilla guardada!");
       router.push("/dashboard/templates");
     } catch {

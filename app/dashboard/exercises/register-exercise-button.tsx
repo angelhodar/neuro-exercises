@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { getErrorMessage } from "@/lib/errors/messages";
 import { registerExerciseSchema } from "@/lib/schemas/exercises";
 import type { RegisterExerciseSchema } from "@/lib/schemas/exercises";
 
@@ -66,15 +67,16 @@ export default function RegisterExerciseButton({
   const onSubmit = async (values: RegisterExerciseSchema) => {
     setError(null);
     try {
-      const created = await registerExercise(values);
-      if (!created) {
-        throw new Error("Failed to register exercise");
+      const result = await registerExercise(values);
+      if (!result.ok) {
+        setError(getErrorMessage(result.error.code));
+        return;
       }
       setOpen(false);
       form.reset();
       router.refresh();
     } catch {
-      setError("Error registrando el ejercicio");
+      setError(getErrorMessage("exercise.REGISTER_FAILED"));
     }
   };
 

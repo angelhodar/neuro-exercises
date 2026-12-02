@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
-import { DrizzleQueryError, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { config } from "@/lib/config";
 import { accounts, users } from "@/lib/db/schema";
@@ -19,16 +19,18 @@ async function main() {
     });
 
   if (!parsed.success) {
-    throw new Error(
+    console.error(
       "Set BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_NAME, and BOOTSTRAP_ADMIN_PASSWORD (12-128 characters)"
     );
+    process.exitCode = 1;
+    return;
   }
 
   const { email, name, password } = parsed.data;
   const { db } = await import("@/lib/db");
 
   try {
-    const created = await db.transaction(
+    const result = await db.transaction(
       async (tx) => {
         const [existing] = await tx
           .select({ role: users.role })
@@ -37,11 +39,16 @@ async function main() {
           .limit(1);
         if (existing) {
           if (!existing.role?.split(",").includes("admin")) {
-            throw new Error(
-              "Email already exists; refusing to change its role or password"
-            );
+            return {
+              message:
+                "Email already exists; refusing to change its role or password",
+              ok: false,
+            };
           }
-          return false;
+          return {
+            message: "Administrator already exists; no changes made",
+            ok: true,
+          };
         }
 
         const [admin] = await tx
@@ -50,9 +57,11 @@ async function main() {
           .where(sql`'admin' = ANY(string_to_array(${users.role}, ','))`)
           .limit(1);
         if (admin) {
-          throw new Error(
-            "An administrator already exists; use the admin dashboard to create users"
-          );
+          return {
+            message:
+              "An administrator already exists; use the admin dashboard to create users",
+            ok: false,
+          };
         }
 
         const id = randomUUID();
@@ -64,26 +73,22 @@ async function main() {
           providerId: "credential",
           userId: id,
         });
-        return true;
+        return { message: "Initial administrator created", ok: true };
       },
       { isolationLevel: "serializable" }
     );
-    console.log(
-      created
-        ? "Initial administrator created"
-        : "Administrator already exists; no changes made"
-    );
+    if (!result.ok) {
+      console.error(result.message);
+      process.exitCode = 1;
+      return;
+    }
+    console.info(result.message);
   } finally {
     await db.$client.end();
   }
 }
 
-main().catch((error: unknown) => {
-  // Drizzle query errors include parameters such as password hashes.
-  console.error(
-    error instanceof Error && !(error instanceof DrizzleQueryError)
-      ? error.message
-      : "Admin bootstrap failed"
-  );
+void main().catch(() => {
+  console.error("Could not bootstrap the initial administrator");
   process.exitCode = 1;
 });

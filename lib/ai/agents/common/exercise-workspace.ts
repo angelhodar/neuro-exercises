@@ -232,8 +232,8 @@ export async function getGenerationPreviewSandbox({
         "La versión del ejercicio no se pudo compilar"
       );
       return existingSandbox;
-    } catch (error) {
-      console.error("Failed to reuse generation preview sandbox:", error);
+    } catch {
+      // Prepare a fresh preview if the previous instance no longer works.
     }
   }
 

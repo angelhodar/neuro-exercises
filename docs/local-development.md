@@ -67,6 +67,18 @@ Contributor testing conventions are in [the test guide](../tests/README.md).
 
 **Do not treat `pnpm run build` as a harmless check:** it applies migrations to the configured database. Confirm targets before database maintenance.
 
+## Application logs
+
+Instrumented operations emit a structured event locally to `.evlog/logs/` and on Vercel to runtime logs. Local files are ignored by Git. Search the events by `requestId`, `operation`, or `errorCode`. A streamed request can have HTTP status `200` and a failed or cancelled turn; check `outcome` as well as `status`.
+
+HTTP events record the actual pathname without query strings. Paths containing share or password-reset tokens are masked.
+
+Functional review returns `202` when it accepts a run. Use `reviewId` or the child event's `_parentRequestId` to find the outcome after the response.
+
+The admin bootstrap and snapshot commands use plain console output. When snapshot preparation runs during deployment, its output appears in the Vercel build log.
+
+Log only the metadata needed to diagnose an operation. Server failures can include stack frames in `error.stack` and safe cause details such as an upstream HTTP status in `errorCause`. Leave raw error messages, patient data, auth credentials, share tokens, prompts, and model output out of logs. Application errors expose a stable code; the browser supplies the Spanish message.
+
 ## Stopping and troubleshooting
 
 `docker compose stop` preserves local database data. If the database port is occupied, change the host port and connection URL together. Missing vector support usually means the database image or installation lacks the required extension.

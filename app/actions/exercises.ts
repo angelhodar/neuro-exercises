@@ -14,6 +14,7 @@ import { requireAuth } from "@/lib/auth/require-auth";
 import { db } from "@/lib/db";
 import type { Exercise } from "@/lib/db/schema";
 import { exercises } from "@/lib/db/schema";
+import { exerciseErrors } from "@/lib/errors/catalog";
 import { getExerciseById } from "@/lib/exercises/catalog";
 import { createExerciseGeneration } from "@/lib/exercises/generations";
 import {
@@ -21,6 +22,9 @@ import {
   findRequirementDraft,
   linkRequirementDraftToExercise,
 } from "@/lib/exercises/requirement-drafts";
+import { useLogger as getRequestLogger } from "@/lib/logs/evlog";
+import { recordFailure } from "@/lib/logs/failures";
+import { withEvlogServerAction } from "@/lib/logs/server-action";
 import {
   createExerciseSchema,
   exerciseIdeaSchema,
@@ -42,38 +46,44 @@ async function uploadThumbnail(
   try {
     const fileName = `thumbnails/${slug}.${file.name.split(".").pop()}`;
     return await uploadBlobPathname(fileName, file);
-  } catch (error) {
-    console.error("Error subiendo thumbnail:", error);
+  } catch {
+    getRequestLogger().set({ assets: { thumbnailFailed: true } });
     return null;
   }
 }
 
-export async function createRequirementDraft(prompt: string) {
-  const user = await requireAuth();
-  const idea = exerciseIdeaSchema.parse({ prompt });
-  return await createRequirementDraftFromIdea(user.id, idea.prompt);
-}
+export const createRequirementDraft = withEvlogServerAction(
+  "exercise.draft_create",
+  exerciseErrors.CREATE_FAILED,
+  async (prompt: string) => {
+    const user = await requireAuth();
+    const idea = exerciseIdeaSchema.parse({ prompt });
+    const data = await createRequirementDraftFromIdea(user.id, idea.prompt);
+    return { data, ok: true as const };
+  }
+);
 
-export async function createExercise(
-  data: CreateExerciseSchema
-): Promise<Exercise | null> {
-  try {
+export const createExercise = withEvlogServerAction(
+  "exercise.create",
+  exerciseErrors.CREATE_FAILED,
+  async (data: CreateExerciseSchema) => {
     const parsed = createExerciseSchema.parse(data);
     const user = await requireAuth();
     let { brief } = parsed;
     if (parsed.draftId) {
       const draft = await findRequirementDraft(parsed.draftId, user.id);
       if (!draft || draft.revision !== parsed.draftRevision) {
-        throw new Error(
-          "El borrador cambió. Recarga antes de crear el ejercicio."
-        );
+        return recordFailure(exerciseErrors.DRAFT_CONFLICT());
       }
       if (draft.createdExerciseId) {
-        return await getExerciseById(draft.createdExerciseId);
+        const existing = await getExerciseById(draft.createdExerciseId);
+        return existing
+          ? { data: existing, ok: true as const }
+          : recordFailure(exerciseErrors.NOT_FOUND());
       }
       const { approvableBrief } = getBriefApproval(draft.messages);
       if (!approvableBrief) {
-        throw new Error("El borrador no está listo para crear el ejercicio.");
+        return recordFailure(exerciseErrors.DRAFT_NOT_READY());
       }
       ({ brief } = approvableBrief.input);
     }
@@ -112,17 +122,16 @@ export async function createExercise(
     }
 
     revalidatePath("/dashboard");
-    return created || null;
-  } catch (error) {
-    console.error("Error al crear el ejercicio:", error);
-    return null;
+    return created
+      ? { data: created, ok: true as const }
+      : recordFailure(exerciseErrors.CREATE_FAILED());
   }
-}
+);
 
-export async function registerExercise(
-  data: RegisterExerciseSchema
-): Promise<Exercise | null> {
-  try {
+export const registerExercise = withEvlogServerAction(
+  "exercise.register",
+  exerciseErrors.REGISTER_FAILED,
+  async (data: RegisterExerciseSchema) => {
     const parsed = registerExerciseSchema.parse(data);
     const user = await requireAuth();
     const { slug, displayName, description, tags, thumbnailPrompt, file } =
@@ -149,17 +158,16 @@ export async function registerExercise(
       .returning();
 
     revalidatePath("/dashboard");
-    return created || null;
-  } catch (error) {
-    console.error("Error al registrar el ejercicio:", error);
-    return null;
+    return created
+      ? { data: created, ok: true as const }
+      : recordFailure(exerciseErrors.REGISTER_FAILED());
   }
-}
+);
 
-export async function updateExercise(
-  data: UpdateExerciseSchema
-): Promise<Exercise | null> {
-  try {
+export const updateExercise = withEvlogServerAction(
+  "exercise.update",
+  exerciseErrors.UPDATE_FAILED,
+  async (data: UpdateExerciseSchema) => {
     const parsed = updateExerciseSchema.parse(data);
     const {
       id,
@@ -177,7 +185,7 @@ export async function updateExercise(
     // Obtener el ejercicio actual para usar su slug
     const exercise = await getExerciseById(id);
     if (!exercise) {
-      throw new Error("Ejercicio no encontrado");
+      return recordFailure(exerciseErrors.NOT_FOUND());
     }
     const user = await requireAuth();
     assertCanEditExercise(exercise, user);
@@ -223,9 +231,8 @@ export async function updateExercise(
       .returning();
 
     revalidatePath("/dashboard");
-    return updated || null;
-  } catch (error) {
-    console.error("Error al actualizar el ejercicio:", error);
-    return null;
+    return updated
+      ? { data: updated, ok: true as const }
+      : recordFailure(exerciseErrors.UPDATE_FAILED());
   }
-}
+);

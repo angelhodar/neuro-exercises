@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
+import { getErrorMessage, readResponseErrorCode } from "@/lib/errors/messages";
 import { selectableMediaSchema } from "@/lib/schemas/medias";
 import type { SelectableMediaSchema } from "@/lib/schemas/medias";
 
@@ -15,7 +16,12 @@ const searchMedia = async (query: string): Promise<SelectableMediaSchema[]> => {
   );
 
   if (!response.ok) {
-    throw new Error("Error while searching for media");
+    throw new Error(
+      getErrorMessage(
+        readResponseErrorCode(await response.text()),
+        "media.SEARCH_FAILED"
+      )
+    );
   }
 
   const data = searchResponseSchema.parse(await response.json());

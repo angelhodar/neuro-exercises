@@ -2,10 +2,13 @@
 
 import { and, desc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { getCurrentUser } from "@/app/actions/users";
+import { requireAuth } from "@/lib/auth/require-auth";
 import { db } from "@/lib/db";
 import type { NewExerciseLink } from "@/lib/db/schema";
 import { exerciseLinks, exerciseResults } from "@/lib/db/schema";
+import { reuseErrors } from "@/lib/errors/catalog";
+import { recordFailure } from "@/lib/logs/failures";
+import { withEvlogServerAction } from "@/lib/logs/server-action";
 
 function generateSecureToken(): string {
   return crypto.randomUUID().replaceAll("-", "").slice(0, 12);
@@ -13,13 +16,11 @@ function generateSecureToken(): string {
 
 type CreateExerciseLink = Pick<NewExerciseLink, "targetUserId" | "templateId">;
 
-export async function createExerciseLink(link: CreateExerciseLink) {
-  try {
-    const currentUser = await getCurrentUser();
-
-    if (!currentUser) {
-      throw new Error("Usuario no autenticado");
-    }
+export const createExerciseLink = withEvlogServerAction(
+  "link.create",
+  reuseErrors.SAVE_FAILED,
+  async (link: CreateExerciseLink) => {
+    const currentUser = await requireAuth();
 
     const [newLink] = await db
       .insert(exerciseLinks)
@@ -33,71 +34,57 @@ export async function createExerciseLink(link: CreateExerciseLink) {
 
     revalidatePath("/dashboard/links");
 
-    return newLink;
-  } catch (error) {
-    console.error("Error creating exercise link:", error);
-    throw error;
+    return { data: newLink, ok: true as const };
   }
-}
+);
 
 export async function getUserExerciseLinks() {
-  try {
-    const currentUser = await getCurrentUser();
+  const currentUser = await requireAuth();
 
-    if (!currentUser) {
-      throw new Error("Usuario no autenticado");
-    }
-
-    const linksWithDetails = await db.query.exerciseLinks.findMany({
-      orderBy: desc(exerciseLinks.createdAt),
-      where: eq(exerciseLinks.creatorId, currentUser.id),
-      with: {
-        targetUser: {
-          columns: {
-            email: true,
-            id: true,
-            name: true,
-          },
+  const linksWithDetails = await db.query.exerciseLinks.findMany({
+    orderBy: desc(exerciseLinks.createdAt),
+    where: eq(exerciseLinks.creatorId, currentUser.id),
+    with: {
+      targetUser: {
+        columns: {
+          email: true,
+          id: true,
+          name: true,
         },
-        template: {
-          columns: {
-            description: true,
-            id: true,
-            title: true,
-          },
-          with: {
-            exerciseTemplateItems: {
-              orderBy: (item) => item.position,
-              with: {
-                exercise: {
-                  columns: {
-                    displayName: true,
-                    id: true,
-                    slug: true,
-                    tags: true,
-                  },
+      },
+      template: {
+        columns: {
+          description: true,
+          id: true,
+          title: true,
+        },
+        with: {
+          exerciseTemplateItems: {
+            orderBy: (item) => item.position,
+            with: {
+              exercise: {
+                columns: {
+                  displayName: true,
+                  id: true,
+                  slug: true,
+                  tags: true,
                 },
               },
             },
           },
         },
       },
-    });
+    },
+  });
 
-    return linksWithDetails;
-  } catch (error) {
-    console.error("Error getting user exercise links:", error);
-    throw error;
-  }
+  return linksWithDetails;
 }
 
-export async function deleteExerciseLink(linkId: number) {
-  try {
-    const currentUser = await getCurrentUser();
-
-    if (!currentUser) {
-      throw new Error("Usuario no autenticado");
-    }
+export const deleteExerciseLink = withEvlogServerAction(
+  "link.delete",
+  reuseErrors.SAVE_FAILED,
+  async (linkId: number) => {
+    const currentUser = await requireAuth();
 
     const link = await db
       .select({ id: exerciseLinks.id })
@@ -111,17 +98,14 @@ export async function deleteExerciseLink(linkId: number) {
       .limit(1);
 
     if (!link.length) {
-      throw new Error("Enlace no encontrado");
+      return recordFailure(reuseErrors.LINK_NOT_FOUND());
     }
 
     await db.delete(exerciseLinks).where(eq(exerciseLinks.id, linkId));
 
-    return { success: true };
-  } catch (error) {
-    console.error("Error deleting exercise link:", error);
-    throw error;
+    return { ok: true as const };
   }
-}
+);
 
 export async function getExerciseLinkByToken(token: string) {
   try {
@@ -144,26 +128,25 @@ export async function getExerciseLinkByToken(token: string) {
     });
 
     return linkWithDetails || null;
-  } catch (error) {
-    console.error("Error getting exercise link by token:", error);
+  } catch {
+    console.error("Shared exercise link unavailable");
     return null;
   }
 }
 
-export async function saveExerciseResults(
-  linkId: number,
-  exerciseItemId: number,
-  results: object[]
-) {
-  try {
+export const saveExerciseResults = withEvlogServerAction(
+  "exercise.result_save",
+  reuseErrors.SAVE_FAILED,
+  async (
+    linkId: number,
+    exerciseItemId: number,
+    results: object[]
+  ): Promise<{ ok: true }> => {
     await db.insert(exerciseResults).values({
       linkId,
       results,
       templateItemId: exerciseItemId,
     });
     return { ok: true };
-  } catch (error) {
-    console.error("Error guardando resultados del ejercicio:", error);
-    throw error;
   }
-}
+);

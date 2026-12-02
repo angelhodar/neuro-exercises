@@ -4,8 +4,9 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
+import { auditPrivilegedAction, membershipAudit } from "@/lib/auth/audit";
 import { auth } from "@/lib/auth/auth.server";
-import { AuthError, requireAdmin, requireAuth } from "@/lib/auth/require-auth";
+import { requireAdmin, requireAuth } from "@/lib/auth/require-auth";
 import {
   requireOrganizationManager,
   requireOrganizationMember,
@@ -14,6 +15,9 @@ import { hasRole } from "@/lib/auth/roles";
 import { db } from "@/lib/db";
 import { invitation, member, organization, users } from "@/lib/db/schema";
 import type { UpdateOrganization } from "@/lib/db/schema";
+import { authErrors, organizationErrors } from "@/lib/errors/catalog";
+import { useLogger } from "@/lib/logs/evlog";
+import { withEvlogServerAction } from "@/lib/logs/server-action";
 import {
   addOrganizationMemberSchema,
   organizationInputSchema,
@@ -42,72 +46,62 @@ export async function getCurrentUserOrganizations() {
       with: { organization: true },
     });
     return memberships.map((membership) => membership.organization);
-  } catch (error) {
-    console.error("Error getting user organizations:", error);
+  } catch {
+    console.error("Could not list organizations for the current user");
     return [];
   }
 }
 
 export async function getAllOrganizations() {
-  try {
-    const user = await requireAuth();
-    const organizationIds = db
-      .select({ id: member.organizationId })
-      .from(member)
-      .where(eq(member.userId, user.id));
-    return await db.query.organization.findMany({
-      orderBy: desc(organization.createdAt),
-      where: hasRole(user.role, "admin")
-        ? undefined
-        : inArray(organization.id, organizationIds),
-      with: {
-        invitations: { columns: { status: true } },
-        members: { columns: { id: true, role: true, userId: true } },
-      },
-    });
-  } catch (error) {
-    console.error("Error getting organizations:", error);
-    throw error;
-  }
+  const user = await requireAuth();
+  const organizationIds = db
+    .select({ id: member.organizationId })
+    .from(member)
+    .where(eq(member.userId, user.id));
+  return await db.query.organization.findMany({
+    orderBy: desc(organization.createdAt),
+    where: hasRole(user.role, "admin")
+      ? undefined
+      : inArray(organization.id, organizationIds),
+    with: {
+      invitations: { columns: { status: true } },
+      members: { columns: { id: true, role: true, userId: true } },
+    },
+  });
 }
 
 export async function getOrganizationById(id: string) {
-  try {
-    const user = await requireAuth();
-    const membership = hasRole(user.role, "admin")
-      ? null
-      : await requireOrganizationMember(id);
-    const canManage =
-      hasRole(user.role, "admin") ||
-      hasRole(membership?.role, "admin") ||
-      hasRole(membership?.role, "owner");
-    const org = await db.query.organization.findFirst({
-      where: eq(organization.id, id),
-      with: {
-        members: {
-          with: { user: { columns: { email: true, id: true, name: true } } },
-        },
+  const user = await requireAuth();
+  const membership = hasRole(user.role, "admin")
+    ? null
+    : await requireOrganizationMember(id);
+  const canManage =
+    hasRole(user.role, "admin") ||
+    hasRole(membership?.role, "admin") ||
+    hasRole(membership?.role, "owner");
+  const org = await db.query.organization.findFirst({
+    where: eq(organization.id, id),
+    with: {
+      members: {
+        with: { user: { columns: { email: true, id: true, name: true } } },
       },
-    });
-    if (!org) {
-      return;
-    }
-    const invitations = canManage
-      ? await db.query.invitation.findMany({
-          where: eq(invitation.organizationId, id),
-        })
-      : [];
-    return { ...org, invitations };
-  } catch (error) {
-    console.error("Error getting organization:", error);
-    throw error;
+    },
+  });
+  if (!org) {
+    return;
   }
+  const invitations = canManage
+    ? await db.query.invitation.findMany({
+        where: eq(invitation.organizationId, id),
+      })
+    : [];
+  return { ...org, invitations };
 }
 
-export async function createOrganization(
-  data: z.input<typeof organizationInputSchema>
-) {
-  try {
+export const createOrganization = withEvlogServerAction(
+  "organization.create",
+  organizationErrors.SAVE_FAILED,
+  async (data: z.input<typeof organizationInputSchema>) => {
     await requireAuth();
     const input = organizationInputSchema.parse(data);
     const slug =
@@ -128,15 +122,14 @@ export async function createOrganization(
       headers: await headers(),
     });
     revalidatePath("/dashboard/organizations");
-    return created;
-  } catch (error) {
-    console.error("Error creating organization:", error);
-    throw error;
+    return { data: created, ok: true as const };
   }
-}
+);
 
-export async function updateOrganization(id: string, data: UpdateOrganization) {
-  try {
+export const updateOrganization = withEvlogServerAction(
+  "organization.update",
+  organizationErrors.SAVE_FAILED,
+  async (id: string, data: UpdateOrganization) => {
     await requireOrganizationManager(id);
     const input = organizationInputSchema.partial().parse(data);
     const updated = await auth.api.updateOrganization({
@@ -153,21 +146,17 @@ export async function updateOrganization(id: string, data: UpdateOrganization) {
     });
     revalidatePath("/dashboard/organizations");
     revalidatePath(`/dashboard/organizations/${id}`);
-    return updated;
-  } catch (error) {
-    console.error("Error updating organization:", error);
-    throw error;
+    return { data: updated, ok: true as const };
   }
-}
+);
 
-export async function deleteOrganization(id: string) {
-  try {
+export const deleteOrganization = withEvlogServerAction(
+  "organization.delete",
+  organizationErrors.SAVE_FAILED,
+  async (id: string) => {
     const membership = await requireOrganizationManager(id);
     if (!hasRole(membership.role, "owner")) {
-      throw new AuthError(
-        "Solo un propietario puede eliminar la organización.",
-        403
-      );
+      throw authErrors.FORBIDDEN();
     }
     await auth.api.deleteOrganization({
       body: { organizationId: id },
@@ -175,133 +164,149 @@ export async function deleteOrganization(id: string) {
     });
     revalidatePath("/dashboard/organizations");
     revalidatePath(`/dashboard/organizations/${id}`);
-  } catch (error) {
-    console.error("Error deleting organization:", error);
-    throw error;
+    return { ok: true as const };
   }
+);
+
+async function auditMembershipChange<T>(
+  action: Parameters<typeof auditPrivilegedAction>[0],
+  organizationId: string,
+  perform: (
+    membership: Awaited<ReturnType<typeof requireOrganizationManager>>,
+    setSubject: (subject: { invitationId?: string; userId?: string }) => void
+  ) => Promise<T>
+) {
+  return await auditPrivilegedAction(
+    action,
+    organizationErrors.MEMBER_CHANGE_FAILED,
+    async (setTarget) => {
+      const membership = await requireOrganizationManager(organizationId);
+      setTarget(membership.organizationId);
+      useLogger().set({ authorizedOrganizationId: membership.organizationId });
+      return await perform(membership, (subject) => {
+        setTarget(membership.organizationId, subject);
+      });
+    }
+  );
 }
 
-export async function inviteUserToOrganization(
-  organizationId: string,
-  email: string,
-  role = "member"
-) {
-  try {
-    const membership = await requireOrganizationManager(organizationId);
-    const parsedRole = organizationRoleSchema.parse(role);
-    if (parsedRole === "owner" && !hasRole(membership.role, "owner")) {
-      throw new AuthError(
-        "Solo un propietario puede asignar el rol de propietario.",
-        403
-      );
-    }
-    const created = await auth.api.createInvitation({
-      body: { email: z.email().parse(email), organizationId, role: parsedRole },
-      headers: await headers(),
-    });
-    revalidatePath("/dashboard/organizations");
-    return created;
-  } catch (error) {
-    console.error("Error inviting user:", error);
-    throw error;
-  }
-}
+export const inviteUserToOrganization = withEvlogServerAction(
+  "membership.invite",
+  organizationErrors.MEMBER_CHANGE_FAILED,
+  async (organizationId: string, email: string, role?: string) =>
+    await auditMembershipChange(
+      membershipAudit.INVITE,
+      organizationId,
+      async (membership, setSubject) => {
+        const parsedRole = organizationRoleSchema.parse(
+          role === undefined ? "member" : role
+        );
+        if (parsedRole === "owner" && !hasRole(membership.role, "owner")) {
+          throw authErrors.FORBIDDEN();
+        }
+        const created = await auth.api.createInvitation({
+          body: {
+            email: z.email().parse(email),
+            organizationId,
+            role: parsedRole,
+          },
+          headers: await headers(),
+        });
+        setSubject({ invitationId: created.id });
+        revalidatePath("/dashboard/organizations");
+        return { data: created, ok: true as const };
+      }
+    )
+);
 
-export async function removeMemberFromOrganization(
-  organizationId: string,
-  userId: string
-) {
-  try {
-    await requireOrganizationManager(organizationId);
-    const target = await db.query.member.findFirst({
-      where: and(
-        eq(member.organizationId, organizationId),
-        eq(member.userId, userId)
-      ),
-    });
-    if (!target) {
-      throw new Error("Miembro no encontrado.");
-    }
-    await auth.api.removeMember({
-      body: { memberIdOrEmail: target.id, organizationId },
-      headers: await headers(),
-    });
-    revalidatePath("/dashboard/organizations");
-    revalidatePath(`/dashboard/organizations/${organizationId}`);
-  } catch (error) {
-    console.error("Error removing member:", error);
-    throw error;
-  }
-}
+export const removeMemberFromOrganization = withEvlogServerAction(
+  "membership.remove",
+  organizationErrors.MEMBER_CHANGE_FAILED,
+  async (organizationId: string, userId: string) =>
+    await auditMembershipChange(
+      membershipAudit.REMOVE,
+      organizationId,
+      async (_membership, setSubject) => {
+        const target = await db.query.member.findFirst({
+          where: and(
+            eq(member.organizationId, organizationId),
+            eq(member.userId, userId)
+          ),
+        });
+        if (!target) {
+          throw organizationErrors.MEMBER_NOT_FOUND();
+        }
+        setSubject({ userId: target.userId });
+        await auth.api.removeMember({
+          body: { memberIdOrEmail: target.id, organizationId },
+          headers: await headers(),
+        });
+        revalidatePath("/dashboard/organizations");
+        revalidatePath(`/dashboard/organizations/${organizationId}`);
+        return { ok: true as const };
+      }
+    )
+);
 
 export async function getOrgMembers(organizationId?: string) {
-  try {
-    const user = await requireAuth();
-    if (organizationId && !hasRole(user.role, "admin")) {
-      await requireOrganizationMember(organizationId);
-    } else if (!organizationId) {
-      await requireAdmin();
-    }
-    return await db.query.member.findMany({
-      orderBy: member.createdAt,
-      where: organizationId
-        ? eq(member.organizationId, organizationId)
-        : undefined,
-      with: {
-        organization: { columns: { id: true, name: true, slug: true } },
-        user: {
-          columns: { createdAt: true, email: true, id: true, name: true },
-        },
-      },
-    });
-  } catch (error) {
-    console.error("Error getting organization members:", error);
-    throw error;
+  const user = await requireAuth();
+  if (organizationId && !hasRole(user.role, "admin")) {
+    await requireOrganizationMember(organizationId);
+  } else if (!organizationId) {
+    await requireAdmin();
   }
+  return await db.query.member.findMany({
+    orderBy: member.createdAt,
+    where: organizationId
+      ? eq(member.organizationId, organizationId)
+      : undefined,
+    with: {
+      organization: { columns: { id: true, name: true, slug: true } },
+      user: {
+        columns: { createdAt: true, email: true, id: true, name: true },
+      },
+    },
+  });
 }
 
-export async function addMemberToOrganization(
-  email: string,
-  role: "member" | "admin" | "owner",
-  organizationId: string
-) {
-  try {
-    const membership = await requireOrganizationManager(organizationId);
-    const input = addOrganizationMemberSchema.parse({
-      email,
+export const addMemberToOrganization = withEvlogServerAction(
+  "membership.add",
+  organizationErrors.MEMBER_CHANGE_FAILED,
+  async (
+    email: string,
+    role: "member" | "admin" | "owner",
+    organizationId: string
+  ) =>
+    await auditMembershipChange(
+      membershipAudit.ADD,
       organizationId,
-      role,
-    });
-    if (input.role === "owner" && !hasRole(membership.role, "owner")) {
-      throw new AuthError(
-        "Solo un propietario puede asignar el rol de propietario.",
-        403
-      );
-    }
-    const target = await db.query.users.findFirst({
-      columns: { id: true },
-      where: eq(users.email, input.email),
-    });
-    if (!target) {
-      return { error: "No se encontró un usuario con ese email" };
-    }
-    await auth.api.addMember({
-      body: {
-        organizationId: input.organizationId,
-        role: input.role,
-        userId: target.id,
-      },
-    });
-    revalidatePath(`/dashboard/organizations/${organizationId}`);
-    revalidatePath("/dashboard/organizations");
-    return { success: true };
-  } catch (error) {
-    console.error("Error adding member:", error);
-    return {
-      error:
-        error instanceof AuthError
-          ? error.message
-          : "No se pudo agregar el miembro",
-    };
-  }
-}
+      async (membership, setSubject) => {
+        const input = addOrganizationMemberSchema.parse({
+          email,
+          organizationId,
+          role,
+        });
+        if (input.role === "owner" && !hasRole(membership.role, "owner")) {
+          throw authErrors.FORBIDDEN();
+        }
+        const target = await db.query.users.findFirst({
+          columns: { id: true },
+          where: eq(users.email, input.email),
+        });
+        if (!target) {
+          throw organizationErrors.USER_NOT_FOUND();
+        }
+        setSubject({ userId: target.id });
+        await auth.api.addMember({
+          body: {
+            organizationId: input.organizationId,
+            role: input.role,
+            userId: target.id,
+          },
+        });
+        revalidatePath(`/dashboard/organizations/${organizationId}`);
+        revalidatePath("/dashboard/organizations");
+        return { ok: true as const, error: undefined };
+      }
+    )
+);

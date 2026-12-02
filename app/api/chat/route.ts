@@ -1,16 +1,15 @@
 import type { HarnessAgentResumeSessionState } from "@ai-sdk/harness/agent";
-import { getHarnessErrorMessage } from "@ai-sdk/harness/agent";
 import { createVercelSandbox } from "@ai-sdk/sandbox-vercel";
 import {
   consumeStream,
   convertToModelMessages,
   createUIMessageStream,
   createUIMessageStreamResponse,
+  safeValidateUIMessages,
   toUIMessageStream,
-  validateUIMessages,
 } from "ai";
 import type { ModelMessage, UIMessage } from "ai";
-import type { NextRequest } from "next/server";
+import { z } from "zod";
 import { getExerciseWorkspaceSandbox } from "@/lib/ai/agents/common/exercise-workspace";
 import {
   claimExerciseWorkspace,
@@ -22,15 +21,19 @@ import { exerciseAgent } from "@/lib/ai/agents/implementator/agent";
 import { createExerciseCheckpoint } from "@/lib/ai/agents/implementator/exercise-checkpoint";
 import { createGenerationLifecycle } from "@/lib/ai/agents/implementator/generation-lifecycle";
 import { createGenerationSummaryStream } from "@/lib/ai/agents/implementator/generation-summary-stream";
-import { assertCanEditExercise } from "@/lib/auth/can-edit-exercise";
-import type { AuthUser } from "@/lib/auth/require-auth";
-import { withAuth } from "@/lib/auth/with-auth";
+import { canEditExercise } from "@/lib/auth/can-edit-exercise";
+import { getAuthSession } from "@/lib/auth/require-auth";
+import { authErrors, exerciseErrors } from "@/lib/errors/catalog";
 import { getExerciseBySlug } from "@/lib/exercises/catalog";
 import {
   createExerciseGeneration,
   getExerciseGenerations,
   updateExerciseGeneration,
 } from "@/lib/exercises/generations";
+import { toErrorCause } from "@/lib/logs/error-details";
+import { useLogger as getRequestLogger } from "@/lib/logs/evlog";
+import { recordFailure } from "@/lib/logs/failures";
+import { errorResponse, withAppRoute } from "@/lib/logs/request";
 
 function messageText(message: UIMessage) {
   return message.parts
@@ -39,60 +42,59 @@ function messageText(message: UIMessage) {
     .join("\n");
 }
 
-async function parseChatRequest(request: NextRequest) {
-  try {
-    const input: unknown = await request.json();
-    if (
-      !input ||
-      typeof input !== "object" ||
-      !("slug" in input && typeof input.slug === "string") ||
-      !("messages" in input && Array.isArray(input.messages))
-    ) {
-      return null;
-    }
-    const messages = await validateUIMessages({ messages: input.messages });
-    return { messages, slug: input.slug };
-  } catch {
-    return null;
-  }
-}
+const chatRequestSchema = z.object({
+  messages: z.array(z.unknown()),
+  slug: z.string(),
+});
 
-async function generateExercise(
-  req: NextRequest,
-  { user }: { user: AuthUser }
-) {
-  const body = await parseChatRequest(req);
-  if (!body) {
-    return new Response("Solicitud no válida", { status: 400 });
+async function generateExercise(req: Request) {
+  const log = getRequestLogger();
+  const session = await getAuthSession(req.headers);
+  if (!session?.user) {
+    return errorResponse(authErrors.SESSION_REQUIRED());
   }
-
-  const { messages } = body;
+  const body = chatRequestSchema.safeParse(await req.json().catch(() => null));
+  if (!body.success) {
+    return errorResponse(exerciseErrors.INVALID_GENERATION_REQUEST());
+  }
+  const validated = await safeValidateUIMessages({
+    messages: body.data.messages,
+  });
+  if (!validated.success) {
+    return errorResponse(exerciseErrors.INVALID_GENERATION_REQUEST());
+  }
+  const { data: messages } = validated;
   const lastMessage = messages.at(-1);
   if (lastMessage?.role !== "user") {
-    return new Response("No user message found", { status: 400 });
+    return errorResponse(exerciseErrors.INVALID_GENERATION_REQUEST());
   }
-  const exercise = await getExerciseBySlug(body.slug);
+  const exercise = await getExerciseBySlug(body.data.slug);
   if (!exercise) {
-    return new Response("Exercise not found", { status: 404 });
+    return errorResponse(exerciseErrors.NOT_FOUND());
   }
-  try {
-    assertCanEditExercise(exercise, user);
-  } catch {
-    return new Response("No autorizado", { status: 403 });
+  if (!canEditExercise(exercise, session.user)) {
+    return errorResponse(authErrors.FORBIDDEN());
   }
+  log.set({ exerciseId: exercise.id, stage: "load_generations" });
   const generations = await getExerciseGenerations(exercise.id);
   if (generations.length === 0) {
-    return new Response("No generation to process", { status: 400 });
+    return errorResponse(exerciseErrors.GENERATION_MISSING());
+  }
+
+  let modelMessages: ModelMessage[];
+  try {
+    modelMessages = await convertToModelMessages(messages);
+  } catch {
+    return errorResponse(exerciseErrors.INVALID_GENERATION_REQUEST());
   }
 
   // Fail before creating a generation or resuming foreign/legacy session state.
+  log.set({ stage: "check_workspace" });
   try {
     await getOrCreateExerciseWorkspace(exercise.id);
   } catch (error) {
-    console.error("Exercise workspace configuration error:", error);
-    return new Response(
-      "El espacio de trabajo requiere configuración. Contacta con el administrador.",
-      { status: 503 }
+    return errorResponse(
+      exerciseErrors.WORKSPACE_UNAVAILABLE({ cause: toErrorCause(error) })
     );
   }
 
@@ -109,9 +111,10 @@ async function generateExercise(
     createdForRequest = true;
   }
   if (!generation) {
-    return new Response("Failed to create generation", { status: 500 });
+    return errorResponse(exerciseErrors.GENERATION_FAILED());
   }
   const activeGeneration = generation;
+  log.set({ generationId: activeGeneration.id, stage: "claim_workspace" });
   const workspace = await claimExerciseWorkspace(
     exercise.id,
     activeGeneration.id
@@ -120,7 +123,7 @@ async function generateExercise(
     if (createdForRequest) {
       await updateExerciseGeneration(activeGeneration.id, { status: "ERROR" });
     }
-    return new Response("Ya hay una generación en curso", { status: 409 });
+    return errorResponse(exerciseErrors.GENERATION_BUSY());
   }
   const startedGeneration = await updateExerciseGeneration(
     activeGeneration.id,
@@ -128,26 +131,13 @@ async function generateExercise(
   );
   if (!startedGeneration) {
     await releaseExerciseWorkspace(exercise.id, activeGeneration.id, {
-      lastError: "No se pudo iniciar la generación",
+      lastError: exerciseErrors.GENERATION_FAILED.code,
     });
-    return new Response("No se pudo iniciar la generación", { status: 500 });
+    return errorResponse(exerciseErrors.GENERATION_FAILED());
   }
   const latestCheckpoint = generations.findLast(
     (item) => item.status === "COMPLETED" && item.codeBlobKey
   );
-  let modelMessages: ModelMessage[];
-  try {
-    modelMessages = await convertToModelMessages(messages);
-  } catch {
-    if (createdForRequest) {
-      await updateExerciseGeneration(activeGeneration.id, { status: "ERROR" });
-    }
-    await releaseExerciseWorkspace(exercise.id, activeGeneration.id, {
-      lastError: "No se pudieron convertir los mensajes",
-    });
-    return new Response("Mensajes no válidos", { status: 400 });
-  }
-
   const lifecycle = createGenerationLifecycle(
     {
       exerciseId: exercise.id,
@@ -159,14 +149,30 @@ async function generateExercise(
       refreshLock: refreshExerciseWorkspaceLock,
       releaseWorkspace: releaseExerciseWorkspace,
       updateGeneration: updateExerciseGeneration,
-    }
+    },
+    log
   );
+
+  function onStreamError(error: unknown) {
+    if (req.signal.aborted || log.getContext().outcome === "cancelled") {
+      log.set({
+        errorCode: exerciseErrors.GENERATION_CANCELLED.code,
+        outcome: "cancelled",
+      });
+      return exerciseErrors.GENERATION_CANCELLED.code;
+    }
+    const failure = exerciseErrors.SNAPSHOT_LOOKUP_FAILED.is(error)
+      ? error
+      : exerciseErrors.GENERATION_FAILED({ cause: toErrorCause(error) });
+    return recordFailure(failure, log).error.code;
+  }
 
   return createUIMessageStreamResponse({
     consumeSseStream: consumeStream,
     stream: createUIMessageStream({
       execute: async ({ writer }) => {
         try {
+          log.set({ stage: "prepare_session" });
           const sandbox = await getExerciseWorkspaceSandbox({
             checkpointBlobKey: latestCheckpoint?.codeBlobKey ?? null,
             exercise,
@@ -187,32 +193,56 @@ async function generateExercise(
             sessionId: workspace.harnessSessionId,
           });
           lifecycle.attachSession(harnessSession);
+          log.set({ stage: "generate" });
           const result = await exerciseAgent.stream({
             abortSignal: req.signal,
             messages: modelMessages,
+            onEnd: ({ finishReason, model, steps, usage }) => {
+              log.set({
+                ai: {
+                  finishReason,
+                  inputTokens: usage.inputTokens,
+                  model: model.modelId,
+                  outputTokens: usage.outputTokens,
+                  provider: model.provider,
+                  steps: steps.length,
+                  totalTokens: usage.totalTokens,
+                },
+              });
+            },
             options: { slug: exercise.slug },
             session: harnessSession,
           });
+          let streamFailed = false;
           writer.merge(
             toUIMessageStream({
-              onEnd: (event) => lifecycle.onEnd(sandbox, event),
-              onError: getHarnessErrorMessage,
+              messageMetadata: ({ part }) => {
+                if (part.type === "error") {
+                  streamFailed = true;
+                }
+              },
+              onEnd: (event) =>
+                lifecycle.onEnd(sandbox, {
+                  ...event,
+                  isAborted:
+                    event.isAborted ||
+                    Boolean(event.isCancelled) ||
+                    req.signal.aborted,
+                  outcome: streamFailed ? { status: "failed" } : event.outcome,
+                }),
+              onError: () => exerciseErrors.GENERATION_FAILED.code,
               originalMessages: messages,
               stream: result.stream,
             }).pipeThrough(createGenerationSummaryStream())
           );
         } catch (error) {
-          await lifecycle.destroySession();
-          await lifecycle.fail(error);
+          await lifecycle.failSetup(req.signal.aborted);
           throw error;
         }
       },
-      onError: getHarnessErrorMessage,
+      onError: onStreamError,
     }),
   });
 }
 
-export const POST = withAuth(generateExercise, {
-  onAuthError: (error) =>
-    new Response("No autorizado", { status: error.status }),
-});
+export const POST = withAppRoute("exercise.generate", generateExercise);

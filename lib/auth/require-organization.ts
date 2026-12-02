@@ -13,7 +13,7 @@ export async function requireOrganizationMember(organizationId: string) {
     ),
   });
   if (!membership) {
-    throw new AuthError("No tienes acceso a esta organización.", 403);
+    throw new AuthError("Organization membership required", 403);
   }
   return membership;
 }
@@ -23,10 +23,7 @@ export async function requireOrganizationManager(organizationId: string) {
   if (
     !(hasRole(membership.role, "owner") || hasRole(membership.role, "admin"))
   ) {
-    throw new AuthError(
-      "No tienes permisos para gestionar la organización.",
-      403
-    );
+    throw new AuthError("Organization manager role required", 403);
   }
   return membership;
 }

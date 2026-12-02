@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { signIn } from "@/lib/auth/auth.client";
+import { getErrorMessage } from "@/lib/errors/messages";
 
 const loginSchema = z.object({
   email: z.email("Introduce un email válido"),
@@ -53,15 +54,20 @@ export default function LoginPage() {
       });
 
       if (result.error) {
+        const code =
+          result.error.code === "INVALID_EMAIL_OR_PASSWORD"
+            ? "auth.INVALID_CREDENTIALS"
+            : undefined;
         toast.error(
-          "No se pudo iniciar sesión. Comprueba tus credenciales e inténtalo de nuevo."
+          getErrorMessage(
+            result.error.status === 429 ? "auth.RATE_LIMITED" : code
+          )
         );
         return;
       }
 
       router.push("/dashboard");
-    } catch (error) {
-      console.error("Error en login:", error);
+    } catch {
       toast.error("No se pudo iniciar sesión. Inténtalo de nuevo.");
     } finally {
       setIsLoading(false);

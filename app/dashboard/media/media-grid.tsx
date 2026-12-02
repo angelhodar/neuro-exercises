@@ -14,6 +14,7 @@ import type { MediaType } from "@/components/media/multimedia-card";
 import { Spinner } from "@/components/ui/spinner";
 import { useIntersectionObserver } from "@/hooks/use-intersection-observer";
 import type { Media } from "@/lib/db/schema";
+import { getErrorMessage } from "@/lib/errors/messages";
 import { createBlobUrl } from "@/lib/utils";
 
 const PAGE_SIZE = 20;
@@ -32,20 +33,32 @@ export function MediaGrid() {
   const searchParams = useSearchParams();
   const query = searchParams.get("q") || undefined;
 
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, status } =
-    useInfiniteQuery<
-      Media[],
-      Error,
-      InfiniteData<Media[]>,
-      readonly ["media", "list", string | undefined],
-      number
-    >({
-      getNextPageParam: (lastPage, _allPages, lastPageParam) =>
-        lastPage.length < PAGE_SIZE ? undefined : lastPageParam + PAGE_SIZE,
-      initialPageParam: 0,
-      queryFn: ({ pageParam }) => getMedias(query, PAGE_SIZE, pageParam),
-      queryKey: ["media", "list", query] as const,
-    });
+  const {
+    data,
+    error,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    status,
+  } = useInfiniteQuery<
+    Media[],
+    Error,
+    InfiniteData<Media[]>,
+    readonly ["media", "list", string | undefined],
+    number
+  >({
+    getNextPageParam: (lastPage, _allPages, lastPageParam) =>
+      lastPage.length < PAGE_SIZE ? undefined : lastPageParam + PAGE_SIZE,
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }) => {
+      const result = await getMedias(query, PAGE_SIZE, pageParam);
+      if (!result.ok) {
+        throw new Error(result.error.code);
+      }
+      return result.data;
+    },
+    queryKey: ["media", "list", query] as const,
+  });
 
   const sentinelRef = useIntersectionObserver(
     (entries) => {
@@ -69,7 +82,7 @@ export function MediaGrid() {
   if (status === "error") {
     return (
       <p className="mt-16 text-center text-muted-foreground">
-        Error al cargar los medios
+        {getErrorMessage(error.message, "media.SEARCH_FAILED")}
       </p>
     );
   }

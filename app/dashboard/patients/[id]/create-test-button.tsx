@@ -37,6 +37,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { getErrorMessage } from "@/lib/errors/messages";
 
 const createTestSchema = z.object({
   date: z.string().min(1, "La fecha es obligatoria"),
@@ -70,7 +71,7 @@ export default function CreateTestButton({ patientId }: CreateTestButtonProps) {
   const onSubmit = async (data: CreateTestFormValues) => {
     setIsLoading(true);
     try {
-      await createPatientTest({
+      const result = await createPatientTest({
         date: new Date(data.date),
         evaluatedProcess: data.evaluatedProcess,
         observations: data.observations || null,
@@ -79,11 +80,14 @@ export default function CreateTestButton({ patientId }: CreateTestButtonProps) {
         sessionId: null,
         testName: data.testName || null,
       });
+      if (!result.ok) {
+        toast.error(getErrorMessage(result.error.code));
+        return;
+      }
       toast.success("Test creado exitosamente");
       form.reset();
       setOpen(false);
-    } catch (error) {
-      console.error("Error creating test:", error);
+    } catch {
       toast.error("Error al crear el test");
     } finally {
       setIsLoading(false);

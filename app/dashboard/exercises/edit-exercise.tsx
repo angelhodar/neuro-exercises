@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import type { Exercise } from "@/lib/db/schema";
+import { getErrorMessage } from "@/lib/errors/messages";
 import { updateExerciseSchema } from "@/lib/schemas/exercises";
 import type { UpdateExerciseSchema } from "@/lib/schemas/exercises";
 
@@ -58,13 +59,14 @@ export default function EditExerciseButton({
   const onSubmit = async (values: UpdateExerciseSchema) => {
     setError(null);
     try {
-      const updated = await updateExercise(values);
-      if (!updated) {
-        throw new Error("Failed to update exercise");
+      const result = await updateExercise(values);
+      if (!result.ok) {
+        setError(getErrorMessage(result.error.code));
+        return;
       }
       setOpen(false);
     } catch {
-      setError("Error actualizando el ejercicio");
+      setError(getErrorMessage("exercise.UPDATE_FAILED"));
     }
   };
 

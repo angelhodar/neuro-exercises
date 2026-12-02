@@ -44,7 +44,6 @@ export function getBaseSandboxName() {
 }
 
 async function copySandboxVariants(sandbox: Sandbox) {
-  console.log("Discovering sandbox file variants...");
   const findResult = await sandbox.runCommand({
     args: [".", "-name", "*.sandbox.ts", "-o", "-name", "*.sandbox.tsx"],
     cmd: "find",
@@ -55,8 +54,6 @@ async function copySandboxVariants(sandbox: Sandbox) {
     .map((f) => f.trim().replace(LEADING_DOT_SLASH, ""))
     .filter(Boolean);
 
-  console.log(`Found ${sandboxFiles.length} sandbox files`);
-
   await Promise.all(
     sandboxFiles.map(async (src) => {
       const dst = src.replace(".sandbox.", ".");
@@ -65,7 +62,6 @@ async function copySandboxVariants(sandbox: Sandbox) {
         cmd: "cp",
         cwd: config.SANDBOX_PROJECT_DIR,
       });
-      console.log(`  Copied ${src} -> ${dst}`);
     })
   );
 }
@@ -76,12 +72,8 @@ export async function createSnapshot(
   let sandbox: Sandbox;
 
   if (existingSandboxName) {
-    console.log(`Connecting to existing sandbox ${existingSandboxName}...`);
     sandbox = await Sandbox.get({ name: existingSandboxName });
-
-    console.log(`Connected (status: ${sandbox.status})`);
   } else {
-    console.log("Creating sandbox from git repo...");
     const { name, revision } = getSnapshotSource();
     sandbox = await Sandbox.getOrCreate({
       image: "vercel/sandbox/node:26",
@@ -91,27 +83,20 @@ export async function createSnapshot(
       source: { revision, type: "git", url: config.REPO_URL },
       timeout: 600_000,
     });
-    console.log(`Sandbox created: ${sandbox.name}`);
   }
 
-  console.log("Installing dependencies...");
   const installResult = await sandbox.runCommand({
     args: ["install", "--frozen-lockfile"],
     cmd: "pnpm",
     cwd: config.SANDBOX_PROJECT_DIR,
   });
-  const installOutput =
-    (await installResult.stderr()) || (await installResult.stdout());
   if (installResult.exitCode !== 0) {
-    throw new Error(`No se pudieron instalar dependencias:\n${installOutput}`);
+    throw new Error("Could not install snapshot dependencies");
   }
-  console.log(`Dependency installation output:\n${installOutput}`);
 
   await copySandboxVariants(sandbox);
 
-  console.log("Creating snapshot...");
   const snap = await sandbox.snapshot();
-  console.log(`Snapshot created: ${snap.snapshotId}`);
 
   return {
     expiresAt: snap.expiresAt,

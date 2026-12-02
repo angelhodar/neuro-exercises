@@ -29,6 +29,7 @@ import {
 import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
 import type { ProposeBriefPart } from "@/lib/ai/agents/refiner/brief-approval";
 import type { AskUserQuestionOutput } from "@/lib/ai/agents/refiner/tools/ask-user-question";
+import { getErrorMessage } from "@/lib/errors/messages";
 import { exerciseRevisionSchema } from "@/lib/schemas/exercise-refinement";
 import type { ExerciseIdeaSchema } from "@/lib/schemas/exercises";
 
@@ -132,7 +133,12 @@ export function ExerciseCreationProvider({
   async function startRefinement(values: ExerciseIdeaSchema) {
     setDraftError(null);
     try {
-      const draft = await createRequirementDraft(values.prompt);
+      const result = await createRequirementDraft(values.prompt);
+      if (!result.ok) {
+        setDraftError(getErrorMessage(result.error.code));
+        return;
+      }
+      const draft = result.data;
       draftId.current = draft.id;
       draftRevision.current = 0;
       const url = new URL(window.location.href);
@@ -155,20 +161,21 @@ export function ExerciseCreationProvider({
     setCreating(true);
     setCreationError(null);
     try {
-      const created = await createExercise({
+      const result = await createExercise({
         brief,
         draftId: draftId.current,
         draftRevision: draftRevision.current,
       });
-      if (!created) {
-        throw new Error("Failed to create exercise");
+      if (!result.ok) {
+        creationInProgress.current = false;
+        setCreationError(getErrorMessage(result.error.code));
+        setCreating(false);
+        return;
       }
-      router.push(`/dashboard/exercises/${created.slug}`);
+      router.push(`/dashboard/exercises/${result.data.slug}`);
     } catch {
       creationInProgress.current = false;
-      setCreationError(
-        "No se pudo preparar el ejercicio. Revisa la propuesta e inténtalo de nuevo."
-      );
+      setCreationError(getErrorMessage("exercise.CREATE_FAILED"));
       setCreating(false);
     }
   }

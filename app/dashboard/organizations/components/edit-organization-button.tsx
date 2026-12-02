@@ -28,6 +28,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { Organization } from "@/lib/db/schema";
+import { getErrorMessage } from "@/lib/errors/messages";
 
 const updateOrganizationSchema = z.object({
   logo: z.url("Debe ser una URL válida").optional().or(z.literal("")),
@@ -64,18 +65,21 @@ export default function EditOrganizationButton({
     setIsLoading(true);
 
     try {
-      await updateOrganization(organization.id, {
+      const result = await updateOrganization(organization.id, {
         logo: data.logo || undefined,
         metadata: data.metadata || undefined,
         name: data.name,
         slug: data.slug || undefined,
       });
 
+      if (!result.ok) {
+        toast.error(getErrorMessage(result.error.code));
+        return;
+      }
       toast.success("Organización actualizada exitosamente");
       form.reset();
       setOpen(false);
-    } catch (error) {
-      console.error("Error updating organization:", error);
+    } catch {
       toast.error("Error al actualizar la organización");
     } finally {
       setIsLoading(false);

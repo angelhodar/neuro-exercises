@@ -24,6 +24,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { getErrorMessage } from "@/lib/errors/messages";
 import { uploadBlobFromFile } from "@/lib/storage/client";
 
 const schema = z.object({
@@ -65,7 +66,7 @@ export default function CreateMediaManual({
           : Promise.resolve(undefined),
       ]);
       const thumbnailKey = thumbBlob ? thumbBlob.pathname : undefined;
-      await uploadManualMedia({
+      const result = await uploadManualMedia({
         description: values.description,
         fileKey: blob.pathname,
         mimeType: blob.contentType,
@@ -73,6 +74,10 @@ export default function CreateMediaManual({
         tags: values.tags,
         thumbnailKey,
       });
+      if (!result.ok) {
+        toast.error(getErrorMessage(result.error.code));
+        return;
+      }
       toast.success("Contenido subido correctamente");
       setOpen(false);
       form.reset();

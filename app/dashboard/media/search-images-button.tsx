@@ -29,6 +29,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { getErrorMessage } from "@/lib/errors/messages";
 import type {
   DownloadableImage,
   ImageResult,
@@ -65,7 +66,12 @@ export default function SearchImagesDialog({
   const onSubmit = async (values: SearchSchema) => {
     setIsSearching(true);
     try {
-      const data: SearchResponse = await searchImages(values.query);
+      const result = await searchImages(values.query);
+      if (!result.ok) {
+        toast.error(getErrorMessage(result.error.code));
+        return;
+      }
+      const data: SearchResponse = result.data;
       setSearchResults(data.images);
       if (data.images.length > 0) {
         toast.success(`${data.images.length} imágenes encontradas`);
@@ -113,7 +119,12 @@ export default function SearchImagesDialog({
         })
       );
 
-      const results = await transferImagesToLibrary(downloadableImages);
+      const transfer = await transferImagesToLibrary(downloadableImages);
+      if (!transfer.ok) {
+        toast.error(getErrorMessage(transfer.error.code));
+        return;
+      }
+      const results = transfer.data;
 
       const successCount = results.filter((r) => r.success).length;
       const errorCount = results.filter((r) => !r.success).length;

@@ -6,6 +6,7 @@ import type { PropsWithChildren } from "react";
 import { toast } from "sonner";
 import { saveExerciseResults } from "@/app/actions/links";
 import type { Exercise } from "@/lib/db/schema";
+import { getErrorMessage } from "@/lib/errors/messages";
 import type { BaseExerciseConfig } from "@/lib/schemas/base-schemas";
 
 export type ExerciseState = "ready" | "executing" | "paused" | "finished";
@@ -86,20 +87,23 @@ export function ExerciseProvider({
         const numericLinkId = Number.parseInt(linkId, 10);
         const numericItemId = Number.parseInt(itemId, 10);
 
-        await saveExerciseResults(
+        const result = await saveExerciseResults(
           numericLinkId,
           numericItemId,
           results.current
         );
+        if (!result.ok) {
+          toast.error(getErrorMessage(result.error.code));
+          return;
+        }
 
         setExerciseState("finished");
 
         router.push(
           `/exercises/${exercise.slug}/results?linkId=${linkId}&itemId=${itemId}`
         );
-      } catch (error) {
+      } catch {
         toast.error("Error subiendo resultados");
-        console.error("Error subiendo resultados:", error);
       }
     } else {
       setExerciseState("finished");

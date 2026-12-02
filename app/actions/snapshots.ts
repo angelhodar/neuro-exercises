@@ -1,4 +1,6 @@
 import { Snapshot } from "@vercel/sandbox";
+import { exerciseErrors } from "@/lib/errors/catalog";
+import { toErrorCause } from "@/lib/logs/error-details";
 import { getBaseSandboxName } from "@/lib/sandbox/snapshot";
 import type { SnapshotInfo } from "@/lib/sandbox/snapshot";
 
@@ -26,7 +28,6 @@ export async function getLatestSnapshot(): Promise<SnapshotInfo | null> {
 
     return null;
   } catch (error) {
-    console.error("Error getting latest snapshot:", error);
-    return null;
+    throw exerciseErrors.SNAPSHOT_LOOKUP_FAILED({ cause: toErrorCause(error) });
   }
 }

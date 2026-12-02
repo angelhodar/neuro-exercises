@@ -5,11 +5,18 @@ import { createServer } from "node:http";
 import { createRequire, Module, registerHooks } from "node:module";
 import { text } from "node:stream/consumers";
 import { after, before, mock, test } from "node:test";
+import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { PGlite } from "@electric-sql/pglite";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
+import type { WideEvent } from "evlog";
+import {
+  enableDiagnosticsChannel,
+  subscribeToWideEvents,
+} from "evlog/diagnostics";
+import { z } from "zod";
 import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
 import * as schema from "@/lib/db/schema";
 
@@ -39,6 +46,7 @@ let memberCookie: string;
 let adminCookie: string;
 let ownerId: string;
 let memberId: string;
+let deferredAfter: (() => unknown)[] | undefined;
 
 function createLocalAuth(
   options: typeof import("@/lib/auth/auth.server").auth.options
@@ -90,6 +98,9 @@ before(async () => {
   process.env.BETTER_AUTH_SECRET = "isolated-auth-regression-test-secret-2026";
   process.env.BETTER_AUTH_URL = "http://localhost:3000";
   process.env.BLOB_STORE_ID = "store_fixture";
+  process.env.AGENT_BROWSER_SNAPSHOT_ID = "snap_review_fixture";
+  process.env.AI_GATEWAY_API_KEY = "synthetic-gateway-test";
+  process.env.SANDBOX_NAMESPACE = "auth-integration";
 
   // The vector-only migration is unrelated to auth/patients and requires pgvector.
   const migrations = await Promise.all(
@@ -121,11 +132,31 @@ before(async () => {
   await postgres.exec(
     await readFile("drizzle/0011_organization_creator.sql", "utf-8")
   );
+  await postgres.exec(
+    await readFile("drizzle/0012_exercise_functional_reviews.sql", "utf-8")
+  );
 
   const nextHeaders = require("next/headers") as typeof import("next/headers");
   const nextCache = require("next/cache") as typeof import("next/cache");
+  const nextServer = require("next/server") as typeof import("next/server");
   mock.method(nextHeaders, "headers", () => Promise.resolve(requestHeaders));
   mock.method(nextCache, "revalidatePath", () => {});
+  mock.method(
+    nextServer,
+    "after",
+    (task: Parameters<typeof nextServer.after>[0]) => {
+      if (typeof task === "function") {
+        if (deferredAfter) {
+          deferredAfter.push(task);
+          return;
+        }
+        // These handlers are called outside Next's server; let their drains complete.
+        queueMicrotask(() => {
+          void task();
+        });
+      }
+    }
+  );
 
   const { db } = await import("@/lib/db");
   Object.assign(db.query, database.query);
@@ -234,7 +265,16 @@ test("auth migration backfills required fields and preserves/promotes organizati
   assert.equal(preservedAdmin?.role, "admin");
 });
 
-test("anonymous and non-admin callers cannot create admins or enumerate users", async () => {
+test("account provisioning audits success and denials without logging credentials", async (t) => {
+  const events: WideEvent[] = [];
+  t.after(await enableDiagnosticsChannel());
+  t.after(
+    await subscribeToWideEvents((event) => {
+      if (event.audit?.action === "account.CREATE") {
+        events.push(event);
+      }
+    })
+  );
   const input = {
     email: "blocked@example.invalid",
     name: "Blocked",
@@ -260,7 +300,18 @@ test("anonymous and non-admin callers cannot create admins or enumerate users", 
     email: "allowed@example.invalid",
     role: "user",
   });
-  assert.equal(created.user?.role, "user");
+  assert.ok(created.ok);
+  assert.equal(created.user.role, "user");
+  assert.deepEqual(
+    events.map((event) => event.audit?.outcome),
+    ["denied", "denied", "success"]
+  );
+  assert.equal(events[1]?.audit?.actor.id, memberId);
+  assert.equal(events[2]?.audit?.target?.id, created.user.id);
+  assert.equal(events[2]?.audit?.context?.requestId, events[2]?.requestId);
+  const output = JSON.stringify(events);
+  assert.ok(!output.includes(input.email));
+  assert.ok(!output.includes(password));
 });
 
 test("server-side validation rejects forged roles and short passwords", async () => {
@@ -296,14 +347,23 @@ test("server-side validation rejects forged roles and short passwords", async ()
   );
 });
 
-test("organization APIs enforce ownership, membership, and last-owner protection", async () => {
+test("organization APIs enforce ownership, membership, and last-owner protection", async (t) => {
+  const events: WideEvent[] = [];
+  t.after(await enableDiagnosticsChannel());
+  t.after(
+    await subscribeToWideEvents((event) => {
+      if (event.audit?.action === "membership.ADD") {
+        events.push(event);
+      }
+    })
+  );
   setRequestCookie(ownerCookie);
   const created = await organizationsActions.createOrganization({
     name: "Audit Organization",
     slug: "audit-org",
   });
-  assert.ok(created);
-  const organizationId = created.id;
+  assert.ok(created.ok && created.data);
+  const organizationId = created.data.id;
   const storedOrganization = await database.query.organization.findFirst({
     where: eq(schema.organization.id, organizationId),
   });
@@ -319,7 +379,7 @@ test("organization APIs enforce ownership, membership, and last-owner protection
         "member",
         organizationId
       )
-    ).success,
+    ).ok,
     true
   );
 
@@ -333,12 +393,18 @@ test("organization APIs enforce ownership, membership, and last-owner protection
       )
     ).error
   );
-  await assert.rejects(
-    organizationsActions.updateOrganization(organizationId, {
+  const blockedUpdate = await organizationsActions.updateOrganization(
+    organizationId,
+    {
       name: "Hijacked",
-    })
+    }
   );
-  await assert.rejects(organizationsActions.deleteOrganization(organizationId));
+  assert.equal(blockedUpdate.ok, false);
+  assert.equal(blockedUpdate.error.code, "auth.FORBIDDEN");
+  assert.equal(
+    (await organizationsActions.deleteOrganization(organizationId)).ok,
+    false
+  );
   assert.equal((await organizationsActions.getAllOrganizations()).length, 1);
   const directory = await usersActions.getAvailableUsers();
   assert.ok(directory.some((user) => user.id === ownerId));
@@ -376,7 +442,7 @@ test("organization APIs enforce ownership, membership, and last-owner protection
         "admin",
         organizationId
       )
-    ).success,
+    ).ok,
     true
   );
   setRequestCookie(adminCookie);
@@ -396,11 +462,20 @@ test("organization APIs enforce ownership, membership, and last-owner protection
     where: eq(schema.organization.id, organizationId),
   });
   assert.equal(updatedOrganization?.creatorId, ownerId);
-  await assert.rejects(organizationsActions.deleteOrganization(organizationId));
+  assert.equal(
+    (await organizationsActions.deleteOrganization(organizationId)).ok,
+    false
+  );
 
   setRequestCookie(ownerCookie);
-  await assert.rejects(
-    organizationsActions.removeMemberFromOrganization(organizationId, ownerId)
+  assert.equal(
+    (
+      await organizationsActions.removeMemberFromOrganization(
+        organizationId,
+        ownerId
+      )
+    ).ok,
+    false
   );
   await organizationsActions.removeMemberFromOrganization(
     organizationId,
@@ -411,6 +486,12 @@ test("organization APIs enforce ownership, membership, and last-owner protection
     organizationsActions.getOrganizationById(organizationId)
   );
   await assert.rejects(organizationsActions.getOrgMembers(organizationId));
+  assert.equal(events[0]?.audit?.outcome, "success");
+  assert.equal(events[0]?.audit?.context?.tenantId, organizationId);
+  assert.equal(events[1]?.audit?.outcome, "denied");
+  assert.equal(events[1]?.audit?.actor.id, memberId);
+  assert.equal(events[1]?.audit?.context?.tenantId, undefined);
+  assert.equal(events[1]?.audit?.target, undefined);
 });
 
 test("accepting an invitation requires verified ownership of the recipient email", async () => {
@@ -419,8 +500,8 @@ test("accepting an invitation requires verified ownership of the recipient email
     name: "Invitation test",
     slug: "invitation-test",
   });
-  assert.ok(organization);
-  const organizationId = organization.id;
+  assert.ok(organization.ok && organization.data);
+  const organizationId = organization.data.id;
   const invitation = await localAuth.api.createInvitation({
     body: { email: "member@example.invalid", organizationId, role: "member" },
     headers: new Headers({ cookie: ownerCookie }),
@@ -570,7 +651,7 @@ test("generation requests enforce authentication, validation, and exercise owner
       headers: requestHeaders,
       method: "POST",
     });
-    return POST(request, { params: Promise.resolve({}) });
+    return POST(request);
   }
   const messages = [
     { id: "user", parts: [{ text: "Refine", type: "text" }], role: "user" },
@@ -578,7 +659,7 @@ test("generation requests enforce authentication, validation, and exercise owner
   setRequestCookie();
   const anonymous = await post({ messages, slug: "private-generation" });
   assert.equal(anonymous.status, 401);
-  assert.equal(await anonymous.text(), "No autorizado");
+  assert.match(await anonymous.text(), /auth\.SESSION_REQUIRED/u);
 
   setRequestCookie(ownerCookie);
   assert.equal((await post({ messages, slug: 123 })).status, 400);
@@ -594,11 +675,11 @@ test("generation requests enforce authentication, validation, and exercise owner
   setRequestCookie(memberCookie);
   const foreign = await post({ messages, slug: "private-generation" });
   assert.equal(foreign.status, 403);
-  assert.equal(await foreign.text(), "No autorizado");
+  assert.match(await foreign.text(), /auth\.FORBIDDEN/u);
   setRequestCookie(ownerCookie);
   const noGeneration = await post({ messages, slug: "private-generation" });
   assert.equal(noGeneration.status, 400);
-  assert.equal(await noGeneration.text(), "No generation to process");
+  assert.match(await noGeneration.text(), /exercise\.GENERATION_MISSING/u);
 
   const {
     createExerciseGeneration,
@@ -622,16 +703,17 @@ test("generation requests enforce authentication, validation, and exercise owner
   assert.equal(saved.status, "PENDING");
 });
 
-test("anonymous patient mutations retain their Unauthorized error and read fallbacks", async () => {
+test("anonymous patient mutations are denied and reads retain their fallbacks", async () => {
   setRequestCookie();
   assert.deepEqual(await patientsActions.getPatients(), []);
   assert.equal(await patientsActions.getPatientById(1), null);
+  const creation = await patientsActions.createPatient({
+    firstName: "Private",
+    lastName: "Patient",
+  });
+  assert.equal(creation.ok, false);
+  assert.equal(creation.error.code, "auth.SESSION_REQUIRED");
   const mutations = [
-    () =>
-      patientsActions.createPatient({
-        firstName: "Private",
-        lastName: "Patient",
-      }),
     () => patientsActions.updatePatient(1, { firstName: "Changed" }),
     () => patientsActions.deletePatient(1),
     () =>
@@ -652,81 +734,87 @@ test("anonymous patient mutations retain their Unauthorized error and read fallb
     () => patientsActions.deletePatientTest(1, 1),
   ];
   await Promise.all(
-    mutations.map((mutate) =>
-      assert.rejects(mutate, { message: "Unauthorized", name: "Error" })
-    )
+    mutations.map(async (mutate) => {
+      const result = await mutate();
+      assert.equal(result.ok, false);
+      assert.equal(result.error.code, "auth.SESSION_REQUIRED");
+    })
   );
 });
 
 test("patient data and child records cannot be accessed or mutated by another user", async () => {
   setRequestCookie(ownerCookie);
-  const patient = await patientsActions.createPatient({
+  const creation = await patientsActions.createPatient({
     firstName: "Private",
     lastName: "Patient",
   });
-  const session = await patientsActions.createPatientSession({
+  assert.ok(creation.ok);
+  const patient = creation.data;
+  const sessionCreation = await patientsActions.createPatientSession({
     discipline: "speech",
     patientId: patient.id,
     type: "therapy",
   });
-  const result = await patientsActions.createPatientTest({
+  assert.ok(sessionCreation.ok);
+  const session = sessionCreation.data;
+  const testCreation = await patientsActions.createPatientTest({
     evaluatedProcess: "memory",
     patientId: patient.id,
     sessionId: session.id,
   });
+  assert.ok(testCreation.ok);
+  const result = testCreation.data;
 
   setRequestCookie(memberCookie);
   assert.equal(await patientsActions.getPatientById(patient.id), undefined);
-  await assert.rejects(
-    patientsActions.updatePatient(patient.id, { firstName: "Hijacked" })
-  );
-  await assert.rejects(patientsActions.deletePatient(patient.id));
-  await assert.rejects(
+  const foreignMutations = await Promise.all([
+    patientsActions.updatePatient(patient.id, { firstName: "Hijacked" }),
+    patientsActions.deletePatient(patient.id),
     patientsActions.createPatientSession({
       discipline: "speech",
       patientId: patient.id,
       type: "therapy",
-    })
-  );
-  await assert.rejects(
+    }),
     patientsActions.updatePatientSession(session.id, patient.id, {
       observations: "Hijacked",
-    })
-  );
-  await assert.rejects(
-    patientsActions.deletePatientSession(session.id, patient.id)
-  );
-  await assert.rejects(
+    }),
+    patientsActions.deletePatientSession(session.id, patient.id),
     patientsActions.createPatientTest({
       evaluatedProcess: "memory",
       patientId: patient.id,
-    })
-  );
-  await assert.rejects(
+    }),
     patientsActions.updatePatientTest(result.id, patient.id, {
       score: "Hijacked",
-    })
-  );
-  await assert.rejects(
-    patientsActions.deletePatientTest(result.id, patient.id)
-  );
+    }),
+    patientsActions.deletePatientTest(result.id, patient.id),
+  ]);
+  for (const mutation of foreignMutations) {
+    assert.equal(mutation.ok, false);
+    assert.equal(mutation.error.code, "patient.NOT_FOUND");
+  }
 
-  const ownPatient = await patientsActions.createPatient({
+  const ownCreation = await patientsActions.createPatient({
     firstName: "Other",
     lastName: "Patient",
   });
-  await assert.rejects(
-    patientsActions.updatePatientSession(session.id, ownPatient.id, {
+  assert.ok(ownCreation.ok);
+  const ownPatient = ownCreation.data;
+  const wrongParent = await patientsActions.updatePatientSession(
+    session.id,
+    ownPatient.id,
+    {
       observations: "Wrong parent",
-    })
+    }
   );
-  await assert.rejects(
-    patientsActions.createPatientTest({
-      evaluatedProcess: "memory",
-      patientId: ownPatient.id,
-      sessionId: session.id,
-    })
-  );
+  assert.equal(wrongParent.ok, false);
+  assert.equal(wrongParent.error.code, "patient.SESSION_NOT_FOUND");
+  const wrongSession = await patientsActions.createPatientTest({
+    evaluatedProcess: "memory",
+    patientId: ownPatient.id,
+    sessionId: session.id,
+  });
+  assert.equal(wrongSession.ok, false);
+  assert.equal(wrongSession.error.code, "patient.SESSION_NOT_FOUND");
   assert.equal(
     (
       await database.query.patients.findFirst({
@@ -772,7 +860,7 @@ test("presets can be read and deleted only by their creator", async () => {
     .values({ displayName: "Preset privacy", slug: "preset-privacy" })
     .returning();
   setRequestCookie(ownerCookie);
-  const preset = await createExercisePreset({
+  const presetCreation = await createExercisePreset({
     config: {
       automaticNextQuestion: true,
       endConditionType: "questions",
@@ -782,6 +870,8 @@ test("presets can be read and deleted only by their creator", async () => {
     exerciseId: exercise.id,
     name: "Owner preset",
   });
+  assert.ok(presetCreation.ok);
+  const preset = presetCreation.data;
   setRequestCookie(memberCookie);
   assert.deepEqual(await getExercisePresets(exercise.id), []);
   await deleteExercisePreset(preset.id);
@@ -822,13 +912,133 @@ test("a preview cannot be opened by a stranger or use another exercise's saved v
     })
     .returning();
   setRequestCookie(memberCookie);
-  await assert.rejects(initializeExercisePreview(second.id, generation.id), {
-    message: "No tienes permisos para editar este ejercicio",
-  });
+  const foreign = await initializeExercisePreview(second.id, generation.id);
+  assert.equal(foreign.ok, false);
+  assert.equal(foreign.error.code, "auth.FORBIDDEN");
   setRequestCookie(ownerCookie);
-  await assert.rejects(initializeExercisePreview(first.id, generation.id), {
-    message: "No se encontró una versión completa del ejercicio",
+  const wrongCheckpoint = await initializeExercisePreview(
+    first.id,
+    generation.id
+  );
+  assert.equal(wrongCheckpoint.ok, false);
+  assert.equal(wrongCheckpoint.error.code, "exercise.CHECKPOINT_NOT_FOUND");
+});
+
+test("functional review emits a correlated failure after the HTTP response", async (t) => {
+  const { APPROVED_BRIEF_HEADING } =
+    await import("@/lib/ai/agents/common/exercise-brief");
+  const [exercise] = await database
+    .insert(schema.exercises)
+    .values({
+      creatorId: ownerId,
+      displayName: "Synthetic review",
+      slug: "synthetic-review",
+    })
+    .returning();
+  const [generation] = await database
+    .insert(schema.exerciseChatGeneration)
+    .values({
+      codeBlobKey: "synthetic/checkpoint.zip",
+      exerciseId: exercise.id,
+      prompt: `${APPROVED_BRIEF_HEADING}\n\nPrivate synthetic review brief`,
+      status: "COMPLETED",
+      userId: ownerId,
+    })
+    .returning();
+
+  const reviewerPath = require.resolve("./lib/ai/agents/reviewer/agent.ts");
+  const evidencePath = require.resolve("./lib/ai/agents/reviewer/evidence.ts");
+  for (const path of [reviewerPath, evidencePath]) {
+    if (!Object.hasOwn(require.cache, path)) {
+      require.cache[path] = undefined;
+      t.after(() => {
+        Reflect.deleteProperty(require.cache, path);
+      });
+    }
+  }
+  t.mock.property(
+    require.cache,
+    reviewerPath,
+    Object.assign(new Module(reviewerPath), {
+      exports: {
+        runCheckpointReview: () =>
+          Promise.reject(
+            Object.assign(new Error("Private provider failure"), {
+              response: new Response("Private upstream body", { status: 503 }),
+            })
+          ),
+      },
+      loaded: true,
+    })
+  );
+  t.mock.property(
+    require.cache,
+    evidencePath,
+    Object.assign(new Module(evidencePath), {
+      exports: {
+        getReviewBlobCredentials: () =>
+          Promise.resolve({
+            oidcToken: "fixture-token",
+            storeId: "store_fixture",
+          }),
+        removeReviewScreenshots: () => Promise.resolve(),
+      },
+      loaded: true,
+    })
+  );
+
+  const { POST } =
+    await import("@/app/api/functional-reviews/[generationId]/route");
+  const events: WideEvent[] = [];
+  t.after(await enableDiagnosticsChannel());
+  t.after(
+    await subscribeToWideEvents((event) => {
+      if (
+        event.operation === "review.start" ||
+        event.operation === "review.run"
+      ) {
+        events.push(event);
+      }
+    })
+  );
+  const callbacks: (() => unknown)[] = [];
+  deferredAfter = callbacks;
+  t.after(() => {
+    deferredAfter = undefined;
   });
+  const response = await POST(
+    new Request(
+      `http://localhost:3000/api/functional-reviews/${generation.id}`,
+      {
+        headers: { "content-type": "application/json", cookie: ownerCookie },
+        method: "POST",
+      }
+    ),
+    { params: Promise.resolve({ generationId: String(generation.id) }) }
+  );
+  assert.equal(response.status, 202);
+  assert.equal(events.length, 1);
+  assert.equal(events[0].outcome, "accepted");
+  const [afterResponse] = callbacks;
+  assert.ok(afterResponse);
+  await afterResponse();
+
+  assert.equal(events.length, 2);
+  const [parent, child] = events;
+  assert.equal(child._parentRequestId, parent.requestId);
+  assert.equal(child.reviewId, parent.reviewId);
+  assert.equal(child.stage, "browser");
+  assert.equal(child.outcome, "failed");
+  assert.deepEqual(child.errorCause, { status: 503, type: "upstream_http" });
+  assert.match(JSON.stringify(child.error), /at .*auth-security\.test\.ts/u);
+  assert.doesNotMatch(
+    JSON.stringify(events),
+    /Private provider failure|Private upstream body|Private synthetic review brief|fixture-token/u
+  );
+  const persisted = await database.query.exerciseFunctionalReviews.findFirst({
+    where: eq(schema.exerciseFunctionalReviews.generationId, generation.id),
+  });
+  assert.equal(persisted?.status, "failed");
 });
 
 test("requirements drafts persist messages and are private to their creator", async () => {
@@ -841,10 +1051,12 @@ test("requirements drafts persist messages and are private to their creator", as
     saveRequirementDraftResponse,
   } = await import("@/lib/exercises/requirement-drafts");
   setRequestCookie();
-  await assert.rejects(createRequirementDraft("Private idea"));
+  assert.equal((await createRequirementDraft("Private idea")).ok, false);
   setRequestCookie(ownerCookie);
-  await assert.rejects(createRequirementDraft(" "));
-  const { id } = await createRequirementDraft("An attention exercise");
+  assert.equal((await createRequirementDraft(" ")).ok, false);
+  const creation = await createRequirementDraft("An attention exercise");
+  assert.ok(creation.ok);
+  const { id } = creation.data;
   const initial = await findRequirementDraft(id, ownerId);
   assert.ok(initial);
   assert.equal(initial.revision, 0);
@@ -1005,7 +1217,9 @@ test("requirements API rejects anonymous requests, foreign drafts, and stale rev
   const { findRequirementDraft } =
     await import("@/lib/exercises/requirement-drafts");
   setRequestCookie(ownerCookie);
-  const { id } = await createRequirementDraft("Private requirements");
+  const creation = await createRequirementDraft("Private requirements");
+  assert.ok(creation.ok);
+  const { id } = creation.data;
   const draft = await findRequirementDraft(id, ownerId);
   assert.ok(draft);
   const { NextRequest } = await import("next/server");
@@ -1015,44 +1229,338 @@ test("requirements API rejects anonymous requests, foreign drafts, and stale rev
       headers: { "content-type": "application/json", cookie },
       method: "POST",
     });
-  const context = { params: Promise.resolve({}) };
-  const unauthorized = await POST(request("", 0), context);
-  assert.equal(unauthorized.status, 401);
-  assert.equal(await unauthorized.text(), "No autorizado");
-  assert.equal((await POST(request(memberCookie, 0), context)).status, 404);
-  assert.equal((await POST(request(ownerCookie, 99), context)).status, 409);
+  const cases = [
+    { code: "auth.SESSION_REQUIRED", cookie: "", revision: 0, status: 401 },
+    {
+      code: "exercise.DRAFT_NOT_FOUND",
+      cookie: memberCookie,
+      revision: 0,
+      status: 404,
+    },
+    {
+      code: "exercise.DRAFT_CONFLICT",
+      cookie: ownerCookie,
+      revision: 99,
+      status: 409,
+    },
+  ];
+  await Promise.all(
+    cases.map(async ({ code, cookie, revision, status }) => {
+      const response = await POST(request(cookie, revision));
+      assert.equal(response.status, status);
+      z.strictObject({
+        error: z.strictObject({ code: z.literal(code), requestId: z.uuid() }),
+      }).parse(await response.json());
+    })
+  );
   assert.equal((await findRequirementDraft(id, ownerId))?.revision, 0);
 });
 
-test("withAuth forwards route params and returns the stream response unchanged", async () => {
-  const { withAuth } = await import("@/lib/auth/with-auth");
-  const { NextRequest } = await import("next/server");
+function refinementRequest(draftId: string, cookie: string, prompt: string) {
+  return new Request(
+    "http://localhost:3000/api/exercise-refinement?private=query-secret",
+    {
+      body: JSON.stringify({
+        draftId,
+        messages: [
+          {
+            id: "prompt",
+            parts: [{ text: prompt, type: "text" }],
+            role: "user",
+          },
+        ],
+        revision: 0,
+      }),
+      headers: { cookie, "x-request-id": "untrusted-client-id" },
+      method: "POST",
+    }
+  );
+}
+
+test(
+  "refinement keeps concurrent stream outcomes and AI metadata on their own request",
+  { timeout: 5000 },
+  async (t) => {
+    const { createRequirementDraft } = await import("@/app/actions/exercises");
+    const { POST } = await import("@/app/api/exercise-refinement/route");
+    const { config } = await import("@/lib/config");
+    const { findRequirementDraft } =
+      await import("@/lib/exercises/requirement-drafts");
+
+    setRequestCookie(ownerCookie);
+    const first = await createRequirementDraft("First synthetic draft");
+    setRequestCookie(memberCookie);
+    const second = await createRequirementDraft("Second synthetic draft");
+    assert.ok(first.ok && second.ok);
+
+    const previousApiKey = process.env.AI_GATEWAY_API_KEY;
+    process.env.AI_GATEWAY_API_KEY = "synthetic-gateway-test";
+    t.after(() => {
+      if (previousApiKey === undefined) {
+        delete process.env.AI_GATEWAY_API_KEY;
+      } else {
+        process.env.AI_GATEWAY_API_KEY = previousApiKey;
+      }
+    });
+    const gatewayFetch = t.mock.method(
+      globalThis,
+      "fetch",
+      async (...[input, init]: Parameters<typeof fetch>) => {
+        const request = new Request(input, init);
+        assert.equal(
+          request.url,
+          "https://ai-gateway.vercel.sh/v4/ai/language-model"
+        );
+        assert.equal(
+          request.headers.get("ai-language-model-id"),
+          config.AI_REQUIREMENTS_MODEL
+        );
+        const chunks: LanguageModelV4StreamPart[] = (
+          await request.text()
+        ).includes("Fail this turn")
+          ? [
+              {
+                error: "synthetic provider body that must stay private",
+                type: "error",
+              },
+            ]
+          : [
+              { id: "answer", type: "text-start" },
+              { delta: "Synthetic answer", id: "answer", type: "text-delta" },
+              { id: "answer", type: "text-end" },
+              {
+                finishReason: { raw: undefined, unified: "stop" },
+                type: "finish",
+                usage: {
+                  inputTokens: {
+                    cacheRead: undefined,
+                    cacheWrite: undefined,
+                    noCache: 3,
+                    total: 3,
+                  },
+                  outputTokens: { reasoning: undefined, text: 10, total: 10 },
+                },
+              },
+            ];
+        return new Response(
+          chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join(""),
+          {
+            headers: { "content-type": "text/event-stream" },
+          }
+        );
+      }
+    );
+
+    t.after(await enableDiagnosticsChannel());
+    const events: WideEvent[] = [];
+    const errorOutput: unknown[][] = [];
+    t.mock.method(console, "error", (...args: unknown[]) => {
+      errorOutput.push(args);
+    });
+    const finished = Promise.withResolvers<undefined>();
+    t.after(
+      await subscribeToWideEvents((event) => {
+        if (event.operation === "exercise.refine") {
+          events.push(event);
+          if (events.length === 2) {
+            finished.resolve(undefined);
+          }
+        }
+      })
+    );
+    const [success, failure] = await Promise.all([
+      POST(refinementRequest(first.data.id, ownerCookie, "Complete this turn")),
+      POST(refinementRequest(second.data.id, memberCookie, "Fail this turn")),
+    ]);
+    assert.equal(success.status, 200);
+    assert.equal(failure.status, 200);
+    assert.equal(failure.headers.get("x-draft-revision"), "1");
+    const [answer, error] = await Promise.all([success.text(), failure.text()]);
+    assert.match(answer, /Synthetic answer/u);
+    assert.equal(gatewayFetch.mock.callCount(), 2);
+    assert.match(error, /exercise\.REFINEMENT_FAILED/u);
+    assert.doesNotMatch(error, /synthetic provider body/u);
+    await finished.promise;
+
+    const completed = events.find((event) => event.userId === ownerId);
+    const failed = events.find((event) => event.userId === memberId);
+    assert.ok(completed && failed);
+    assert.equal(events.length, 2);
+    assert.equal(completed.outcome, "completed");
+    assert.equal(failed.outcome, "failed");
+    assert.equal(failed.errorCode, "exercise.REFINEMENT_FAILED");
+    assert.equal(failed.status, 200);
+    assert.notEqual(completed.requestId, failed.requestId);
+    assert.match(JSON.stringify(completed.ai), /"totalTokens":13/u);
+    assert.doesNotMatch(
+      JSON.stringify(events),
+      /synthetic provider body|Complete this turn|Fail this turn|Synthetic answer|untrusted-client-id|query-secret/u
+    );
+    assert.doesNotMatch(
+      errorOutput.flat().map(String).join("\n"),
+      /synthetic provider body/u
+    );
+    assert.equal(
+      (await findRequirementDraft(first.data.id, ownerId))?.messages.length,
+      2
+    );
+    assert.equal(
+      (await findRequirementDraft(second.data.id, memberId))?.messages.length,
+      1
+    );
+  }
+);
+
+test("the route boundary keeps logger context across awaits and preserves the stream", async (t) => {
+  const { useLogger } = await import("@/lib/logs/evlog");
+  const { withAppRoute } = await import("@/lib/logs/request");
+  const logged = Promise.withResolvers<WideEvent>();
+  t.after(await enableDiagnosticsChannel());
+  t.after(
+    await subscribeToWideEvents((event) => {
+      if (event.operation === "test.stream") {
+        logged.resolve(event);
+      }
+    })
+  );
   const response = new Response("data: example\n\n", {
     headers: { "content-type": "text/event-stream", "x-draft-revision": "1" },
   });
-  const handler = withAuth<Promise<{ draftId: string }>>(
-    async (_request, { params, user }) => {
-      assert.equal(user.id, ownerId);
-      assert.deepEqual(await params, { draftId: "draft-1" });
+  const handler = withAppRoute(
+    "test.stream",
+    async (_request, { params }: { params: Promise<{ draftId: string }> }) => {
+      const { draftId } = await params;
+      assert.equal(draftId, "draft-1");
+      useLogger().set({ draftId });
       return response;
     }
   );
   const result = await handler(
-    new NextRequest("http://localhost:3000/api/drafts/draft-1", {
-      headers: { cookie: ownerCookie },
-    }),
+    new Request(
+      "http://localhost:3000/api/drafts/draft-1?private=query-secret",
+      {
+        headers: { cookie: ownerCookie },
+      }
+    ),
     { params: Promise.resolve({ draftId: "draft-1" }) }
   );
-  assert.equal(result, response);
+  assert.equal(result.status, 200);
+  assert.equal(result.headers.get("x-draft-revision"), "1");
   assert.equal(await result.text(), "data: example\n\n");
+  const event = await logged.promise;
+  assert.equal(event.path, "/api/drafts/draft-1");
+  assert.equal(event.draftId, "draft-1");
+});
+
+test("a transport failure keeps the original SSE status in the wide event", async (t) => {
+  const { withAppRoute } = await import("@/lib/logs/request");
+  const logged = Promise.withResolvers<WideEvent>();
+  t.after(await enableDiagnosticsChannel());
+  t.after(
+    await subscribeToWideEvents((event) => {
+      if (event.operation === "test.transport") {
+        logged.resolve(event);
+      }
+    })
+  );
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.error(new Error("private-transport-error"));
+    },
+  });
+  const handler = withAppRoute("test.transport", () =>
+    Promise.resolve(
+      new Response(stream, { headers: { "content-type": "text/event-stream" } })
+    )
+  );
+  const response = await handler(new Request("http://localhost:3000/api/test"));
+  assert.equal(response.status, 200);
+  await assert.rejects(response.text(), /private-transport-error/u);
+
+  const event = await logged.promise;
+  assert.equal(event.status, 200);
+  assert.equal(event.outcome, "failed");
+  assert.equal(event.errorCode, "common.INTERNAL_ERROR");
+  assert.match(JSON.stringify(event.error), /at .*auth-security\.test\.ts/u);
+  assert.doesNotMatch(JSON.stringify(event), /private-transport-error/u);
+});
+
+test("API failures log stack frames without the exception message or URL tokens", async (t) => {
+  const { withAppRoute } = await import("@/lib/logs/request");
+  const logged = Promise.withResolvers<WideEvent>();
+  t.after(await enableDiagnosticsChannel());
+  t.after(
+    await subscribeToWideEvents((event) => {
+      if (event.operation === "test.failure") {
+        logged.resolve(event);
+      }
+    })
+  );
+  const handler = withAppRoute("test.failure", () =>
+    Promise.reject(
+      new Error("private-exception\n    at private-message (/secret:1:1)")
+    )
+  );
+  const response = await handler(
+    new Request(
+      "http://localhost:3000/api/auth/reset-password/private-reset-token?private=query-secret"
+    )
+  );
+  assert.equal(response.status, 500);
+  const event = await logged.promise;
+  assert.equal(event.path, "/api/auth/reset-password/[token]");
+  assert.match(JSON.stringify(event.error), /at .*auth-security\.test\.ts/u);
+  assert.doesNotMatch(
+    JSON.stringify(event),
+    /private-reset-token|query-secret|private-exception|private-message/u
+  );
+  assert.deepEqual(await response.json(), {
+    error: { code: "common.INTERNAL_ERROR", requestId: event.requestId },
+  });
+});
+
+test("the framework error reporter keeps stack frames and masks share tokens", async (t) => {
+  const { reportRequestError } = await import("@/lib/logs/request");
+  const logged = Promise.withResolvers<WideEvent>();
+  t.after(await enableDiagnosticsChannel());
+  t.after(
+    await subscribeToWideEvents((event) => {
+      if (event.operation === "next.request_error") {
+        logged.resolve(event);
+      }
+    })
+  );
+  await reportRequestError(
+    new Error("private-render-exception"),
+    {
+      headers: {},
+      method: "GET",
+      path: "/s/private-share-token?q=private-query",
+    },
+    {
+      revalidateReason: undefined,
+      routePath: "/s/[token]",
+      routeType: "render",
+      routerKind: "App Router",
+    }
+  );
+  const event = await logged.promise;
+  assert.equal(event.path, "/s/[token]");
+  assert.equal(event.source, "render");
+  assert.match(JSON.stringify(event.error), /at .*auth-security\.test\.ts/u);
+  assert.doesNotMatch(
+    JSON.stringify(event),
+    /private-render-exception|private-share-token|private-query/u
+  );
 });
 
 test("revoked sessions are rejected even with an unexpired cookie cache", async () => {
   setRequestCookie(ownerCookie);
-  const patient = await patientsActions.createPatient({
+  const creation = await patientsActions.createPatient({
     firstName: "Revoked session",
     lastName: "Test",
   });
+  assert.ok(creation.ok);
   const response = await localAuth.api.signInEmail({
     asResponse: true,
     body: { email: "owner@example.invalid", password },
@@ -1077,17 +1585,18 @@ test("revoked sessions are rejected even with an unexpired cookie cache", async 
   );
   setRequestCookie(cachedCookie);
   assert.equal(await usersActions.getCurrentUser(), null);
-  await assert.rejects(
-    patientsActions.updatePatient(patient.id, { firstName: "Revoked" })
-  );
+  const denied = await patientsActions.updatePatient(creation.data.id, {
+    firstName: "Revoked",
+  });
+  assert.equal(denied.ok, false);
+  assert.equal(denied.error.code, "auth.SESSION_REQUIRED");
   const { NextRequest } = await import("next/server");
   const { POST } = await import("@/app/api/exercise-refinement/route");
   const refinement = await POST(
     new NextRequest("http://localhost:3000/api/exercise-refinement", {
       headers: { cookie: cachedCookie },
       method: "POST",
-    }),
-    { params: Promise.resolve({}) }
+    })
   );
   assert.equal(refinement.status, 401);
 });

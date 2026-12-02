@@ -15,6 +15,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import type { Patient } from "@/lib/db/schema";
+import { getErrorMessage } from "@/lib/errors/messages";
 
 interface DeletePatientButtonProps {
   patient: Patient;
@@ -29,11 +30,14 @@ export default function DeletePatientButton({
   const handleDelete = async () => {
     setIsLoading(true);
     try {
-      await deletePatient(patient.id);
+      const result = await deletePatient(patient.id);
+      if (!result.ok) {
+        toast.error(getErrorMessage(result.error.code));
+        return;
+      }
       toast.success("Paciente eliminado exitosamente");
       setOpen(false);
-    } catch (error) {
-      console.error("Error deleting patient:", error);
+    } catch {
       toast.error("Error al eliminar el paciente");
     } finally {
       setIsLoading(false);

@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import type { RequestLogger } from "evlog";
 import { after } from "next/server";
 import { runCheckpointReview } from "@/lib/ai/agents/reviewer/agent";
 import {
@@ -21,6 +22,10 @@ import {
   exerciseChatGeneration,
   exerciseFunctionalReviews,
 } from "@/lib/db/schema";
+import { reviewErrors } from "@/lib/errors/catalog";
+import { useLogger as getRequestLogger } from "@/lib/logs/evlog";
+import { appFailure, recordFailure } from "@/lib/logs/failures";
+import { errorResponse, withAppRoute } from "@/lib/logs/request";
 import { getSandboxNamespace } from "@/lib/sandbox/identity";
 
 export const maxDuration = 300;
@@ -31,24 +36,26 @@ interface Context {
 
 const privateHeaders = { "Cache-Control": "private, no-store" };
 
-export async function GET(request: Request, { params }: Context) {
+async function getReview(request: Request, { params }: Context) {
   const { generationId } = await params;
   const checkpoint = await getAuthorizedReviewCheckpoint(
     generationId,
     request.headers
   );
   if (!checkpoint) {
-    return new Response(null, { headers: privateHeaders, status: 404 });
+    return errorResponse(reviewErrors.NOT_FOUND());
   }
+  getRequestLogger().set({ generationId: checkpoint.generationId });
   const latest = await getLatestReview(checkpoint);
   return Response.json(latest ? reviewRunView(latest) : null, {
     headers: privateHeaders,
   });
 }
 
-export async function POST(request: Request, { params }: Context) {
+async function requestReview(request: Request, { params }: Context) {
+  const log = getRequestLogger();
   if (request.headers.get("content-type") !== "application/json") {
-    return new Response(null, { status: 415 });
+    return errorResponse(reviewErrors.INVALID_REQUEST());
   }
   const { generationId } = await params;
   const checkpoint = await getAuthorizedReviewCheckpoint(
@@ -56,13 +63,12 @@ export async function POST(request: Request, { params }: Context) {
     request.headers
   );
   if (!checkpoint) {
-    return new Response(null, { headers: privateHeaders, status: 404 });
+    return errorResponse(reviewErrors.NOT_FOUND());
   }
+  log.set({ generationId: checkpoint.generationId, stage: "configuration" });
   const browserSnapshot = config.AGENT_BROWSER_SNAPSHOT_ID;
   if (!browserSnapshot) {
-    return new Response("La revisión funcional no está configurada.", {
-      status: 503,
-    });
+    return errorResponse(reviewErrors.NOT_CONFIGURED());
   }
   const generations = await db
     .select({
@@ -75,9 +81,7 @@ export async function POST(request: Request, { params }: Context) {
     .where(eq(exerciseChatGeneration.exerciseId, checkpoint.exercise.id));
   const brief = getReviewSpecification(generations, checkpoint.generationId);
   if (!brief) {
-    return new Response("Esta versión no tiene un brief acordado.", {
-      status: 422,
-    });
+    return errorResponse(reviewErrors.MISSING_BRIEF());
   }
 
   let reviewConfig;
@@ -87,31 +91,35 @@ export async function POST(request: Request, { params }: Context) {
       getReviewBlobCredentials(),
       getReviewCredential(),
     ]);
-    if (!blob) {
-      throw new Error("Missing evidence storage");
-    }
     reviewConfig = { blob, credential, namespace };
   } catch {
-    return new Response("La revisión funcional no está configurada.", {
-      status: 503,
-    });
+    return errorResponse(reviewErrors.NOT_CONFIGURED());
   }
   const { blob, credential, namespace } = reviewConfig;
+  if (!blob) {
+    return errorResponse(reviewErrors.NOT_CONFIGURED());
+  }
+  const storage = blob;
+  log.set({ stage: "start_review" });
   const run = await startReview(checkpoint);
   if (!run) {
-    return new Response("Ya hay una revisión en curso para esta versión.", {
-      status: 409,
-    });
+    return errorResponse(reviewErrors.BUSY());
   }
+  log.set({ outcome: "accepted", reviewId: run.id });
 
-  after(async () => {
+  const executeReview = async (reviewLog: RequestLogger) => {
+    reviewLog.set({
+      generationId: checkpoint.generationId,
+      reviewId: run.id,
+      source: "after",
+      stage: "browser",
+    });
     const signal = AbortSignal.timeout(reviewTimeoutMs);
     const pending = and(
       eq(exerciseFunctionalReviews.id, run.id),
       eq(exerciseFunctionalReviews.status, "running")
     );
     let storedPaths: string[] = [];
-    let stage = "browser";
     try {
       const { report, screenshots } = await runCheckpointReview({
         ...checkpoint,
@@ -121,25 +129,32 @@ export async function POST(request: Request, { params }: Context) {
         reviewId: run.id,
         signal,
       });
-      stage = "evidence";
+      reviewLog.set({ stage: "evidence" });
       const artifacts = await uploadReviewScreenshots(
         screenshots,
         `functional-reviews/${namespace}/${run.id}`,
-        blob,
+        storage,
         signal
       );
       storedPaths = Object.values(artifacts);
-      stage = "report";
+      reviewLog.set({
+        evidenceCount: storedPaths.length,
+        stage: "persist_report",
+      });
       const [saved] = await db
         .update(exerciseFunctionalReviews)
         .set({ artifacts, finishedAt: new Date(), report, status: "completed" })
         .where(pending)
         .returning({ id: exerciseFunctionalReviews.id });
       if (!saved) {
-        await removeReviewScreenshots(storedPaths, blob);
+        await removeReviewScreenshots(storedPaths, storage);
+        reviewLog.set({ outcome: "superseded" });
       }
-    } catch {
-      console.error("Functional review run failed", { stage });
+    } catch (error) {
+      recordFailure(appFailure(error, reviewErrors.FAILED), reviewLog);
+      if (signal.aborted) {
+        reviewLog.set({ outcome: "timed_out" });
+      }
       try {
         const [failed] = await db
           .update(exerciseFunctionalReviews)
@@ -147,12 +162,18 @@ export async function POST(request: Request, { params }: Context) {
           .where(pending)
           .returning({ id: exerciseFunctionalReviews.id });
         if (failed) {
-          await removeReviewScreenshots(storedPaths, blob);
+          await removeReviewScreenshots(storedPaths, storage);
         }
       } catch {
-        console.error("Could not record the functional review failure");
+        reviewLog.set({ recoveryFailed: true });
       }
     }
+  };
+
+  after(async () => {
+    await (log.fork
+      ? log.fork("review.run", () => executeReview(getRequestLogger()))
+      : executeReview(log));
   });
 
   return Response.json(reviewRunView(run), {
@@ -160,3 +181,6 @@ export async function POST(request: Request, { params }: Context) {
     status: 202,
   });
 }
+
+export const GET = withAppRoute("review.get", getReview);
+export const POST = withAppRoute("review.start", requestReview);

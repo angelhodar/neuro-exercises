@@ -2,29 +2,22 @@ import { asc, ilike } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { mediaTagsView } from "@/lib/db/schema";
+import { useLogger } from "@/lib/logs/evlog";
+import { withAppRoute } from "@/lib/logs/request";
 
-export async function GET(request: Request) {
+export const GET = withAppRoute("media.tags", async (request) => {
   const { searchParams } = new URL(request.url);
   const query = searchParams.get("query")?.toLowerCase();
 
   const where = query ? ilike(mediaTagsView.tag, `%${query}%`) : undefined;
 
-  try {
-    const tagRows = await db
-      .select({ tag: mediaTagsView.tag })
-      .from(mediaTagsView)
-      .where(where)
-      .orderBy(asc(mediaTagsView.tag))
-      .limit(20);
+  const tagRows = await db
+    .select({ tag: mediaTagsView.tag })
+    .from(mediaTagsView)
+    .where(where)
+    .orderBy(asc(mediaTagsView.tag))
+    .limit(20);
 
-    const tags = tagRows.map((row) => row.tag);
-
-    return NextResponse.json(tags);
-  } catch (error) {
-    console.error("Failed to fetch media tags:", error);
-    return NextResponse.json(
-      { error: "Internal Server Error" },
-      { status: 500 }
-    );
-  }
-}
+  useLogger().set({ resultCount: tagRows.length });
+  return NextResponse.json(tagRows.map((row) => row.tag));
+});

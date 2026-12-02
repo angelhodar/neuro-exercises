@@ -31,6 +31,8 @@ New organizations record who created them. Management permissions still follow m
 
 Sensitive actions revalidate sessions and permissions rather than trusting a navigation redirect or cached role alone. Logged-in access to a page is not sufficient authorization for every operation behind it.
 
+The app's account-provisioning and membership actions emit unsampled audit events for success, failure, and denial. Membership events include an organization ID only after the server verifies management access. Review organization events in context with that organization filter. These events currently use application logs; a dedicated audit store, access policy, and retention policy are still needed before relying on them as a formal audit trail. The events do not cover every Better Auth endpoint.
+
 ## Email and recovery
 
 Invitation acceptance requires verified ownership of the recipient email. Email delivery, verification, and self-service recovery still need a complete operational setup. Creating an invitation record should not be mistaken for sending a usable invitation email.

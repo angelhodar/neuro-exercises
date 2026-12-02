@@ -3,6 +3,7 @@
 import { and, desc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/app/actions/users";
+import { getAuthSession, requireAuth } from "@/lib/auth/require-auth";
 import { db } from "@/lib/db";
 import {
   patientInsertSchema,
@@ -20,6 +21,9 @@ import type {
   NewPatientSession,
   NewPatientTest,
 } from "@/lib/db/schema";
+import { authErrors, patientErrors } from "@/lib/errors/catalog";
+import { recordFailure } from "@/lib/logs/failures";
+import { withEvlogServerAction } from "@/lib/logs/server-action";
 
 const patientInputSchema = patientInsertSchema.omit({
   createdAt: true,
@@ -60,22 +64,13 @@ const testEditSchema = patientTestUpdateSchema.omit({
   updatedAt: true,
 });
 
-async function requirePatientUser() {
-  // Preserve the existing mutation error and getCurrentUser's session handling.
-  const user = await getCurrentUser();
-  if (!user) {
-    throw new Error("Unauthorized");
-  }
-  return user;
-}
-
 async function assertPatientAccess(patientId: number, userId: string) {
   const patient = await db.query.patients.findFirst({
     columns: { id: true },
     where: and(eq(patients.id, patientId), eq(patients.creatorId, userId)),
   });
   if (!patient) {
-    throw new Error("Paciente no encontrado.");
+    throw patientErrors.NOT_FOUND();
   }
 }
 
@@ -96,7 +91,7 @@ async function assertSessionAccess(
     ),
   });
   if (!session) {
-    throw new Error("Sesión no encontrada.");
+    throw patientErrors.SESSION_NOT_FOUND();
   }
 }
 
@@ -113,8 +108,8 @@ export async function getPatients() {
       orderBy: desc(patients.createdAt),
       where: eq(patients.creatorId, user.id),
     });
-  } catch (error) {
-    console.error("Error getting patients:", error);
+  } catch {
+    console.error("Patient list unavailable");
     return [];
   }
 }
@@ -137,39 +132,51 @@ export async function getPatientById(id: number) {
         },
       },
     });
-  } catch (error) {
-    console.error("Error getting patient by id:", error);
+  } catch {
+    console.error("Patient record unavailable");
     return null;
   }
 }
 
-export async function createPatient(
-  data: Omit<NewPatient, "id" | "creatorId" | "createdAt" | "updatedAt">
-) {
-  try {
-    const user = await requirePatientUser();
+export const createPatient = withEvlogServerAction(
+  "patient.create",
+  patientErrors.CREATE_FAILED,
+  async (
+    data: Omit<NewPatient, "id" | "creatorId" | "createdAt" | "updatedAt">
+  ) => {
+    const session = await getAuthSession();
+    if (!session?.user) {
+      return recordFailure(authErrors.SESSION_REQUIRED());
+    }
+
+    const input = patientInputSchema.safeParse(data);
+    if (!input.success) {
+      return recordFailure(patientErrors.INVALID_INPUT());
+    }
 
     const [newPatient] = await db
       .insert(patients)
-      .values({ ...patientInputSchema.parse(data), creatorId: user.id })
+      .values({ ...input.data, creatorId: session.user.id })
       .returning();
 
+    if (!newPatient) {
+      return recordFailure(patientErrors.CREATE_FAILED());
+    }
     revalidatePath("/dashboard/patients");
-    return newPatient;
-  } catch (error) {
-    console.error("Error creating patient:", error);
-    throw error;
+    return { data: newPatient, ok: true as const };
   }
-}
+);
 
-export async function updatePatient(
-  id: number,
-  data: Partial<
-    Omit<NewPatient, "id" | "creatorId" | "createdAt" | "updatedAt">
-  >
-) {
-  try {
-    const user = await requirePatientUser();
+export const updatePatient = withEvlogServerAction(
+  "patient.update",
+  patientErrors.SAVE_FAILED,
+  async (
+    id: number,
+    data: Partial<
+      Omit<NewPatient, "id" | "creatorId" | "createdAt" | "updatedAt">
+    >
+  ) => {
+    const user = await requireAuth();
 
     const [updated] = await db
       .update(patients)
@@ -178,44 +185,46 @@ export async function updatePatient(
       .returning();
 
     if (!updated) {
-      throw new Error("Paciente no encontrado.");
+      return recordFailure(patientErrors.NOT_FOUND());
     }
 
     revalidatePath("/dashboard/patients");
     revalidatePath(`/dashboard/patients/${id}`);
-    return updated;
-  } catch (error) {
-    console.error("Error updating patient:", error);
-    throw error;
+    return { data: updated, ok: true as const };
   }
-}
+);
 
-export async function deletePatient(id: number) {
-  try {
-    const user = await requirePatientUser();
+export const deletePatient = withEvlogServerAction(
+  "patient.delete",
+  patientErrors.SAVE_FAILED,
+  async (id: number) => {
+    const user = await requireAuth();
 
     const [deleted] = await db
       .delete(patients)
       .where(and(eq(patients.id, id), eq(patients.creatorId, user.id)))
       .returning({ id: patients.id });
     if (!deleted) {
-      throw new Error("Paciente no encontrado.");
+      return recordFailure(patientErrors.NOT_FOUND());
     }
 
     revalidatePath("/dashboard/patients");
-  } catch (error) {
-    console.error("Error deleting patient:", error);
-    throw error;
+    return { ok: true as const };
   }
-}
+);
 
 // --- Patient Sessions ---
 
-export async function createPatientSession(
-  data: Omit<NewPatientSession, "id" | "creatorId" | "createdAt" | "updatedAt">
-) {
-  try {
-    const user = await requirePatientUser();
+export const createPatientSession = withEvlogServerAction(
+  "patient.session_create",
+  patientErrors.SAVE_FAILED,
+  async (
+    data: Omit<
+      NewPatientSession,
+      "id" | "creatorId" | "createdAt" | "updatedAt"
+    >
+  ) => {
+    const user = await requireAuth();
 
     const input = sessionInputSchema.parse(data);
     await assertPatientAccess(input.patientId, user.id);
@@ -225,22 +234,21 @@ export async function createPatientSession(
       .returning();
 
     revalidatePath(`/dashboard/patients/${data.patientId}`);
-    return newSession;
-  } catch (error) {
-    console.error("Error creating patient session:", error);
-    throw error;
+    return { data: newSession, ok: true as const };
   }
-}
+);
 
-export async function updatePatientSession(
-  id: number,
-  patientId: number,
-  data: Partial<
-    Omit<NewPatientSession, "id" | "creatorId" | "createdAt" | "updatedAt">
-  >
-) {
-  try {
-    const user = await requirePatientUser();
+export const updatePatientSession = withEvlogServerAction(
+  "patient.session_update",
+  patientErrors.SAVE_FAILED,
+  async (
+    id: number,
+    patientId: number,
+    data: Partial<
+      Omit<NewPatientSession, "id" | "creatorId" | "createdAt" | "updatedAt">
+    >
+  ) => {
+    const user = await requireAuth();
 
     await assertPatientAccess(patientId, user.id);
     const [updated] = await db
@@ -256,20 +264,19 @@ export async function updatePatientSession(
       .returning();
 
     if (!updated) {
-      throw new Error("Sesión no encontrada.");
+      return recordFailure(patientErrors.SESSION_NOT_FOUND());
     }
 
     revalidatePath(`/dashboard/patients/${patientId}`);
-    return updated;
-  } catch (error) {
-    console.error("Error updating patient session:", error);
-    throw error;
+    return { data: updated, ok: true as const };
   }
-}
+);
 
-export async function deletePatientSession(id: number, patientId: number) {
-  try {
-    const user = await requirePatientUser();
+export const deletePatientSession = withEvlogServerAction(
+  "patient.session_delete",
+  patientErrors.SAVE_FAILED,
+  async (id: number, patientId: number) => {
+    const user = await requireAuth();
 
     await assertPatientAccess(patientId, user.id);
     const [deleted] = await db
@@ -283,23 +290,23 @@ export async function deletePatientSession(id: number, patientId: number) {
       )
       .returning({ id: patientSessions.id });
     if (!deleted) {
-      throw new Error("Sesión no encontrada.");
+      return recordFailure(patientErrors.SESSION_NOT_FOUND());
     }
 
     revalidatePath(`/dashboard/patients/${patientId}`);
-  } catch (error) {
-    console.error("Error deleting patient session:", error);
-    throw error;
+    return { ok: true as const };
   }
-}
+);
 
 // --- Patient Tests ---
 
-export async function createPatientTest(
-  data: Omit<NewPatientTest, "id" | "creatorId" | "createdAt" | "updatedAt">
-) {
-  try {
-    const user = await requirePatientUser();
+export const createPatientTest = withEvlogServerAction(
+  "patient.test_create",
+  patientErrors.SAVE_FAILED,
+  async (
+    data: Omit<NewPatientTest, "id" | "creatorId" | "createdAt" | "updatedAt">
+  ) => {
+    const user = await requireAuth();
 
     const input = testInputSchema.parse(data);
     await assertPatientAccess(input.patientId, user.id);
@@ -310,22 +317,21 @@ export async function createPatientTest(
       .returning();
 
     revalidatePath(`/dashboard/patients/${data.patientId}`);
-    return newTest;
-  } catch (error) {
-    console.error("Error creating patient test:", error);
-    throw error;
+    return { data: newTest, ok: true as const };
   }
-}
+);
 
-export async function updatePatientTest(
-  id: number,
-  patientId: number,
-  data: Partial<
-    Omit<NewPatientTest, "id" | "creatorId" | "createdAt" | "updatedAt">
-  >
-) {
-  try {
-    const user = await requirePatientUser();
+export const updatePatientTest = withEvlogServerAction(
+  "patient.test_update",
+  patientErrors.SAVE_FAILED,
+  async (
+    id: number,
+    patientId: number,
+    data: Partial<
+      Omit<NewPatientTest, "id" | "creatorId" | "createdAt" | "updatedAt">
+    >
+  ) => {
+    const user = await requireAuth();
 
     const input = testEditSchema.parse(data);
     await assertPatientAccess(patientId, user.id);
@@ -343,20 +349,19 @@ export async function updatePatientTest(
       .returning();
 
     if (!updated) {
-      throw new Error("Prueba no encontrada.");
+      return recordFailure(patientErrors.TEST_NOT_FOUND());
     }
 
     revalidatePath(`/dashboard/patients/${patientId}`);
-    return updated;
-  } catch (error) {
-    console.error("Error updating patient test:", error);
-    throw error;
+    return { data: updated, ok: true as const };
   }
-}
+);
 
-export async function deletePatientTest(id: number, patientId: number) {
-  try {
-    const user = await requirePatientUser();
+export const deletePatientTest = withEvlogServerAction(
+  "patient.test_delete",
+  patientErrors.SAVE_FAILED,
+  async (id: number, patientId: number) => {
+    const user = await requireAuth();
 
     await assertPatientAccess(patientId, user.id);
     const [deleted] = await db
@@ -370,12 +375,10 @@ export async function deletePatientTest(id: number, patientId: number) {
       )
       .returning({ id: patientTests.id });
     if (!deleted) {
-      throw new Error("Prueba no encontrada.");
+      return recordFailure(patientErrors.TEST_NOT_FOUND());
     }
 
     revalidatePath(`/dashboard/patients/${patientId}`);
-  } catch (error) {
-    console.error("Error deleting patient test:", error);
-    throw error;
+    return { ok: true as const };
   }
-}
+);

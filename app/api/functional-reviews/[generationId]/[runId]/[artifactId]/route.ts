@@ -4,10 +4,13 @@ import { reviewArtifactId } from "@/lib/ai/agents/reviewer/report";
 import { getAuthorizedReviewCheckpoint } from "@/lib/ai/agents/reviewer/repository";
 import { db } from "@/lib/db";
 import { exerciseFunctionalReviews } from "@/lib/db/schema";
+import { reviewErrors } from "@/lib/errors/catalog";
+import { useLogger as getRequestLogger } from "@/lib/logs/evlog";
+import { errorResponse, withAppRoute } from "@/lib/logs/request";
 
 const privateHeaders = { "Cache-Control": "private, no-store" };
 
-export async function GET(
+async function getArtifact(
   request: Request,
   {
     params,
@@ -24,15 +27,16 @@ export async function GET(
     !reviewArtifactId.safeParse(runId).success ||
     !reviewArtifactId.safeParse(artifactId).success
   ) {
-    return new Response(null, { headers: privateHeaders, status: 404 });
+    return errorResponse(reviewErrors.NOT_FOUND());
   }
   const checkpoint = await getAuthorizedReviewCheckpoint(
     generationId,
     request.headers
   );
   if (!checkpoint) {
-    return new Response(null, { headers: privateHeaders, status: 404 });
+    return errorResponse(reviewErrors.NOT_FOUND());
   }
+  getRequestLogger().set({ generationId: checkpoint.generationId });
   const run = await db.query.exerciseFunctionalReviews.findFirst({
     columns: { artifacts: true },
     where: and(
@@ -47,12 +51,12 @@ export async function GET(
   });
   const path = run?.artifacts?.[artifactId];
   if (!path) {
-    return new Response(null, { headers: privateHeaders, status: 404 });
+    return errorResponse(reviewErrors.NOT_FOUND());
   }
   try {
     const stream = await getReviewScreenshot(path);
     if (!stream) {
-      return new Response(null, { headers: privateHeaders, status: 404 });
+      return errorResponse(reviewErrors.NOT_FOUND());
     }
     return new Response(stream, {
       headers: {
@@ -63,6 +67,8 @@ export async function GET(
       },
     });
   } catch {
-    return new Response(null, { headers: privateHeaders, status: 503 });
+    return errorResponse(reviewErrors.ARTIFACT_UNAVAILABLE());
   }
 }
+
+export const GET = withAppRoute("review.artifact", getArtifact);

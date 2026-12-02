@@ -32,6 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { getErrorMessage } from "@/lib/errors/messages";
 import { createUserSchema } from "@/lib/schemas/auth";
 
 type CreateUserFormValues = z.infer<typeof createUserSchema>;
@@ -56,18 +57,16 @@ export default function AddUserButton() {
     try {
       const result = await createUser(values);
 
-      const { error } = result;
-      if (error) {
-        toast.error(`Error al crear usuario: ${error}`);
+      if (!result.ok) {
+        toast.error(getErrorMessage(result.error.code));
         return;
       }
 
       toast.success("Usuario creado exitosamente");
       createUserForm.reset();
       setOpen(false);
-    } catch (error) {
-      console.error("Error al crear usuario:", error);
-      toast.error("Error inesperado al crear usuario");
+    } catch {
+      toast.error(getErrorMessage("auth.ACCOUNT_CREATE_FAILED"));
     } finally {
       setIsLoading(false);
     }

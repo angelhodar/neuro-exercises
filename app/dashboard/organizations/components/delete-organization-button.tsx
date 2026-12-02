@@ -8,6 +8,7 @@ import { deleteOrganization } from "@/app/actions/organizations";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/hooks/use-confirm";
 import type { Organization } from "@/lib/db/schema";
+import { getErrorMessage } from "@/lib/errors/messages";
 
 interface DeleteOrganizationButtonProps {
   organization: Organization;
@@ -32,10 +33,13 @@ export default function DeleteOrganizationButton({
 
     setIsDeleting(true);
     try {
-      await deleteOrganization(organization.id);
+      const result = await deleteOrganization(organization.id);
+      if (!result.ok) {
+        toast.error(getErrorMessage(result.error.code));
+        return;
+      }
       router.refresh();
-    } catch (error) {
-      console.error("Error eliminando organización:", error);
+    } catch {
       toast.error("Error al eliminar la organización");
     } finally {
       setIsDeleting(false);

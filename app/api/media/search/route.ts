@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
-import { getMedias } from "@/app/actions/media";
+import { withAppRoute } from "@/lib/evlog";
+import { listMedia } from "@/lib/media/library";
 
-export async function GET(request: NextRequest) {
-  try {
+export const GET = withAppRoute(
+  "/api/media/search",
+  "media.search",
+  async (request, log) => {
     const { searchParams } = new URL(request.url);
 
     const query = searchParams.get("q");
@@ -13,17 +15,11 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ media: [], success: true });
     }
 
-    const media = await getMedias(query.trim(), limit);
+    const media = await listMedia(query.trim(), limit, 0, log);
 
     return NextResponse.json({
       media,
       success: true,
     });
-  } catch (error) {
-    console.error("Error searching media:", error);
-    return NextResponse.json(
-      { error: "Error al buscar medios" },
-      { status: 500 }
-    );
   }
-}
+);

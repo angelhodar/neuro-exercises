@@ -15,6 +15,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import type { PatientSession } from "@/lib/db/schema";
+import { getErrorMessage } from "@/lib/errors/messages";
 
 interface DeleteSessionButtonProps {
   patientId: number;
@@ -31,11 +32,14 @@ export default function DeleteSessionButton({
   const handleDelete = async () => {
     setIsLoading(true);
     try {
-      await deletePatientSession(session.id, patientId);
+      const result = await deletePatientSession(session.id, patientId);
+      if (!result.ok) {
+        toast.error(getErrorMessage(result.error.code));
+        return;
+      }
       toast.success("Sesión eliminada exitosamente");
       setOpen(false);
-    } catch (error) {
-      console.error("Error deleting session:", error);
+    } catch {
       toast.error("Error al eliminar la sesión");
     } finally {
       setIsLoading(false);

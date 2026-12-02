@@ -3,9 +3,9 @@
 import { desc, eq, inArray, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { accountAudit, auditPrivilegedAction } from "@/lib/auth/audit";
 import { auth } from "@/lib/auth/auth.server";
 import {
-  AuthError,
   getAuthSession,
   requireAdmin,
   requireAuth,
@@ -14,6 +14,8 @@ import type { AuthUser } from "@/lib/auth/require-auth";
 import { hasRole } from "@/lib/auth/roles";
 import { db } from "@/lib/db";
 import { member, users } from "@/lib/db/schema";
+import { authErrors } from "@/lib/errors/catalog";
+import { runServerAction } from "@/lib/evlog";
 import { createUserSchema } from "@/lib/schemas/auth";
 
 export async function getCurrentUser(): Promise<AuthUser | null> {
@@ -25,8 +27,8 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
     }
 
     return session.user;
-  } catch (error) {
-    console.error("Error getting current user:", error);
+  } catch {
+    console.error("Could not resolve the current user");
     return null;
   }
 }
@@ -82,25 +84,25 @@ interface CreateUserData {
 }
 
 export async function createUser(data: CreateUserData) {
-  try {
-    await requireAdmin();
-    const input = createUserSchema.parse(data);
-    const result = await auth.api.createUser({
-      body: input,
-      headers: await headers(),
-    });
-
-    // Revalidar la página de usuarios para mostrar el nuevo usuario
-    revalidatePath("/dashboard/users");
-
-    return { success: true, user: result.user };
-  } catch (error) {
-    console.error("Error creating user:", error);
-    return {
-      error:
-        error instanceof AuthError
-          ? error.message
-          : "No se pudo crear el usuario",
-    };
-  }
+  return await runServerAction(
+    "account.create",
+    authErrors.ACCOUNT_CREATE_FAILED,
+    async (log) =>
+      await auditPrivilegedAction(
+        log,
+        accountAudit.CREATE,
+        authErrors.ACCOUNT_CREATE_FAILED,
+        async (setTarget) => {
+          const requestHeaders = await headers();
+          await requireAdmin(requestHeaders, log);
+          const result = await auth.api.createUser({
+            body: createUserSchema.parse(data),
+            headers: requestHeaders,
+          });
+          setTarget(result.user.id);
+          revalidatePath("/dashboard/users");
+          return { ok: true as const, user: result.user, error: undefined };
+        }
+      )
+  );
 }

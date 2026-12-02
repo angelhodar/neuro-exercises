@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useConfirm } from "@/hooks/use-confirm";
 import type { Media } from "@/lib/db/schema";
+import { getErrorMessage } from "@/lib/errors/messages";
 
 interface MediaActionsDropdownProps extends React.HTMLAttributes<HTMLDivElement> {
   media: Media;
@@ -57,11 +58,14 @@ export function MediaActionsDropdown({
     }
     startTransition(async () => {
       try {
-        await deleteMedia(media);
+        const result = await deleteMedia(media);
+        if (!result.ok) {
+          toast.error(getErrorMessage(result.error.code));
+          return;
+        }
         router.refresh();
         toast.success("Archivo multimedia eliminado correctamente");
-      } catch (error) {
-        console.error(error);
+      } catch {
         toast.error("Error al eliminar el archivo multimedia");
       }
     });

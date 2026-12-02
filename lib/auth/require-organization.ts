@@ -1,11 +1,15 @@
 import { and, eq } from "drizzle-orm";
+import type { RequestLogger } from "evlog";
 import { AuthError, requireAuth } from "@/lib/auth/require-auth";
 import { hasRole } from "@/lib/auth/roles";
 import { db } from "@/lib/db";
 import { member } from "@/lib/db/schema";
 
-export async function requireOrganizationMember(organizationId: string) {
-  const user = await requireAuth();
+export async function requireOrganizationMember(
+  organizationId: string,
+  log?: RequestLogger
+) {
+  const user = await requireAuth(undefined, log);
   const membership = await db.query.member.findFirst({
     where: and(
       eq(member.organizationId, organizationId),
@@ -13,20 +17,20 @@ export async function requireOrganizationMember(organizationId: string) {
     ),
   });
   if (!membership) {
-    throw new AuthError("No tienes acceso a esta organización.", 403);
+    throw new AuthError("Organization membership required", 403);
   }
   return membership;
 }
 
-export async function requireOrganizationManager(organizationId: string) {
-  const membership = await requireOrganizationMember(organizationId);
+export async function requireOrganizationManager(
+  organizationId: string,
+  log?: RequestLogger
+) {
+  const membership = await requireOrganizationMember(organizationId, log);
   if (
     !(hasRole(membership.role, "owner") || hasRole(membership.role, "admin"))
   ) {
-    throw new AuthError(
-      "No tienes permisos para gestionar la organización.",
-      403
-    );
+    throw new AuthError("Organization manager role required", 403);
   }
   return membership;
 }

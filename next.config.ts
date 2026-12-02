@@ -17,6 +17,12 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  logging: {
+    incomingRequests: {
+      // Next's dev access log uses the raw URL, including share tokens and queries.
+      ignore: [/^\/s(?:\/|$)/u, /\?/u],
+    },
+  },
   // The review route copies this source file into the Node 26 browser sandbox.
   outputFileTracingIncludes: {
     "/api/functional-reviews/*": [

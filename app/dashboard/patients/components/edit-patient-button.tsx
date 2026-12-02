@@ -27,6 +27,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { Patient } from "@/lib/db/schema";
+import { getErrorMessage } from "@/lib/errors/messages";
 
 const editPatientSchema = z.object({
   dateOfBirth: z.string().optional(),
@@ -72,7 +73,7 @@ export default function EditPatientButton({ patient }: EditPatientButtonProps) {
   const onSubmit = async (data: EditPatientFormValues) => {
     setIsLoading(true);
     try {
-      await updatePatient(patient.id, {
+      const result = await updatePatient(patient.id, {
         dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
         diagnosis: data.diagnosis || null,
         email: data.email || null,
@@ -81,10 +82,13 @@ export default function EditPatientButton({ patient }: EditPatientButtonProps) {
         notes: data.notes || null,
         phone: data.phone || null,
       });
+      if (!result.ok) {
+        toast.error(getErrorMessage(result.error.code));
+        return;
+      }
       toast.success("Paciente actualizado exitosamente");
       setOpen(false);
-    } catch (error) {
-      console.error("Error updating patient:", error);
+    } catch {
       toast.error("Error al actualizar el paciente");
     } finally {
       setIsLoading(false);

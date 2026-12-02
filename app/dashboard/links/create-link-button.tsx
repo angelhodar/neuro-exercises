@@ -31,6 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { getErrorMessage } from "@/lib/errors/messages";
 
 const createLinkSchema = z.object({
   targetUserId: z.string().min(1, "Selecciona un usuario"),
@@ -67,15 +68,18 @@ export default function CreateLinkButton({
   const onSubmit = async (values: CreateLinkSchema) => {
     setError(null);
     try {
-      await createExerciseLink({
+      const result = await createExerciseLink({
         targetUserId: values.targetUserId,
         templateId: Number(values.templateId),
       });
+      if (!result.ok) {
+        setError(getErrorMessage(result.error.code));
+        return;
+      }
       toast.success("Enlace creado exitosamente!");
       void setOpen(false);
       form.reset();
-    } catch (error_) {
-      console.error(error_);
+    } catch {
       setError("Error al crear el enlace");
     }
   };

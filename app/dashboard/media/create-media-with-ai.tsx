@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/message-scroller";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Media } from "@/lib/db/schema";
+import { getErrorMessage } from "@/lib/errors/messages";
 import { createBlobUrl } from "@/lib/utils";
 
 interface ChatMessage {
@@ -170,6 +171,9 @@ export default function CreateMediaWithAI({
         sourceBase64 ?? undefined
       );
 
+      if (!result.ok) {
+        throw new Error(result.error.code);
+      }
       setLatestImage(result.imageBase64);
       setMessages((prev) => [
         ...prev,
@@ -184,7 +188,10 @@ export default function CreateMediaWithAI({
       setMessages((prev) => [
         ...prev,
         {
-          content: `Error: ${error instanceof Error ? error.message : "Error generando la imagen"}`,
+          content: getErrorMessage(
+            error instanceof Error ? error.message : undefined,
+            "media.OPERATION_FAILED"
+          ),
           id: crypto.randomUUID(),
           role: "assistant",
         },
@@ -203,7 +210,11 @@ export default function CreateMediaWithAI({
 
     setIsCommitting(true);
     try {
-      await commitGeneratedImage(image, prompt, sourceMedia?.id);
+      const result = await commitGeneratedImage(image, prompt, sourceMedia?.id);
+      if (!result.ok) {
+        toast.error(getErrorMessage(result.error.code));
+        return;
+      }
       toast.success("Imagen guardada correctamente");
       reset();
       setOpen(false);

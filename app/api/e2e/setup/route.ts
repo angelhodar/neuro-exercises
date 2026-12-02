@@ -1,23 +1,26 @@
 import { authorizeE2E, e2eResponse } from "@/lib/e2e/access";
 import { e2eRunSchema } from "@/lib/e2e/fixtures";
+import { commonErrors, fixtureErrors } from "@/lib/errors/catalog";
+import { errorResponse, withAppRoute } from "@/lib/evlog";
 
-export async function POST(request: Request) {
-  const access = authorizeE2E(request);
-  if (access instanceof Response) {
-    return access;
-  }
-  let runId: string;
-  try {
-    ({ runId } = e2eRunSchema.parse(await request.json()));
-  } catch {
-    return e2eResponse({ error: "Invalid test run" }, 400);
-  }
-  try {
-    const { setupE2ERun } = await import("@/lib/e2e/repository");
-    return e2eResponse(
-      await setupE2ERun(runId, access.namespace, access.token)
+export const POST = withAppRoute(
+  "/api/e2e/setup",
+  "fixtures.setup",
+  async (request, log) => {
+    const access = authorizeE2E(request);
+    const input = e2eRunSchema.safeParse(
+      await request.json().catch(() => null)
     );
-  } catch {
-    return e2eResponse({ error: "Could not prepare test fixtures" }, 409);
+    if (!input.success) {
+      return errorResponse(log, commonErrors.INVALID_INPUT());
+    }
+    try {
+      const { setupE2ERun } = await import("@/lib/e2e/repository");
+      return e2eResponse(
+        await setupE2ERun(input.data.runId, access.namespace, access.token)
+      );
+    } catch {
+      return errorResponse(log, fixtureErrors.SETUP_FAILED());
+    }
   }
-}
+);

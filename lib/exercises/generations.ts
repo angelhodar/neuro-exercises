@@ -39,8 +39,7 @@ export async function getExerciseGenerations(
     });
 
     return generations;
-  } catch (error) {
-    console.error("Error getting exercise generations:", error);
+  } catch {
     return [];
   }
 }
@@ -64,8 +63,7 @@ export async function createExerciseGeneration(data: {
       .returning();
 
     return generation;
-  } catch (error) {
-    console.error("Error creating exercise generation:", error);
+  } catch {
     return null;
   }
 }
@@ -93,8 +91,7 @@ export async function updateExerciseGeneration(
       .returning();
 
     return generation;
-  } catch (error) {
-    console.error("Error updating exercise generation:", error);
+  } catch {
     return null;
   }
 }
@@ -114,8 +111,7 @@ export async function getLastCompletedGeneration(
     });
 
     return generation || null;
-  } catch (error) {
-    console.error("Error getting last completed generation:", error);
+  } catch {
     return null;
   }
 }
@@ -134,8 +130,7 @@ export async function getGenerationById(
     await authorizeExercise(generation.exerciseId);
 
     return generation;
-  } catch (error) {
-    console.error("Error getting generation by id:", error);
+  } catch {
     return null;
   }
 }

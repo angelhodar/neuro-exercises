@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form";
 import type { PatientSession } from "@/lib/db/schema";
+import { getErrorMessage } from "@/lib/errors/messages";
 
 export default function EditSessionButton({
   session,
@@ -46,11 +47,18 @@ export default function EditSessionButton({
   const onSubmit = async (data: SessionFormValues) => {
     setIsLoading(true);
     try {
-      await updatePatientSession(session.id, patientId, sessionFormInput(data));
+      const result = await updatePatientSession(
+        session.id,
+        patientId,
+        sessionFormInput(data)
+      );
+      if (!result.ok) {
+        toast.error(getErrorMessage(result.error.code));
+        return;
+      }
       toast.success("Sesión actualizada exitosamente");
       setOpen(false);
-    } catch (error) {
-      console.error("Error updating session:", error);
+    } catch {
       toast.error("Error al actualizar la sesión");
     } finally {
       setIsLoading(false);

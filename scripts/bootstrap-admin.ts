@@ -1,11 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
-import { DrizzleQueryError, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import type { RequestLogger } from "evlog";
 import { z } from "zod";
 import { config } from "@/lib/config";
 import { accounts, users } from "@/lib/db/schema";
+import { runOperatorCommand } from "@/lib/operator-log";
 
-async function main() {
+async function main(log: RequestLogger) {
+  log.set({ stage: "configuration" });
   const parsed = z
     .object({
       email: z.email().trim().toLowerCase(),
@@ -19,13 +22,15 @@ async function main() {
     });
 
   if (!parsed.success) {
-    throw new Error(
+    console.error(
       "Set BOOTSTRAP_ADMIN_EMAIL, BOOTSTRAP_ADMIN_NAME, and BOOTSTRAP_ADMIN_PASSWORD (12-128 characters)"
     );
+    throw new Error("Bootstrap configuration missing");
   }
 
   const { email, name, password } = parsed.data;
   const { db } = await import("@/lib/db");
+  log.set({ stage: "provision" });
 
   try {
     const created = await db.transaction(
@@ -37,6 +42,10 @@ async function main() {
           .limit(1);
         if (existing) {
           if (!existing.role?.split(",").includes("admin")) {
+            log.set({ reason: "existing_non_admin" });
+            console.error(
+              "Email already exists; refusing to change its role or password"
+            );
             throw new Error(
               "Email already exists; refusing to change its role or password"
             );
@@ -50,6 +59,10 @@ async function main() {
           .where(sql`'admin' = ANY(string_to_array(${users.role}, ','))`)
           .limit(1);
         if (admin) {
+          log.set({ reason: "initial_admin_exists" });
+          console.error(
+            "An administrator already exists; use the admin dashboard to create users"
+          );
           throw new Error(
             "An administrator already exists; use the admin dashboard to create users"
           );
@@ -68,6 +81,7 @@ async function main() {
       },
       { isolationLevel: "serializable" }
     );
+    log.set({ outcome: created ? "completed" : "unchanged" });
     console.log(
       created
         ? "Initial administrator created"
@@ -78,12 +92,4 @@ async function main() {
   }
 }
 
-main().catch((error: unknown) => {
-  // Drizzle query errors include parameters such as password hashes.
-  console.error(
-    error instanceof Error && !(error instanceof DrizzleQueryError)
-      ? error.message
-      : "Admin bootstrap failed"
-  );
-  process.exitCode = 1;
-});
+void runOperatorCommand("account.bootstrap_admin", main);

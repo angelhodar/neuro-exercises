@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { PatientTest } from "@/lib/db/schema";
+import { getErrorMessage } from "@/lib/errors/messages";
 
 const editTestSchema = z.object({
   date: z.string().min(1, "La fecha es obligatoria"),
@@ -75,17 +76,20 @@ export default function EditTestButton({
   const onSubmit = async (data: EditTestFormValues) => {
     setIsLoading(true);
     try {
-      await updatePatientTest(test.id, patientId, {
+      const result = await updatePatientTest(test.id, patientId, {
         date: new Date(data.date),
         evaluatedProcess: data.evaluatedProcess,
         observations: data.observations || null,
         score: data.score || null,
         testName: data.testName || null,
       });
+      if (!result.ok) {
+        toast.error(getErrorMessage(result.error.code));
+        return;
+      }
       toast.success("Test actualizado exitosamente");
       setOpen(false);
-    } catch (error) {
-      console.error("Error updating test:", error);
+    } catch {
       toast.error("Error al actualizar el test");
     } finally {
       setIsLoading(false);

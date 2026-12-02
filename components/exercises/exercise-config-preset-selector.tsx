@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import type { ExerciseConfigPreset } from "@/lib/db/schema";
+import { getErrorMessage } from "@/lib/errors/messages";
 
 const TRAILING_DOT = /\.$/;
 
@@ -80,20 +81,21 @@ export function ExerciseConfigPresetSelector({
 
     startTransition(async () => {
       try {
-        const preset = await createExercisePreset({
+        const result = await createExercisePreset({
           config: currentValues,
           exerciseId,
           name,
         });
-        if (preset) {
-          setPresets((prev) => [...prev, preset]);
-          setSelectedPreset(preset);
+        if (!result.ok) {
+          toast.error(getErrorMessage(result.error.code));
+          return;
         }
+        setPresets((prev) => [...prev, result.data]);
+        setSelectedPreset(result.data);
         setPresetName("");
         setDialogOpen(false);
         toast.success("Preset guardado");
-      } catch (error) {
-        console.error("Error saving preset:", error);
+      } catch {
         toast.error("Error al guardar el preset");
       }
     });
@@ -108,12 +110,15 @@ export function ExerciseConfigPresetSelector({
 
     startTransition(async () => {
       try {
-        await deleteExercisePreset(presetId);
+        const result = await deleteExercisePreset(presetId);
+        if (!result.ok) {
+          toast.error(getErrorMessage(result.error.code));
+          return;
+        }
         setPresets((prev) => prev.filter((p) => p.id !== presetId));
         setSelectedPreset(null);
         toast.success("Preset eliminado");
-      } catch (error) {
-        console.error("Error deleting preset:", error);
+      } catch {
         toast.error("Error al eliminar el preset");
       }
     });

@@ -28,6 +28,10 @@ function request(runId: string, body?: unknown) {
   });
 }
 
+function authorizeFixture() {
+  return authorizeE2E(request(randomUUID()));
+}
+
 before(async () => {
   process.env.DATABASE_URL = "postgresql://audit:audit@localhost:5432/audit";
   process.env.E2E_TOKEN = token;
@@ -71,14 +75,15 @@ test("fixture endpoints are disabled by default and in production, including wit
     { DATABASE_URL: undefined },
   ]) {
     configModule.config = { ...previewConfig, ...overrides };
-    const denied = authorizeE2E(request(randomUUID()));
-    assert.ok(denied instanceof Response);
-    assert.equal(denied.status, 404);
+    assert.throws(authorizeFixture, {
+      code: "fixture.NOT_AVAILABLE",
+      status: 404,
+    });
   }
   configModule.config = previewConfig;
   t.mock.property(process, "env", { ...process.env, NODE_ENV: "production" });
-  assert.ok(
-    !(authorizeE2E(request(randomUUID())) instanceof Response),
+  assert.doesNotThrow(
+    authorizeFixture,
     "a deployed preview uses production-mode Next.js"
   );
 });

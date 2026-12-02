@@ -1,6 +1,7 @@
 import "server-only";
 
 import { and, desc, eq, isNotNull, lt } from "drizzle-orm";
+import type { RequestLogger } from "evlog";
 import type { ReviewRunView } from "@/lib/ai/agents/reviewer/report";
 import { canEditExercise } from "@/lib/auth/can-edit-exercise";
 import { getAuthSession } from "@/lib/auth/require-auth";
@@ -16,13 +17,14 @@ const STALE_REVIEW_MS = 300_000;
 
 export async function getAuthorizedReviewCheckpoint(
   generationId: string,
-  headers: Headers
+  headers: Headers,
+  log: RequestLogger
 ) {
   const id = Number(generationId);
   if (!(Number.isSafeInteger(id) && id > 0 && id <= 2_147_483_647)) {
     return null;
   }
-  const session = await getAuthSession(headers);
+  const session = await getAuthSession(headers, log);
   if (!session) {
     return null;
   }

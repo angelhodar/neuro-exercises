@@ -25,8 +25,8 @@ export async function getLatestSnapshot(): Promise<SnapshotInfo | null> {
     }
 
     return null;
-  } catch (error) {
-    console.error("Error getting latest snapshot:", error);
+  } catch {
+    console.error("Could not list exercise snapshots");
     return null;
   }
 }

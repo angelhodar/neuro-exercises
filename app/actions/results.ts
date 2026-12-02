@@ -44,8 +44,8 @@ export async function getResultsById(resultId: number) {
       results: result.results,
       startedAt: result.startedAt,
     };
-  } catch (error) {
-    console.error("Error fetching result by ID:", error);
+  } catch {
+    console.error("Could not load exercise results");
     return null;
   }
 }

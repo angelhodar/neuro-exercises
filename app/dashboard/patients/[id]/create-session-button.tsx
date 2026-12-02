@@ -22,6 +22,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form";
+import { getErrorMessage } from "@/lib/errors/messages";
 
 export default function CreateSessionButton({
   patientId,
@@ -43,12 +44,18 @@ export default function CreateSessionButton({
   const onSubmit = async (data: SessionFormValues) => {
     setIsLoading(true);
     try {
-      await createPatientSession({ ...sessionFormInput(data), patientId });
+      const result = await createPatientSession({
+        ...sessionFormInput(data),
+        patientId,
+      });
+      if (!result.ok) {
+        toast.error(getErrorMessage(result.error.code));
+        return;
+      }
       toast.success("Sesión creada exitosamente");
       form.reset();
       setOpen(false);
-    } catch (error) {
-      console.error("Error creating session:", error);
+    } catch {
       toast.error("Error al crear la sesión");
     } finally {
       setIsLoading(false);

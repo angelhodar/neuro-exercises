@@ -36,28 +36,23 @@ export async function searchImages(
   query: string,
   numResults = 10
 ): Promise<SearchResponse> {
-  try {
-    const response = await fetch("https://google.serper.dev/images", {
-      body: JSON.stringify({
-        gl: "es",
-        hl: "es",
-        num: numResults,
-        q: query,
-      }),
-      headers: {
-        "Content-Type": "application/json",
-        "X-API-KEY": config.SERPER_API_KEY ?? "",
-      },
-      method: "POST",
-    });
+  const response = await fetch("https://google.serper.dev/images", {
+    body: JSON.stringify({
+      gl: "es",
+      hl: "es",
+      num: numResults,
+      q: query,
+    }),
+    headers: {
+      "Content-Type": "application/json",
+      "X-API-KEY": config.SERPER_API_KEY ?? "",
+    },
+    method: "POST",
+  });
 
-    if (!response.ok) {
-      throw new Error("Failed to search images");
-    }
-
-    return searchResponseSchema.parse(await response.json());
-  } catch (error) {
-    console.error("Error searching images:", error);
-    throw new Error("Error searching images", { cause: error });
+  if (!response.ok) {
+    throw new Error("Failed to search images");
   }
+
+  return searchResponseSchema.parse(await response.json());
 }

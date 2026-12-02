@@ -1,14 +1,18 @@
 import { and, eq } from "drizzle-orm";
+import type { RequestLogger } from "evlog";
 import { getReviewScreenshot } from "@/lib/ai/agents/reviewer/evidence";
 import { reviewArtifactId } from "@/lib/ai/agents/reviewer/report";
 import { getAuthorizedReviewCheckpoint } from "@/lib/ai/agents/reviewer/repository";
 import { db } from "@/lib/db";
 import { exerciseFunctionalReviews } from "@/lib/db/schema";
+import { reviewErrors } from "@/lib/errors/catalog";
+import { errorResponse, withAppRoute } from "@/lib/evlog";
 
 const privateHeaders = { "Cache-Control": "private, no-store" };
 
-export async function GET(
+async function getArtifact(
   request: Request,
+  log: RequestLogger,
   {
     params,
   }: {
@@ -24,15 +28,17 @@ export async function GET(
     !reviewArtifactId.safeParse(runId).success ||
     !reviewArtifactId.safeParse(artifactId).success
   ) {
-    return new Response(null, { headers: privateHeaders, status: 404 });
+    return errorResponse(log, reviewErrors.NOT_FOUND());
   }
   const checkpoint = await getAuthorizedReviewCheckpoint(
     generationId,
-    request.headers
+    request.headers,
+    log
   );
   if (!checkpoint) {
-    return new Response(null, { headers: privateHeaders, status: 404 });
+    return errorResponse(log, reviewErrors.NOT_FOUND());
   }
+  log.set({ generationId: checkpoint.generationId });
   const run = await db.query.exerciseFunctionalReviews.findFirst({
     columns: { artifacts: true },
     where: and(
@@ -47,12 +53,12 @@ export async function GET(
   });
   const path = run?.artifacts?.[artifactId];
   if (!path) {
-    return new Response(null, { headers: privateHeaders, status: 404 });
+    return errorResponse(log, reviewErrors.NOT_FOUND());
   }
   try {
     const stream = await getReviewScreenshot(path);
     if (!stream) {
-      return new Response(null, { headers: privateHeaders, status: 404 });
+      return errorResponse(log, reviewErrors.NOT_FOUND());
     }
     return new Response(stream, {
       headers: {
@@ -63,6 +69,12 @@ export async function GET(
       },
     });
   } catch {
-    return new Response(null, { headers: privateHeaders, status: 503 });
+    return errorResponse(log, reviewErrors.ARTIFACT_UNAVAILABLE());
   }
 }
+
+export const GET = withAppRoute(
+  "/api/functional-reviews/[generationId]/[runId]/[artifactId]",
+  "review.artifact",
+  getArtifact
+);

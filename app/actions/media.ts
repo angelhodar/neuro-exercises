@@ -2,22 +2,17 @@
 
 import { Buffer } from "node:buffer";
 import { generateImage, generateText, Output } from "ai";
-import {
-  arrayOverlaps,
-  cosineDistance,
-  desc,
-  eq,
-  getTableColumns,
-  gt,
-  sql,
-} from "drizzle-orm";
+import { arrayOverlaps, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { generateEmbedding, generateQueryEmbedding } from "@/lib/ai/embedding";
+import { generateEmbedding } from "@/lib/ai/embedding";
 import { requireAuth } from "@/lib/auth/require-auth";
 import { config } from "@/lib/config";
 import { db } from "@/lib/db";
 import { medias } from "@/lib/db/schema";
 import type { Media } from "@/lib/db/schema";
+import { mediaErrors } from "@/lib/errors/catalog";
+import { runServerAction } from "@/lib/evlog";
+import { listMedia } from "@/lib/media/library";
 import { optimizeImage } from "@/lib/media/optimize";
 import { searchImages as searchWebImages } from "@/lib/media/search";
 import type { DownloadableImage } from "@/lib/media/search";
@@ -111,22 +106,14 @@ async function uploadAndInsertMedia(
 }
 
 export async function getMedias(searchTerm?: string, limit = 20, offset = 0) {
-  const columns = getTableColumns(medias);
-  const trimmed = searchTerm?.trim();
-
-  const queryEmbedding = trimmed ? await generateQueryEmbedding(trimmed) : null;
-
-  const similarity = queryEmbedding
-    ? sql<number>`1 - (${cosineDistance(medias.embedding, queryEmbedding)})`
-    : null;
-
-  return await db
-    .select({ ...columns, ...(similarity ? { similarity } : {}) })
-    .from(medias)
-    .where(similarity ? gt(similarity, 0.3) : undefined)
-    .orderBy(similarity ? desc(similarity) : desc(medias.createdAt))
-    .limit(limit)
-    .offset(offset);
+  return await runServerAction(
+    "media.list",
+    mediaErrors.SEARCH_FAILED,
+    async (log) => ({
+      data: await listMedia(searchTerm, limit, offset, log),
+      ok: true as const,
+    })
+  );
 }
 
 export async function getMediasByTags(tags: string[]): Promise<Media[]> {
@@ -140,122 +127,180 @@ export async function getMediasByTags(tags: string[]): Promise<Media[]> {
 }
 
 export async function generateDerivedMedia(media: Media, prompt: string) {
-  const user = await requireAuth();
+  return await runServerAction(
+    "media.derive",
+    mediaErrors.OPERATION_FAILED,
+    async (log) => {
+      const user = await requireAuth(undefined, log);
 
-  const sourceImage = await fetch(createBlobUrl(media.blobKey))
-    .then((r) => r.arrayBuffer())
-    .then((b) => Buffer.from(b));
+      const sourceImage = await fetch(createBlobUrl(media.blobKey))
+        .then((r) => r.arrayBuffer())
+        .then((b) => Buffer.from(b));
 
-  const optimized = await generateOptimizedImage(prompt, sourceImage);
-  await uploadAndInsertMedia(optimized, prompt, user.id, media.id);
+      const optimized = await generateOptimizedImage(prompt, sourceImage);
+      await uploadAndInsertMedia(optimized, prompt, user.id, media.id);
 
-  revalidatePath("/dashboard/media");
+      revalidatePath("/dashboard/media");
+      return { ok: true as const };
+    }
+  );
 }
 
 export async function generateMediaFromPrompt(prompt: string) {
-  const user = await requireAuth();
-  const optimized = await generateOptimizedImage(prompt);
-  await uploadAndInsertMedia(optimized, prompt, user.id);
-  revalidatePath("/dashboard/media");
+  return await runServerAction(
+    "media.generate",
+    mediaErrors.OPERATION_FAILED,
+    async (log) => {
+      const user = await requireAuth(undefined, log);
+      const optimized = await generateOptimizedImage(prompt);
+      await uploadAndInsertMedia(optimized, prompt, user.id);
+      revalidatePath("/dashboard/media");
+      return { ok: true as const };
+    }
+  );
 }
 
 export async function uploadManualMedia(data: CreateManualMediaSchema) {
-  const user = await requireAuth();
-  const { fileKey, ...rest } = data;
+  return await runServerAction(
+    "media.create",
+    mediaErrors.OPERATION_FAILED,
+    async (log) => {
+      const user = await requireAuth(undefined, log);
+      const { fileKey, ...rest } = data;
 
-  const embedding = rest.description
-    ? await generateEmbedding(rest.description)
-    : undefined;
+      const embedding = rest.description
+        ? await generateEmbedding(rest.description)
+        : undefined;
 
-  await db.insert(medias).values({
-    ...rest,
-    authorId: user.id,
-    blobKey: fileKey,
-    embedding,
-    tags: rest.tags.map((tag) => tag.toLowerCase()),
-  });
+      await db.insert(medias).values({
+        ...rest,
+        authorId: user.id,
+        blobKey: fileKey,
+        embedding,
+        tags: rest.tags.map((tag) => tag.toLowerCase()),
+      });
 
-  revalidatePath("/dashboard/medias");
+      revalidatePath("/dashboard/medias");
+      return { ok: true as const };
+    }
+  );
 }
 
 export async function deleteMedia(media: Media) {
-  const blobKeys = [media.blobKey, media.thumbnailKey].flatMap((key) =>
-    key ? [key] : []
+  return await runServerAction(
+    "media.delete",
+    mediaErrors.OPERATION_FAILED,
+    async () => {
+      const blobKeys = [media.blobKey, media.thumbnailKey].flatMap((key) =>
+        key ? [key] : []
+      );
+
+      await db.delete(medias).where(eq(medias.id, media.id));
+      await deleteBlobs(blobKeys);
+
+      revalidatePath("/dashboard/medias");
+      return { ok: true as const };
+    }
   );
-
-  await db.delete(medias).where(eq(medias.id, media.id));
-  await deleteBlobs(blobKeys);
-
-  revalidatePath("/dashboard/medias");
 }
 
 export async function searchImages(query: string, numResults?: number) {
-  return await searchWebImages(query, numResults);
+  return await runServerAction(
+    "media.web_search",
+    mediaErrors.SEARCH_FAILED,
+    async () => ({
+      data: await searchWebImages(query, numResults),
+      ok: true as const,
+    })
+  );
 }
 
 export async function transferImagesToLibrary(images: DownloadableImage[]) {
-  const user = await requireAuth();
+  return await runServerAction(
+    "media.transfer",
+    mediaErrors.OPERATION_FAILED,
+    async (log) => {
+      const user = await requireAuth(undefined, log);
 
-  const results = await Promise.all(
-    images.map(async (image) => {
-      try {
-        const [metadata, imageBuffer] = await Promise.all([
-          generateImageMetadata(image.imageUrl),
-          downloadFromUrl(image.imageUrl).then((arrayBuffer) =>
-            optimizeImage(Buffer.from(arrayBuffer))
-          ),
-        ]);
+      const results = await Promise.all(
+        images.map(async (image) => {
+          try {
+            const [metadata, imageBuffer] = await Promise.all([
+              generateImageMetadata(image.imageUrl),
+              downloadFromUrl(image.imageUrl).then((arrayBuffer) =>
+                optimizeImage(Buffer.from(arrayBuffer))
+              ),
+            ]);
 
-        const fileName = `library/${crypto.randomUUID()}.webp`;
-        const blob = await uploadBlob(fileName, imageBuffer);
+            const fileName = `library/${crypto.randomUUID()}.webp`;
+            const blob = await uploadBlob(fileName, imageBuffer);
 
-        const embedding = metadata.description
-          ? await generateEmbedding(metadata.description)
-          : undefined;
+            const embedding = metadata.description
+              ? await generateEmbedding(metadata.description)
+              : undefined;
 
-        await db.insert(medias).values({
-          authorId: user.id,
-          blobKey: blob.pathname,
-          description: metadata.description,
-          embedding,
-          metadata: { originalImageUrl: image.imageUrl },
-          mimeType: "image/webp",
-          name:
-            metadata.name.charAt(0).toUpperCase() +
-            metadata.name.slice(1).toLowerCase(),
-          tags: metadata.tags.map((tag) => tag.toLowerCase()),
+            await db.insert(medias).values({
+              authorId: user.id,
+              blobKey: blob.pathname,
+              description: metadata.description,
+              embedding,
+              metadata: { originalImageUrl: image.imageUrl },
+              mimeType: "image/webp",
+              name:
+                metadata.name.charAt(0).toUpperCase() +
+                metadata.name.slice(1).toLowerCase(),
+              tags: metadata.tags.map((tag) => tag.toLowerCase()),
+            });
+
+            return { name: metadata.name, success: true, url: blob.url };
+          } catch {
+            return {
+              code: mediaErrors.OPERATION_FAILED.code,
+              name: image.title,
+              success: false,
+            };
+          }
+        })
+      );
+
+      const failureCount = results.filter((result) => !result.success).length;
+      log.set({ failureCount, imageCount: results.length });
+      if (failureCount > 0) {
+        log.set({
+          errorCode: mediaErrors.OPERATION_FAILED.code,
+          outcome: failureCount === results.length ? "failed" : "partial",
         });
-
-        return { name: metadata.name, success: true, url: blob.url };
-      } catch (error) {
-        console.error(`Error processing image ${image.title}:`, error);
-        return {
-          error: error instanceof Error ? error.message : "Unknown error",
-          name: image.title,
-          success: false,
-        };
       }
-    })
+      revalidatePath("/dashboard/media");
+      return { data: results, ok: true as const };
+    }
   );
-
-  revalidatePath("/dashboard/media");
-  return results;
 }
 
 export async function generateImagePreview(
   prompt: string,
   sourceImageBase64?: string
 ) {
-  await requireAuth();
+  return await runServerAction(
+    "media.preview",
+    mediaErrors.OPERATION_FAILED,
+    async (log) => {
+      await requireAuth(undefined, log);
 
-  const sourceBuffer = sourceImageBase64
-    ? Buffer.from(sourceImageBase64.replace(BASE64_PREFIX_REGEX, ""), "base64")
-    : undefined;
+      const sourceBuffer = sourceImageBase64
+        ? Buffer.from(
+            sourceImageBase64.replace(BASE64_PREFIX_REGEX, ""),
+            "base64"
+          )
+        : undefined;
 
-  const optimized = await generateOptimizedImage(prompt, sourceBuffer);
-  return {
-    imageBase64: `data:image/webp;base64,${optimized.toString("base64")}`,
-  };
+      const optimized = await generateOptimizedImage(prompt, sourceBuffer);
+      return {
+        imageBase64: `data:image/webp;base64,${optimized.toString("base64")}`,
+        ok: true as const,
+      };
+    }
+  );
 }
 
 export async function commitGeneratedImage(
@@ -263,13 +308,20 @@ export async function commitGeneratedImage(
   prompt: string,
   derivedFrom?: number
 ) {
-  const user = await requireAuth();
+  return await runServerAction(
+    "media.commit",
+    mediaErrors.OPERATION_FAILED,
+    async (log) => {
+      const user = await requireAuth(undefined, log);
 
-  const buffer = Buffer.from(
-    imageBase64.replace(BASE64_PREFIX_REGEX, ""),
-    "base64"
+      const buffer = Buffer.from(
+        imageBase64.replace(BASE64_PREFIX_REGEX, ""),
+        "base64"
+      );
+
+      await uploadAndInsertMedia(buffer, prompt, user.id, derivedFrom);
+      revalidatePath("/dashboard/media");
+      return { ok: true as const };
+    }
   );
-
-  await uploadAndInsertMedia(buffer, prompt, user.id, derivedFrom);
-  revalidatePath("/dashboard/media");
 }

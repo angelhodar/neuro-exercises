@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { deleteExerciseLink } from "@/app/actions/links";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/hooks/use-confirm";
+import { getErrorMessage } from "@/lib/errors/messages";
 
 interface DeleteLinkButtonProps {
   linkId: number;
@@ -28,12 +29,15 @@ export function DeleteLinkButton({ linkId }: DeleteLinkButtonProps) {
 
     try {
       setIsDeleting(true);
-      await deleteExerciseLink(linkId);
+      const result = await deleteExerciseLink(linkId);
+      if (!result.ok) {
+        toast.error(getErrorMessage(result.error.code));
+        return;
+      }
       toast.success("Enlace eliminado exitosamente");
       // Recargar la página para mostrar los cambios
       window.location.reload();
-    } catch (error) {
-      console.error("Error:", error);
+    } catch {
       toast.error("Error al eliminar el enlace");
     } finally {
       setIsDeleting(false);

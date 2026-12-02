@@ -3,7 +3,7 @@
 import { and, desc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/app/actions/users";
-import { getAuthSession } from "@/lib/auth/require-auth";
+import { getAuthSession, requireAuth } from "@/lib/auth/require-auth";
 import { db } from "@/lib/db";
 import {
   patientInsertSchema,
@@ -63,22 +63,13 @@ const testEditSchema = patientTestUpdateSchema.omit({
   updatedAt: true,
 });
 
-async function requirePatientUser() {
-  // Preserve the existing mutation error and getCurrentUser's session handling.
-  const user = await getCurrentUser();
-  if (!user) {
-    throw new Error("Unauthorized");
-  }
-  return user;
-}
-
 async function assertPatientAccess(patientId: number, userId: string) {
   const patient = await db.query.patients.findFirst({
     columns: { id: true },
     where: and(eq(patients.id, patientId), eq(patients.creatorId, userId)),
   });
   if (!patient) {
-    throw new Error("Paciente no encontrado.");
+    throw patientErrors.NOT_FOUND();
   }
 }
 
@@ -99,7 +90,7 @@ async function assertSessionAccess(
     ),
   });
   if (!session) {
-    throw new Error("Sesión no encontrada.");
+    throw patientErrors.SESSION_NOT_FOUND();
   }
 }
 
@@ -116,8 +107,8 @@ export async function getPatients() {
       orderBy: desc(patients.createdAt),
       where: eq(patients.creatorId, user.id),
     });
-  } catch (error) {
-    console.error("Error getting patients:", error);
+  } catch {
+    console.error("Patient list unavailable");
     return [];
   }
 }
@@ -140,8 +131,8 @@ export async function getPatientById(id: number) {
         },
       },
     });
-  } catch (error) {
-    console.error("Error getting patient by id:", error);
+  } catch {
+    console.error("Patient record unavailable");
     return null;
   }
 }
@@ -183,35 +174,48 @@ export async function updatePatient(
     Omit<NewPatient, "id" | "creatorId" | "createdAt" | "updatedAt">
   >
 ) {
-  const user = await requirePatientUser();
+  return await runServerAction(
+    "patient.update",
+    patientErrors.SAVE_FAILED,
+    async (log) => {
+      const user = await requireAuth(undefined, log);
 
-  const [updated] = await db
-    .update(patients)
-    .set(patientEditSchema.parse(data))
-    .where(and(eq(patients.id, id), eq(patients.creatorId, user.id)))
-    .returning();
+      const [updated] = await db
+        .update(patients)
+        .set(patientEditSchema.parse(data))
+        .where(and(eq(patients.id, id), eq(patients.creatorId, user.id)))
+        .returning();
 
-  if (!updated) {
-    throw new Error("Paciente no encontrado.");
-  }
+      if (!updated) {
+        return recordFailure(log, patientErrors.NOT_FOUND());
+      }
 
-  revalidatePath("/dashboard/patients");
-  revalidatePath(`/dashboard/patients/${id}`);
-  return updated;
+      revalidatePath("/dashboard/patients");
+      revalidatePath(`/dashboard/patients/${id}`);
+      return { data: updated, ok: true as const };
+    }
+  );
 }
 
 export async function deletePatient(id: number) {
-  const user = await requirePatientUser();
+  return await runServerAction(
+    "patient.delete",
+    patientErrors.SAVE_FAILED,
+    async (log) => {
+      const user = await requireAuth(undefined, log);
 
-  const [deleted] = await db
-    .delete(patients)
-    .where(and(eq(patients.id, id), eq(patients.creatorId, user.id)))
-    .returning({ id: patients.id });
-  if (!deleted) {
-    throw new Error("Paciente no encontrado.");
-  }
+      const [deleted] = await db
+        .delete(patients)
+        .where(and(eq(patients.id, id), eq(patients.creatorId, user.id)))
+        .returning({ id: patients.id });
+      if (!deleted) {
+        return recordFailure(log, patientErrors.NOT_FOUND());
+      }
 
-  revalidatePath("/dashboard/patients");
+      revalidatePath("/dashboard/patients");
+      return { ok: true as const };
+    }
+  );
 }
 
 // --- Patient Sessions ---
@@ -219,17 +223,23 @@ export async function deletePatient(id: number) {
 export async function createPatientSession(
   data: Omit<NewPatientSession, "id" | "creatorId" | "createdAt" | "updatedAt">
 ) {
-  const user = await requirePatientUser();
+  return await runServerAction(
+    "patient.session_create",
+    patientErrors.SAVE_FAILED,
+    async (log) => {
+      const user = await requireAuth(undefined, log);
 
-  const input = sessionInputSchema.parse(data);
-  await assertPatientAccess(input.patientId, user.id);
-  const [newSession] = await db
-    .insert(patientSessions)
-    .values({ ...input, creatorId: user.id })
-    .returning();
+      const input = sessionInputSchema.parse(data);
+      await assertPatientAccess(input.patientId, user.id);
+      const [newSession] = await db
+        .insert(patientSessions)
+        .values({ ...input, creatorId: user.id })
+        .returning();
 
-  revalidatePath(`/dashboard/patients/${data.patientId}`);
-  return newSession;
+      revalidatePath(`/dashboard/patients/${data.patientId}`);
+      return { data: newSession, ok: true as const };
+    }
+  );
 }
 
 export async function updatePatientSession(
@@ -239,48 +249,61 @@ export async function updatePatientSession(
     Omit<NewPatientSession, "id" | "creatorId" | "createdAt" | "updatedAt">
   >
 ) {
-  const user = await requirePatientUser();
+  return await runServerAction(
+    "patient.session_update",
+    patientErrors.SAVE_FAILED,
+    async (log) => {
+      const user = await requireAuth(undefined, log);
 
-  await assertPatientAccess(patientId, user.id);
-  const [updated] = await db
-    .update(patientSessions)
-    .set(sessionEditSchema.parse(data))
-    .where(
-      and(
-        eq(patientSessions.id, id),
-        eq(patientSessions.patientId, patientId),
-        eq(patientSessions.creatorId, user.id)
-      )
-    )
-    .returning();
+      await assertPatientAccess(patientId, user.id);
+      const [updated] = await db
+        .update(patientSessions)
+        .set(sessionEditSchema.parse(data))
+        .where(
+          and(
+            eq(patientSessions.id, id),
+            eq(patientSessions.patientId, patientId),
+            eq(patientSessions.creatorId, user.id)
+          )
+        )
+        .returning();
 
-  if (!updated) {
-    throw new Error("Sesión no encontrada.");
-  }
+      if (!updated) {
+        return recordFailure(log, patientErrors.SESSION_NOT_FOUND());
+      }
 
-  revalidatePath(`/dashboard/patients/${patientId}`);
-  return updated;
+      revalidatePath(`/dashboard/patients/${patientId}`);
+      return { data: updated, ok: true as const };
+    }
+  );
 }
 
 export async function deletePatientSession(id: number, patientId: number) {
-  const user = await requirePatientUser();
+  return await runServerAction(
+    "patient.session_delete",
+    patientErrors.SAVE_FAILED,
+    async (log) => {
+      const user = await requireAuth(undefined, log);
 
-  await assertPatientAccess(patientId, user.id);
-  const [deleted] = await db
-    .delete(patientSessions)
-    .where(
-      and(
-        eq(patientSessions.id, id),
-        eq(patientSessions.patientId, patientId),
-        eq(patientSessions.creatorId, user.id)
-      )
-    )
-    .returning({ id: patientSessions.id });
-  if (!deleted) {
-    throw new Error("Sesión no encontrada.");
-  }
+      await assertPatientAccess(patientId, user.id);
+      const [deleted] = await db
+        .delete(patientSessions)
+        .where(
+          and(
+            eq(patientSessions.id, id),
+            eq(patientSessions.patientId, patientId),
+            eq(patientSessions.creatorId, user.id)
+          )
+        )
+        .returning({ id: patientSessions.id });
+      if (!deleted) {
+        return recordFailure(log, patientErrors.SESSION_NOT_FOUND());
+      }
 
-  revalidatePath(`/dashboard/patients/${patientId}`);
+      revalidatePath(`/dashboard/patients/${patientId}`);
+      return { ok: true as const };
+    }
+  );
 }
 
 // --- Patient Tests ---
@@ -288,18 +311,24 @@ export async function deletePatientSession(id: number, patientId: number) {
 export async function createPatientTest(
   data: Omit<NewPatientTest, "id" | "creatorId" | "createdAt" | "updatedAt">
 ) {
-  const user = await requirePatientUser();
+  return await runServerAction(
+    "patient.test_create",
+    patientErrors.SAVE_FAILED,
+    async (log) => {
+      const user = await requireAuth(undefined, log);
 
-  const input = testInputSchema.parse(data);
-  await assertPatientAccess(input.patientId, user.id);
-  await assertSessionAccess(input.sessionId, input.patientId, user.id);
-  const [newTest] = await db
-    .insert(patientTests)
-    .values({ ...input, creatorId: user.id })
-    .returning();
+      const input = testInputSchema.parse(data);
+      await assertPatientAccess(input.patientId, user.id);
+      await assertSessionAccess(input.sessionId, input.patientId, user.id);
+      const [newTest] = await db
+        .insert(patientTests)
+        .values({ ...input, creatorId: user.id })
+        .returning();
 
-  revalidatePath(`/dashboard/patients/${data.patientId}`);
-  return newTest;
+      revalidatePath(`/dashboard/patients/${data.patientId}`);
+      return { data: newTest, ok: true as const };
+    }
+  );
 }
 
 export async function updatePatientTest(
@@ -309,48 +338,61 @@ export async function updatePatientTest(
     Omit<NewPatientTest, "id" | "creatorId" | "createdAt" | "updatedAt">
   >
 ) {
-  const user = await requirePatientUser();
+  return await runServerAction(
+    "patient.test_update",
+    patientErrors.SAVE_FAILED,
+    async (log) => {
+      const user = await requireAuth(undefined, log);
 
-  const input = testEditSchema.parse(data);
-  await assertPatientAccess(patientId, user.id);
-  await assertSessionAccess(input.sessionId, patientId, user.id);
-  const [updated] = await db
-    .update(patientTests)
-    .set(input)
-    .where(
-      and(
-        eq(patientTests.id, id),
-        eq(patientTests.patientId, patientId),
-        eq(patientTests.creatorId, user.id)
-      )
-    )
-    .returning();
+      const input = testEditSchema.parse(data);
+      await assertPatientAccess(patientId, user.id);
+      await assertSessionAccess(input.sessionId, patientId, user.id);
+      const [updated] = await db
+        .update(patientTests)
+        .set(input)
+        .where(
+          and(
+            eq(patientTests.id, id),
+            eq(patientTests.patientId, patientId),
+            eq(patientTests.creatorId, user.id)
+          )
+        )
+        .returning();
 
-  if (!updated) {
-    throw new Error("Prueba no encontrada.");
-  }
+      if (!updated) {
+        return recordFailure(log, patientErrors.TEST_NOT_FOUND());
+      }
 
-  revalidatePath(`/dashboard/patients/${patientId}`);
-  return updated;
+      revalidatePath(`/dashboard/patients/${patientId}`);
+      return { data: updated, ok: true as const };
+    }
+  );
 }
 
 export async function deletePatientTest(id: number, patientId: number) {
-  const user = await requirePatientUser();
+  return await runServerAction(
+    "patient.test_delete",
+    patientErrors.SAVE_FAILED,
+    async (log) => {
+      const user = await requireAuth(undefined, log);
 
-  await assertPatientAccess(patientId, user.id);
-  const [deleted] = await db
-    .delete(patientTests)
-    .where(
-      and(
-        eq(patientTests.id, id),
-        eq(patientTests.patientId, patientId),
-        eq(patientTests.creatorId, user.id)
-      )
-    )
-    .returning({ id: patientTests.id });
-  if (!deleted) {
-    throw new Error("Prueba no encontrada.");
-  }
+      await assertPatientAccess(patientId, user.id);
+      const [deleted] = await db
+        .delete(patientTests)
+        .where(
+          and(
+            eq(patientTests.id, id),
+            eq(patientTests.patientId, patientId),
+            eq(patientTests.creatorId, user.id)
+          )
+        )
+        .returning({ id: patientTests.id });
+      if (!deleted) {
+        return recordFailure(log, patientErrors.TEST_NOT_FOUND());
+      }
 
-  revalidatePath(`/dashboard/patients/${patientId}`);
+      revalidatePath(`/dashboard/patients/${patientId}`);
+      return { ok: true as const };
+    }
+  );
 }

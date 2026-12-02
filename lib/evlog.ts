@@ -1,13 +1,26 @@
 import { metric } from "@vercel/functions";
-import { createRequestLogger } from "evlog";
+import { isAPIError } from "better-auth/api";
+import { auditEnricher, auditRedactPreset, createRequestLogger } from "evlog";
 import type { EnrichContext, EvlogError, RequestLogger } from "evlog";
 import { findErrorDefinition } from "evlog/catalog";
 import { createFsDrain } from "evlog/fs";
 import { createEvlog } from "evlog/next";
 import type { Instrumentation } from "next";
 import { unstable_rethrow } from "next/navigation";
+import { ZodError } from "zod";
+import { AuthError } from "@/lib/auth/auth-error";
 import type { AppErrorCode } from "@/lib/errors/catalog";
-import { commonErrors } from "@/lib/errors/catalog";
+import {
+  authErrors,
+  commonErrors,
+  exerciseErrors,
+  fixtureErrors,
+  mediaErrors,
+  organizationErrors,
+  patientErrors,
+  reuseErrors,
+  reviewErrors,
+} from "@/lib/errors/catalog";
 
 function enrichEvent({ event }: EnrichContext) {
   if (event.source === "server-action") {
@@ -33,7 +46,7 @@ function enrichEvent({ event }: EnrichContext) {
       message: definition?.message ?? "Unhandled transport failure",
     };
     event.errorCode ??= commonErrors.INTERNAL_ERROR.code;
-    if (event.outcome !== "cancelled") {
+    if (event.outcome !== "cancelled" && event.outcome !== "timed_out") {
       event.outcome = "failed";
     }
   }
@@ -59,13 +72,23 @@ function enrichEvent({ event }: EnrichContext) {
 const localDrain =
   process.env.NODE_ENV === "development" ? createFsDrain() : undefined;
 
+const enrichAudit = auditEnricher({
+  tenantId: ({ event }) =>
+    typeof event.authorizedOrganizationId === "string"
+      ? event.authorizedOrganizationId
+      : undefined,
+});
+
 const { withEvlog, useLogger } = createEvlog({
   drain: localDrain,
-  enrich: enrichEvent,
+  enrich: async (context) => {
+    enrichEvent(context);
+    await enrichAudit(context);
+  },
   env: { environment: process.env.VERCEL_ENV ?? process.env.NODE_ENV },
   pretty: process.env.NODE_ENV === "development",
   redact: {
-    paths: ["ai.error", "ai.tools.*.error"],
+    paths: [...(auditRedactPreset.paths ?? []), "ai.error", "ai.tools.*.error"],
   },
   service: "neurogranada",
   silent: process.env.NODE_ENV === "test",
@@ -74,6 +97,53 @@ const { withEvlog, useLogger } = createEvlog({
 interface PublicFailure {
   error: { code: AppErrorCode; requestId: string };
   ok: false;
+}
+
+export { useLogger };
+
+export function appFailure(
+  error: unknown,
+  fallback: () => EvlogError & { code: AppErrorCode }
+) {
+  unstable_rethrow(error);
+  if (error instanceof AuthError) {
+    return error.status === 401
+      ? authErrors.SESSION_REQUIRED()
+      : authErrors.FORBIDDEN();
+  }
+  if (isAPIError(error)) {
+    switch (error.statusCode) {
+      case 401: {
+        return authErrors.SESSION_REQUIRED();
+      }
+      case 403: {
+        return authErrors.FORBIDDEN();
+      }
+      case 429: {
+        return authErrors.RATE_LIMITED();
+      }
+      default: {
+        break;
+      }
+    }
+  }
+  if (error instanceof ZodError) {
+    return commonErrors.INVALID_INPUT();
+  }
+  if (
+    authErrors.is(error) ||
+    exerciseErrors.is(error) ||
+    commonErrors.is(error) ||
+    fixtureErrors.is(error) ||
+    mediaErrors.is(error) ||
+    organizationErrors.is(error) ||
+    patientErrors.is(error) ||
+    reuseErrors.is(error) ||
+    reviewErrors.is(error)
+  ) {
+    return error;
+  }
+  return fallback();
 }
 
 export function recordFailure(
@@ -100,9 +170,11 @@ export function errorResponse(
   headers?: HeadersInit
 ) {
   const failure = recordFailure(log, error);
+  const responseHeaders = new Headers(headers);
+  responseHeaders.set("Cache-Control", "private, no-store");
   return Response.json(
     { error: failure.error },
-    { headers, status: error.status }
+    { headers: responseHeaders, status: error.status }
   );
 }
 
@@ -121,8 +193,7 @@ const runRoute = withEvlog(
       log.set({ httpStatus: response.status });
       return response;
     } catch (error) {
-      unstable_rethrow(error);
-      return errorResponse(log, commonErrors.INTERNAL_ERROR());
+      return errorResponse(log, appFailure(error, commonErrors.INTERNAL_ERROR));
     }
   }
 );
@@ -153,8 +224,7 @@ const runAction = withEvlog(
     try {
       return await handler(log);
     } catch (error) {
-      unstable_rethrow(error);
-      return recordFailure(log, failure());
+      return recordFailure(log, appFailure(error, failure));
     }
   }
 );

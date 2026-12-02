@@ -1,22 +1,22 @@
 import { authorizeE2E, e2eResponse } from "@/lib/e2e/access";
 import { e2eRunSchema } from "@/lib/e2e/fixtures";
+import { commonErrors } from "@/lib/errors/catalog";
+import { errorResponse, withAppRoute } from "@/lib/evlog";
 
-export async function DELETE(request: Request) {
-  const access = authorizeE2E(request);
-  if (access instanceof Response) {
-    return access;
-  }
-  let runId: string;
-  try {
-    ({ runId } = e2eRunSchema.parse(await request.json()));
-  } catch {
-    return e2eResponse({ error: "Invalid test run" }, 400);
-  }
-  try {
+export const DELETE = withAppRoute(
+  "/api/e2e/cleanup",
+  "fixtures.cleanup",
+  async (request, log) => {
+    const access = authorizeE2E(request);
+    const input = e2eRunSchema.safeParse(
+      await request.json().catch(() => null)
+    );
+    if (!input.success) {
+      return errorResponse(log, commonErrors.INVALID_INPUT());
+    }
+    const { runId } = input.data;
     const { cleanupE2ERun } = await import("@/lib/e2e/repository");
     await cleanupE2ERun(runId, access.namespace, access.token);
     return e2eResponse({ cleaned: true, runId });
-  } catch {
-    return e2eResponse({ error: "Could not clean test fixtures" }, 500);
   }
-}
+);

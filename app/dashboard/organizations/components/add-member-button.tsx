@@ -32,6 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { getErrorMessage } from "@/lib/errors/messages";
 
 const addMemberSchema = z.object({
   email: z.email("Introduce un email válido"),
@@ -69,18 +70,16 @@ export default function AddMemberButton({
         organizationId
       );
 
-      const { error } = result;
-      if (error) {
-        toast.error(`Error al agregar miembro: ${error}`);
+      if (!result.ok) {
+        toast.error(getErrorMessage(result.error.code));
         return;
       }
 
       toast.success("Miembro agregado exitosamente");
       addMemberForm.reset();
       setOpen(false);
-    } catch (error) {
-      console.error("Error al agregar miembro:", error);
-      toast.error("Error inesperado al agregar miembro");
+    } catch {
+      toast.error(getErrorMessage("organization.MEMBER_CHANGE_FAILED"));
     } finally {
       setIsLoading(false);
     }

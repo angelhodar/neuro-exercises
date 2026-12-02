@@ -1,7 +1,7 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport } from "ai";
+import { APICallError, DefaultChatTransport } from "ai";
 import { Loader2, MessageSquare } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { parseAsInteger, useQueryState } from "nuqs";
@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/message-scroller";
 import { useSandbox } from "@/hooks/use-sandbox";
 import type { Exercise } from "@/lib/db/schema";
+import { getErrorMessage, readResponseErrorCode } from "@/lib/errors/messages";
 import { cn } from "@/lib/utils";
 
 interface InitialMessage {
@@ -116,8 +117,8 @@ export function Chat({
       if (autoStart && !cancelled && !hasAutoStarted.current) {
         hasAutoStarted.current = true;
         void setGen(null);
-        regenerate().catch((generationError: unknown) => {
-          console.error("Error starting exercise generation:", generationError);
+        regenerate().catch(() => {
+          toast.error(getErrorMessage("exercise.GENERATION_FAILED"));
         });
       }
     });
@@ -140,11 +141,9 @@ export function Chat({
     }
     if (message.text.trim()) {
       void setGen(null);
-      sendMessage({ files: message.files, text: message.text }).catch(
-        (sendError: unknown) => {
-          console.error("Error sending exercise message:", sendError);
-        }
-      );
+      sendMessage({ files: message.files, text: message.text }).catch(() => {
+        toast.error(getErrorMessage("exercise.GENERATION_FAILED"));
+      });
     }
   };
 
@@ -205,7 +204,12 @@ export function Chat({
                   <div className="rounded-lg border border-red-200 bg-red-50 p-3">
                     <div className="flex items-center justify-between">
                       <span className="text-sm text-red-600">
-                        Error: {error.message}
+                        {getErrorMessage(
+                          APICallError.isInstance(error)
+                            ? readResponseErrorCode(error.responseBody)
+                            : error.message,
+                          "exercise.GENERATION_FAILED"
+                        )}
                       </span>
                       <button
                         className="text-sm text-red-600 underline hover:text-red-700"

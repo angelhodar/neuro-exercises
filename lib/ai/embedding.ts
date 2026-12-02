@@ -1,4 +1,6 @@
 import { embed, embedMany } from "ai";
+import type { RequestLogger } from "evlog";
+import { createEvlogIntegration } from "evlog/ai";
 
 const EMBEDDING_MODEL = "google/gemini-embedding-001";
 const EMBEDDING_DIMENSIONS = 768;
@@ -19,15 +21,24 @@ export async function generateEmbedding(text: string): Promise<number[]> {
   return embedding;
 }
 
-export async function generateQueryEmbedding(query: string): Promise<number[]> {
+export async function generateQueryEmbedding(
+  query: string,
+  log?: RequestLogger
+): Promise<number[]> {
   const cached = queryEmbeddingCache.get(query);
 
   if (cached) {
+    log?.set({ embeddingCacheHit: true });
     return cached;
   }
 
   const { embedding } = await embed({
     model: EMBEDDING_MODEL,
+    telemetry: log && {
+      integrations: [createEvlogIntegration(log)],
+      recordInputs: false,
+      recordOutputs: false,
+    },
     providerOptions: {
       google: {
         outputDimensionality: EMBEDDING_DIMENSIONS,

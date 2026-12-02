@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { getErrorMessage } from "@/lib/errors/messages";
 
 const createOrganizationSchema = z.object({
   logo: z.url("Debe ser una URL válida").optional().or(z.literal("")),
@@ -54,12 +55,15 @@ export default function CreateOrganizationButton() {
     setIsLoading(true);
 
     try {
-      await createOrganization(data);
+      const result = await createOrganization(data);
+      if (!result.ok) {
+        toast.error(getErrorMessage(result.error.code));
+        return;
+      }
       toast.success("Organización creada exitosamente");
       form.reset();
       setOpen(false);
-    } catch (error) {
-      console.error("Error creating organization:", error);
+    } catch {
       toast.error("Error al crear la organización");
     } finally {
       setIsLoading(false);

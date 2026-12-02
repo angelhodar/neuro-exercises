@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { reviewRunViewSchema } from "@/lib/ai/agents/reviewer/report";
 import type { ReviewRunView } from "@/lib/ai/agents/reviewer/report";
+import { getErrorMessage, readResponseErrorCode } from "@/lib/errors/messages";
 
 const areas = {
   activity: "Actividad",
@@ -127,7 +128,9 @@ function ReviewDialog({
     queryFn: async ({ signal }) => {
       const response = await fetch(endpoint, { signal });
       if (!response.ok) {
-        throw new Error("No se pudo cargar la revisión.");
+        throw new Error(
+          readResponseErrorCode(await response.text()) ?? "review.FAILED"
+        );
       }
       return reviewRunViewSchema.nullable().parse(await response.json());
     },
@@ -146,10 +149,9 @@ function ReviewDialog({
         return null;
       }
       if (!response.ok) {
-        const message = [422, 503].includes(response.status)
-          ? await response.text()
-          : "No se pudo iniciar la revisión.";
-        throw new Error(message);
+        throw new Error(
+          readResponseErrorCode(await response.text()) ?? "review.FAILED"
+        );
       }
       return reviewRunViewSchema.parse(await response.json());
     },
@@ -177,10 +179,18 @@ function ReviewDialog({
           </DialogDescription>
         </DialogHeader>
         {review.isPending && <output>Cargando revisión…</output>}
-        {review.error && <p role="alert">{review.error.message}</p>}
+        {review.error && (
+          <p role="alert">
+            {getErrorMessage(review.error.message, "review.FAILED")}
+          </p>
+        )}
         {review.data && <ReviewReport endpoint={endpoint} run={review.data} />}
         {!configured && <p>La revisión funcional no está configurada.</p>}
-        {start.error && <p role="alert">{start.error.message}</p>}
+        {start.error && (
+          <p role="alert">
+            {getErrorMessage(start.error.message, "review.FAILED")}
+          </p>
+        )}
         <div>
           <Button
             disabled={

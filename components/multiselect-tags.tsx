@@ -17,15 +17,18 @@ import {
   useComboboxAnchor,
 } from "@/components/ui/combobox";
 import { useDebounce } from "@/hooks/use-debounce";
+import { getErrorMessage, readResponseErrorCode } from "@/lib/errors/messages";
 import { cn } from "@/lib/utils";
 
 const EMPTY_TAGS: string[] = [];
 const tagsSchema = z.array(z.string());
 
 async function fetchTags(query: string): Promise<string[]> {
-  const res = await fetch(`/api/media/tags?query=${query}`);
+  const res = await fetch(`/api/media/tags?query=${encodeURIComponent(query)}`);
   if (!res.ok) {
-    throw new Error("Network error");
+    throw new Error(
+      readResponseErrorCode(await res.text()) ?? "media.SEARCH_FAILED"
+    );
   }
   return tagsSchema.parse(await res.json());
 }
@@ -103,7 +106,7 @@ export default function MultiSelectTags({
         )}
         {!!error && (
           <div className="py-2 text-center text-sm text-destructive">
-            Error al buscar etiquetas
+            {getErrorMessage(error.message, "media.SEARCH_FAILED")}
           </div>
         )}
         <ComboboxEmpty>

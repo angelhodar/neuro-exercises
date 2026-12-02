@@ -17,6 +17,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { getErrorMessage } from "@/lib/errors/messages";
 
 const waitlistSchema = z.object({
   email: z.email("Introduce un email válido"),
@@ -35,8 +36,8 @@ export default function CtaSection() {
   const onSubmit = async (values: WaitlistFormValues) => {
     const result = await joinWaitlist(values.email);
 
-    if (result.error) {
-      toast.error(result.error);
+    if (!result.ok) {
+      toast.error(getErrorMessage(result.error.code));
       return;
     }
 

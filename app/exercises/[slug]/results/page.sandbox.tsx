@@ -7,7 +7,7 @@ import {
   parseConfigFromUrl,
   parseResultsFromUrl,
 } from "@/app/exercises/[slug]/parsers";
-import { loadExerciseAssets } from "@/app/exercises/loader";
+import { loadExerciseResults } from "@/app/exercises/results-loader";
 import { Button } from "@/components/ui/button";
 
 interface PageProps {
@@ -30,7 +30,7 @@ export default async function ExerciseResultsPage({
   }
 
   const exercise = getExerciseFromSandboxEnv();
-  const entry = await loadExerciseAssets(slug);
+  const entry = await loadExerciseResults(slug);
 
   if (!(exercise && entry)) {
     notFound();

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { getExercisePresets } from "@/app/actions/presets";
 import { getCurrentUser } from "@/app/actions/users";
-import { exerciseHasAssets } from "@/app/exercises/loader";
+import { exerciseHasAssets } from "@/app/exercises/schema-loader";
 import { ExerciseConfigForm } from "@/components/exercises/exercise-config-form";
 import { getExerciseBySlug } from "@/lib/exercises/catalog";
 

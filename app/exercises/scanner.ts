@@ -1,6 +1,6 @@
 import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { exerciseHasAssets } from "@/app/exercises/loader";
+import { exerciseHasAssets } from "@/app/exercises/schema-loader";
 import { getRegisteredExerciseSlugs } from "@/lib/exercises/catalog";
 
 const EXERCISES_DIR = path.join(process.cwd(), "app/exercises");

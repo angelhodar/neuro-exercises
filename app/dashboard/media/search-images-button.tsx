@@ -6,7 +6,8 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-import { searchImages, transferImagesToLibrary } from "@/app/actions/media";
+import { searchImages } from "@/app/actions/media";
+import { transferImagesToLibrary } from "@/app/actions/media-images";
 import {
   MultimediaCard,
   MultimediaCardThumbnail,

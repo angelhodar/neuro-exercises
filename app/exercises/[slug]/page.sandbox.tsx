@@ -5,7 +5,7 @@ import {
   getExerciseFromSandboxEnv,
   parseConfigFromUrl,
 } from "@/app/exercises/[slug]/parsers";
-import { loadExerciseAssets } from "@/app/exercises/loader";
+import { loadExercise } from "@/app/exercises/loader";
 import { ExerciseContainer } from "@/components/exercises/exercise-container";
 import { CountdownProvider } from "@/components/exercises/exercise-countdown";
 import { ExerciseProvider } from "@/hooks/use-exercise-execution";
@@ -23,7 +23,7 @@ export default async function Page({ params, searchParams }: PageProps) {
   const validationResult = exerciseParamsSchema.safeParse(resolvedSearchParams);
 
   const exercise = getExerciseFromSandboxEnv();
-  const entry = await loadExerciseAssets(slug);
+  const entry = await loadExercise(slug);
 
   if (!(exercise && entry)) {
     notFound();

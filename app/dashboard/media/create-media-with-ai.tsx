@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import {
   commitGeneratedImage,
   generateImagePreview,
-} from "@/app/actions/media";
+} from "@/app/actions/media-images";
 import type { PromptInputMessage } from "@/components/ai-elements/prompt-input";
 import {
   PromptInput,

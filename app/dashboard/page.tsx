@@ -7,8 +7,8 @@ import {
 } from "@/app/dashboard/dashboard-header";
 import EditExerciseButton from "@/app/dashboard/exercises/edit-exercise";
 import RegisterExerciseButton from "@/app/dashboard/exercises/register-exercise-button";
-import { exerciseHasAssets } from "@/app/exercises/loader";
 import { getUnregisteredExerciseSlugs } from "@/app/exercises/scanner";
+import { exerciseHasAssets } from "@/app/exercises/schema-loader";
 import { CardActionStop } from "@/components/exercises/card-action-stop";
 import {
   ExerciseCard,

@@ -7,7 +7,7 @@ import {
   parseConfigFromUrl,
   parseResultsFromUrl,
 } from "@/app/exercises/[slug]/parsers";
-import { loadExerciseAssets } from "@/app/exercises/loader";
+import { loadExerciseResults } from "@/app/exercises/results-loader";
 import { Button } from "@/components/ui/button";
 import { getExerciseBySlug } from "@/lib/exercises/catalog";
 
@@ -31,7 +31,7 @@ export default async function ExerciseResultsPage({
   }
 
   const exercise = await getExerciseBySlug(slug);
-  const assets = await loadExerciseAssets(slug);
+  const assets = await loadExerciseResults(slug);
 
   if (!(exercise && assets)) {
     notFound();

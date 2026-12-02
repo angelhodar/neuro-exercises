@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { getExerciseFromSandboxEnv } from "@/app/exercises/[slug]/parsers";
-import { loadExerciseAssets } from "@/app/exercises/loader";
+import { loadClientAssets } from "@/app/exercises/client-loader";
 import { ExerciseConfigForm } from "@/components/exercises/exercise-config-form";
 
 interface PageProps {
@@ -11,7 +11,7 @@ export default async function ExerciseConfigPage({ params }: PageProps) {
   const { slug } = await params;
 
   const exercise = getExerciseFromSandboxEnv();
-  const assets = await loadExerciseAssets(slug);
+  const assets = await loadClientAssets(slug);
 
   if (!(assets && exercise)) {
     notFound();

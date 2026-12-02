@@ -50,7 +50,7 @@ The deployed smoke suite checks authentication, organization membership, shared 
 
 Before running preview tests:
 
-1. Verify that each PR preview uses its own database branch, containing synthetic data rather than real patient records. Configure its authentication origin to match the deployed preview. Enable Vercel's system environment variables and leave Preview `SANDBOX_NAMESPACE` unset for automatic project/branch isolation, or supply an explicit unique `preview-` namespace.
+1. Verify that each PR preview uses its own database branch, containing synthetic data rather than real patient records. Enable Vercel's system environment variables for [preview authentication](environment-variables.md#application-and-database) and leave Preview `SANDBOX_NAMESPACE` unset for automatic project/branch isolation, or supply an explicit unique `preview-` namespace.
 2. Register Color Sequence in the preview catalog for the shared exercise smoke flows. If you run the `exercises` project, also register the built-in exercises covered by the specs you select. Fixture setup itself does not require catalog entries.
 3. Generate `E2E_TOKEN` with `openssl rand -hex 32`. Set the same value in Vercel's **Preview** environment scope and GitHub Actions secrets. Do not configure it in Production.
 4. If Deployment Protection is enabled, provide its automation bypass secret to GitHub Actions as `VERCEL_AUTOMATION_BYPASS_SECRET`.

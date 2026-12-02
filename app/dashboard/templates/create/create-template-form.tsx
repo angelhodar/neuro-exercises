@@ -8,8 +8,6 @@ import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { createExerciseTemplate } from "@/app/actions/templates";
-import { AddExerciseButton } from "@/app/dashboard/templates/create/add-exercise-button";
-import ConfigureExerciseButton from "@/app/dashboard/templates/create/configure-exercise-button";
 import { loadClientAssets } from "@/app/exercises/client-loader";
 import {
   ExerciseCard,
@@ -37,6 +35,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { Exercise } from "@/lib/db/schema";
+import { AddExerciseButton } from "./add-exercise-button";
+import ConfigureExerciseButton from "./configure-exercise-button";
 
 const templateSchema = z.object({
   description: z.string().min(1, "Description is required"),

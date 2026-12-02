@@ -1,14 +1,11 @@
 "use client";
 
 import type { PropsWithChildren } from "react";
-import {
-  CountdownDisplay,
-  useCountdown,
-} from "@/components/exercises/exercise-countdown";
-import FloatingBottomBar from "@/components/exercises/exercise-floating-bar";
-import { ExercisePresentation } from "@/components/exercises/exercise-presentation";
 import { Card } from "@/components/ui/card";
 import { useExerciseExecution } from "@/hooks/use-exercise-execution";
+import { CountdownDisplay, useCountdown } from "./exercise-countdown";
+import FloatingBottomBar from "./exercise-floating-bar";
+import { ExercisePresentation } from "./exercise-presentation";
 
 export function ExerciseContainer({ children }: PropsWithChildren) {
   const { exerciseState } = useExerciseExecution();

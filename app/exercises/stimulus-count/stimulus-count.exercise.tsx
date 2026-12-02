@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { NumericPad } from "@/app/exercises/stimulus-count/numeric-pad";
 import type {
   Shape,
   Stimulus,
   StimulusCountConfig,
   StimulusCountQuestionResult,
 } from "@/app/exercises/stimulus-count/stimulus-count.schema";
-import { StimulusGrid } from "@/app/exercises/stimulus-count/stimulus-grid";
 import { useExerciseExecution } from "@/hooks/use-exercise-execution";
+import { NumericPad } from "./numeric-pad";
+import { StimulusGrid } from "./stimulus-grid";
 
 interface StimulusCountExerciseProps {
   config: StimulusCountConfig;

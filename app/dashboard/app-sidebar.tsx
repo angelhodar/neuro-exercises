@@ -19,7 +19,6 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import type { ComponentProps } from "react";
-import { UserDropdown } from "@/app/dashboard/user-dropdown";
 import {
   Sidebar,
   SidebarContent,
@@ -33,6 +32,7 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
+import { UserDropdown } from "./user-dropdown";
 
 const data = {
   exercises: [

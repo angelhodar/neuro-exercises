@@ -11,9 +11,6 @@ import {
   DashboardHeaderDescription,
   DashboardHeaderTitle,
 } from "@/app/dashboard/dashboard-header";
-import { CopyLinkButton } from "@/app/dashboard/links/copy-link-button";
-import CreateLinkButton from "@/app/dashboard/links/create-link-button";
-import { DeleteLinkButton } from "@/app/dashboard/links/delete-link-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,6 +21,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { CopyLinkButton } from "./copy-link-button";
+import CreateLinkButton from "./create-link-button";
+import { DeleteLinkButton } from "./delete-link-button";
 
 // Forzar renderizado dinámico
 export const dynamic = "force-dynamic";

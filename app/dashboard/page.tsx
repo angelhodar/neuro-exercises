@@ -9,7 +9,6 @@ import {
   DashboardHeaderDescription,
   DashboardHeaderTitle,
 } from "@/app/dashboard/dashboard-header";
-import ExerciseSearch from "@/app/dashboard/exercise-search";
 import EditExerciseButton from "@/app/dashboard/exercises/edit-exercise";
 import RegisterExerciseButton from "@/app/dashboard/exercises/register-exercise-button";
 import { exerciseHasAssets } from "@/app/exercises/loader";
@@ -20,6 +19,7 @@ import {
   ExerciseCardTitle,
 } from "@/components/exercises/exercise-card";
 import { Button } from "@/components/ui/button";
+import ExerciseSearch from "./exercise-search";
 
 export const dynamic = "force-dynamic";
 

@@ -8,13 +8,6 @@ import {
   useExerciseCreationActions,
   useExerciseCreationState,
 } from "@/app/dashboard/exercises/create/exercise-creation-context";
-import { ExerciseCreationProvider } from "@/app/dashboard/exercises/create/exercise-creation-provider";
-import type { RequirementDraft } from "@/app/dashboard/exercises/create/exercise-creation-provider";
-import { RefinementConversation } from "@/app/dashboard/exercises/create/refinement-conversation";
-import {
-  ExerciseCreationControls,
-  RequirementsDocument,
-} from "@/app/dashboard/exercises/create/requirements-document";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -32,6 +25,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { exerciseIdeaSchema } from "@/lib/schemas/exercises";
 import type { ExerciseIdeaSchema } from "@/lib/schemas/exercises";
+import { ExerciseCreationProvider } from "./exercise-creation-provider";
+import type { RequirementDraft } from "./exercise-creation-provider";
+import { RefinementConversation } from "./refinement-conversation";
+import {
+  ExerciseCreationControls,
+  RequirementsDocument,
+} from "./requirements-document";
 
 interface DraftSummary {
   id: string;

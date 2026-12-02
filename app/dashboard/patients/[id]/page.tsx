@@ -7,12 +7,6 @@ import {
   DashboardHeaderDescription,
   DashboardHeaderTitle,
 } from "@/app/dashboard/dashboard-header";
-import CreateSessionButton from "@/app/dashboard/patients/[id]/create-session-button";
-import CreateTestButton from "@/app/dashboard/patients/[id]/create-test-button";
-import DeleteSessionButton from "@/app/dashboard/patients/[id]/delete-session-button";
-import DeleteTestButton from "@/app/dashboard/patients/[id]/delete-test-button";
-import EditSessionButton from "@/app/dashboard/patients/[id]/edit-session-button";
-import EditTestButton from "@/app/dashboard/patients/[id]/edit-test-button";
 import {
   DISCIPLINE_LABELS,
   EVALUATED_PROCESS_LABELS,
@@ -29,6 +23,12 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDate } from "@/lib/utils";
+import CreateSessionButton from "./create-session-button";
+import CreateTestButton from "./create-test-button";
+import DeleteSessionButton from "./delete-session-button";
+import DeleteTestButton from "./delete-test-button";
+import EditSessionButton from "./edit-session-button";
+import EditTestButton from "./edit-test-button";
 
 export const dynamic = "force-dynamic";
 

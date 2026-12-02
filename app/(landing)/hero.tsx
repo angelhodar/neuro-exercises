@@ -3,8 +3,8 @@
 import { ArrowRight } from "lucide-react";
 import * as motion from "motion/react-client";
 import Link from "next/link";
-import { AgentChatDemo } from "@/app/(landing)/agent-chat-demo";
 import { Button } from "@/components/ui/button";
+import { AgentChatDemo } from "./agent-chat-demo";
 
 export default function HeroSection() {
   return (

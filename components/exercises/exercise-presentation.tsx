@@ -1,8 +1,6 @@
 "use client";
 
 import { Play } from "lucide-react";
-import { ExerciseAudioButton } from "@/components/exercises/exercise-audio-button";
-import { useCountdown } from "@/components/exercises/exercise-countdown";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -11,6 +9,8 @@ import {
 } from "@/components/ui/tooltip";
 import { useExerciseExecution } from "@/hooks/use-exercise-execution";
 import { createBlobUrl } from "@/lib/utils";
+import { ExerciseAudioButton } from "./exercise-audio-button";
+import { useCountdown } from "./exercise-countdown";
 
 export function ExercisePresentation() {
   const { exercise } = useExerciseExecution();

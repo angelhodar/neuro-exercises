@@ -15,10 +15,6 @@ import type {
   RefinementTextPart,
 } from "@/app/dashboard/exercises/create/refinement-chat";
 import {
-  QuestionAnswer,
-  QuestionCard,
-} from "@/app/dashboard/exercises/create/refinement-question";
-import {
   PromptInput,
   PromptInputBody,
   PromptInputFooter,
@@ -49,6 +45,7 @@ import {
   exerciseRevisionSchema,
   MAX_BRIEF_FEEDBACK_LENGTH,
 } from "@/lib/schemas/exercise-refinement";
+import { QuestionAnswer, QuestionCard } from "./refinement-question";
 
 function AssistantPart({
   hasPendingQuestion,

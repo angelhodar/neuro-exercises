@@ -1,7 +1,5 @@
 import { redirect } from "next/navigation";
 import type { PropsWithChildren } from "react";
-import { AppSidebar } from "@/app/dashboard/app-sidebar";
-import Providers from "@/app/dashboard/providers";
 import {
   SidebarInset,
   SidebarProvider,
@@ -9,6 +7,8 @@ import {
 } from "@/components/ui/sidebar";
 import { getAuthSession } from "@/lib/auth/require-auth";
 import { hasRole } from "@/lib/auth/roles";
+import { AppSidebar } from "./app-sidebar";
+import Providers from "./providers";
 
 export default async function DashboardLayout({ children }: PropsWithChildren) {
   const session = await getAuthSession();

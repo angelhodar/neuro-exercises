@@ -1,5 +1,3 @@
-import sharp from "sharp";
-
 interface OptimizeImageOptions {
   maxWidth?: number;
   quality?: number;
@@ -10,6 +8,7 @@ export async function optimizeImage(
   options: OptimizeImageOptions = {}
 ) {
   try {
+    const { default: sharp } = await import("sharp");
     const processedBuffer = await sharp(imageBuffer)
       .resize(options.maxWidth ?? 1024, null, {
         kernel: sharp.kernel.lanczos3,

@@ -1,3 +1,5 @@
+import type { RequestLogger } from "evlog";
+import { identifyUser } from "evlog/better-auth";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth/auth.server";
 import { hasRole } from "@/lib/auth/roles";
@@ -14,11 +16,18 @@ export class AuthError extends Error {
   }
 }
 
-export async function getAuthSession(requestHeaders?: Headers) {
-  return await auth.api.getSession({
+export async function getAuthSession(
+  requestHeaders?: Headers,
+  log?: RequestLogger
+) {
+  const session = await auth.api.getSession({
     headers: requestHeaders ?? (await headers()),
     query: { disableCookieCache: true },
   });
+  if (log && session) {
+    identifyUser(log, session, { fields: ["id"], session: false });
+  }
+  return session;
 }
 
 export async function requireAuth(requestHeaders?: Headers): Promise<AuthUser> {

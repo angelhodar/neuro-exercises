@@ -32,56 +32,46 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
 }
 
 export async function getUsers() {
-  try {
-    await requireAdmin();
-    const allUsers = await db.query.users.findMany({
-      orderBy: desc(users.createdAt),
-      with: {
-        memberships: {
-          with: {
-            organization: {
-              columns: {
-                id: true,
-                name: true,
-                slug: true,
-              },
+  await requireAdmin();
+  const allUsers = await db.query.users.findMany({
+    orderBy: desc(users.createdAt),
+    with: {
+      memberships: {
+        with: {
+          organization: {
+            columns: {
+              id: true,
+              name: true,
+              slug: true,
             },
           },
         },
       },
-    });
+    },
+  });
 
-    return allUsers;
-  } catch (error) {
-    console.error("Error getting users:", error);
-    throw error;
-  }
+  return allUsers;
 }
 
 export async function getAvailableUsers() {
-  try {
-    const user = await requireAuth();
-    const organizationIds = db
-      .select({ id: member.organizationId })
-      .from(member)
-      .where(eq(member.userId, user.id));
-    const sharedUserIds = db
-      .select({ id: member.userId })
-      .from(member)
-      .where(inArray(member.organizationId, organizationIds));
-    const allUsers = await db.query.users.findMany({
-      columns: { email: true, id: true, name: true },
-      orderBy: desc(users.createdAt),
-      where: hasRole(user.role, "admin")
-        ? undefined
-        : or(eq(users.id, user.id), inArray(users.id, sharedUserIds)),
-    });
+  const user = await requireAuth();
+  const organizationIds = db
+    .select({ id: member.organizationId })
+    .from(member)
+    .where(eq(member.userId, user.id));
+  const sharedUserIds = db
+    .select({ id: member.userId })
+    .from(member)
+    .where(inArray(member.organizationId, organizationIds));
+  const allUsers = await db.query.users.findMany({
+    columns: { email: true, id: true, name: true },
+    orderBy: desc(users.createdAt),
+    where: hasRole(user.role, "admin")
+      ? undefined
+      : or(eq(users.id, user.id), inArray(users.id, sharedUserIds)),
+  });
 
-    return allUsers;
-  } catch (error) {
-    console.error("Error getting available users:", error);
-    throw error;
-  }
+  return allUsers;
 }
 
 interface CreateUserData {

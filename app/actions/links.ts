@@ -14,113 +14,98 @@ function generateSecureToken(): string {
 type CreateExerciseLink = Pick<NewExerciseLink, "targetUserId" | "templateId">;
 
 export async function createExerciseLink(link: CreateExerciseLink) {
-  try {
-    const currentUser = await getCurrentUser();
+  const currentUser = await getCurrentUser();
 
-    if (!currentUser) {
-      throw new Error("Usuario no autenticado");
-    }
-
-    const [newLink] = await db
-      .insert(exerciseLinks)
-      .values({
-        creatorId: currentUser.id,
-        targetUserId: link.targetUserId,
-        templateId: link.templateId,
-        token: generateSecureToken(),
-      })
-      .returning();
-
-    revalidatePath("/dashboard/links");
-
-    return newLink;
-  } catch (error) {
-    console.error("Error creating exercise link:", error);
-    throw error;
+  if (!currentUser) {
+    throw new Error("Usuario no autenticado");
   }
+
+  const [newLink] = await db
+    .insert(exerciseLinks)
+    .values({
+      creatorId: currentUser.id,
+      targetUserId: link.targetUserId,
+      templateId: link.templateId,
+      token: generateSecureToken(),
+    })
+    .returning();
+
+  revalidatePath("/dashboard/links");
+
+  return newLink;
 }
 
 export async function getUserExerciseLinks() {
-  try {
-    const currentUser = await getCurrentUser();
+  const currentUser = await getCurrentUser();
 
-    if (!currentUser) {
-      throw new Error("Usuario no autenticado");
-    }
+  if (!currentUser) {
+    throw new Error("Usuario no autenticado");
+  }
 
-    const linksWithDetails = await db.query.exerciseLinks.findMany({
-      orderBy: desc(exerciseLinks.createdAt),
-      where: eq(exerciseLinks.creatorId, currentUser.id),
-      with: {
-        targetUser: {
-          columns: {
-            email: true,
-            id: true,
-            name: true,
-          },
+  const linksWithDetails = await db.query.exerciseLinks.findMany({
+    orderBy: desc(exerciseLinks.createdAt),
+    where: eq(exerciseLinks.creatorId, currentUser.id),
+    with: {
+      targetUser: {
+        columns: {
+          email: true,
+          id: true,
+          name: true,
         },
-        template: {
-          columns: {
-            description: true,
-            id: true,
-            title: true,
-          },
-          with: {
-            exerciseTemplateItems: {
-              orderBy: (item) => item.position,
-              with: {
-                exercise: {
-                  columns: {
-                    displayName: true,
-                    id: true,
-                    slug: true,
-                    tags: true,
-                  },
+      },
+      template: {
+        columns: {
+          description: true,
+          id: true,
+          title: true,
+        },
+        with: {
+          exerciseTemplateItems: {
+            orderBy: (item) => item.position,
+            with: {
+              exercise: {
+                columns: {
+                  displayName: true,
+                  id: true,
+                  slug: true,
+                  tags: true,
                 },
               },
             },
           },
         },
       },
-    });
+    },
+  });
 
-    return linksWithDetails;
-  } catch (error) {
-    console.error("Error getting user exercise links:", error);
-    throw error;
-  }
+  return linksWithDetails;
 }
 
 export async function deleteExerciseLink(linkId: number) {
-  try {
-    const currentUser = await getCurrentUser();
+  const currentUser = await getCurrentUser();
 
-    if (!currentUser) {
-      throw new Error("Usuario no autenticado");
-    }
-
-    const link = await db
-      .select({ id: exerciseLinks.id })
-      .from(exerciseLinks)
-      .where(
-        and(
-          eq(exerciseLinks.id, linkId),
-          eq(exerciseLinks.creatorId, currentUser.id)
-        )
-      )
-      .limit(1);
-
-    if (!link.length) {
-      throw new Error("Enlace no encontrado");
-    }
-
-    await db.delete(exerciseLinks).where(eq(exerciseLinks.id, linkId));
-
-    return { success: true };
-  } catch (error) {
-    console.error("Error deleting exercise link:", error);
-    throw error;
+  if (!currentUser) {
+    throw new Error("Usuario no autenticado");
   }
+
+  const link = await db
+    .select({ id: exerciseLinks.id })
+    .from(exerciseLinks)
+    .where(
+      and(
+        eq(exerciseLinks.id, linkId),
+        eq(exerciseLinks.creatorId, currentUser.id)
+      )
+    )
+    .limit(1);
+
+  if (!link.length) {
+    throw new Error("Enlace no encontrado");
+  }
+
+  await db.delete(exerciseLinks).where(eq(exerciseLinks.id, linkId));
+
+  return { success: true };
 }
 
 export async function getExerciseLinkByToken(token: string) {
@@ -155,15 +140,10 @@ export async function saveExerciseResults(
   exerciseItemId: number,
   results: object[]
 ) {
-  try {
-    await db.insert(exerciseResults).values({
-      linkId,
-      results,
-      templateItemId: exerciseItemId,
-    });
-    return { ok: true };
-  } catch (error) {
-    console.error("Error guardando resultados del ejercicio:", error);
-    throw error;
-  }
+  await db.insert(exerciseResults).values({
+    linkId,
+    results,
+    templateItemId: exerciseItemId,
+  });
+  return { ok: true };
 }

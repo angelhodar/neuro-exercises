@@ -1,4 +1,12 @@
 import { toNextJsHandler } from "better-auth/next-js";
 import { auth } from "@/lib/auth/auth.server";
+import { withAppRoute } from "@/lib/evlog";
 
-export const { GET, POST } = toNextJsHandler(auth.handler);
+const handler = toNextJsHandler(auth.handler);
+
+export const GET = withAppRoute("/api/auth/[...all]", "auth.get", handler.GET);
+export const POST = withAppRoute(
+  "/api/auth/[...all]",
+  "auth.post",
+  handler.POST
+);

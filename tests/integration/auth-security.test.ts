@@ -5,11 +5,18 @@ import { createServer } from "node:http";
 import { createRequire, Module, registerHooks } from "node:module";
 import { text } from "node:stream/consumers";
 import { after, before, mock, test } from "node:test";
+import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { PGlite } from "@electric-sql/pglite";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
+import type { WideEvent } from "evlog";
+import {
+  enableDiagnosticsChannel,
+  subscribeToWideEvents,
+} from "evlog/diagnostics";
+import { z } from "zod";
 import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
 import * as schema from "@/lib/db/schema";
 
@@ -124,8 +131,21 @@ before(async () => {
 
   const nextHeaders = require("next/headers") as typeof import("next/headers");
   const nextCache = require("next/cache") as typeof import("next/cache");
+  const nextServer = require("next/server") as typeof import("next/server");
   mock.method(nextHeaders, "headers", () => Promise.resolve(requestHeaders));
   mock.method(nextCache, "revalidatePath", () => {});
+  mock.method(
+    nextServer,
+    "after",
+    (task: Parameters<typeof nextServer.after>[0]) => {
+      if (typeof task === "function") {
+        // These handlers are called outside Next's server; let their drains complete.
+        queueMicrotask(() => {
+          void task();
+        });
+      }
+    }
+  );
 
   const { db } = await import("@/lib/db");
   Object.assign(db.query, database.query);
@@ -622,16 +642,17 @@ test("generation requests enforce authentication, validation, and exercise owner
   assert.equal(saved.status, "PENDING");
 });
 
-test("anonymous patient mutations retain their Unauthorized error and read fallbacks", async () => {
+test("anonymous patient mutations are denied and reads retain their fallbacks", async () => {
   setRequestCookie();
   assert.deepEqual(await patientsActions.getPatients(), []);
   assert.equal(await patientsActions.getPatientById(1), null);
+  const creation = await patientsActions.createPatient({
+    firstName: "Private",
+    lastName: "Patient",
+  });
+  assert.equal(creation.ok, false);
+  assert.equal(creation.error.code, "auth.SESSION_REQUIRED");
   const mutations = [
-    () =>
-      patientsActions.createPatient({
-        firstName: "Private",
-        lastName: "Patient",
-      }),
     () => patientsActions.updatePatient(1, { firstName: "Changed" }),
     () => patientsActions.deletePatient(1),
     () =>
@@ -660,10 +681,12 @@ test("anonymous patient mutations retain their Unauthorized error and read fallb
 
 test("patient data and child records cannot be accessed or mutated by another user", async () => {
   setRequestCookie(ownerCookie);
-  const patient = await patientsActions.createPatient({
+  const creation = await patientsActions.createPatient({
     firstName: "Private",
     lastName: "Patient",
   });
+  assert.ok(creation.ok);
+  const patient = creation.data;
   const session = await patientsActions.createPatientSession({
     discipline: "speech",
     patientId: patient.id,
@@ -711,10 +734,12 @@ test("patient data and child records cannot be accessed or mutated by another us
     patientsActions.deletePatientTest(result.id, patient.id)
   );
 
-  const ownPatient = await patientsActions.createPatient({
+  const ownCreation = await patientsActions.createPatient({
     firstName: "Other",
     lastName: "Patient",
   });
+  assert.ok(ownCreation.ok);
+  const ownPatient = ownCreation.data;
   await assert.rejects(
     patientsActions.updatePatientSession(session.id, ownPatient.id, {
       observations: "Wrong parent",
@@ -1015,14 +1040,186 @@ test("requirements API rejects anonymous requests, foreign drafts, and stale rev
       headers: { "content-type": "application/json", cookie },
       method: "POST",
     });
-  const context = { params: Promise.resolve({}) };
-  const unauthorized = await POST(request("", 0), context);
-  assert.equal(unauthorized.status, 401);
-  assert.equal(await unauthorized.text(), "No autorizado");
-  assert.equal((await POST(request(memberCookie, 0), context)).status, 404);
-  assert.equal((await POST(request(ownerCookie, 99), context)).status, 409);
+  const cases = [
+    { code: "auth.SESSION_REQUIRED", cookie: "", revision: 0, status: 401 },
+    {
+      code: "exercise.DRAFT_NOT_FOUND",
+      cookie: memberCookie,
+      revision: 0,
+      status: 404,
+    },
+    {
+      code: "exercise.DRAFT_CONFLICT",
+      cookie: ownerCookie,
+      revision: 99,
+      status: 409,
+    },
+  ];
+  await Promise.all(
+    cases.map(async ({ code, cookie, revision, status }) => {
+      const response = await POST(request(cookie, revision));
+      assert.equal(response.status, status);
+      z.strictObject({
+        error: z.strictObject({ code: z.literal(code), requestId: z.uuid() }),
+      }).parse(await response.json());
+    })
+  );
   assert.equal((await findRequirementDraft(id, ownerId))?.revision, 0);
 });
+
+function refinementRequest(draftId: string, cookie: string, prompt: string) {
+  return new Request(
+    "http://localhost:3000/api/exercise-refinement?private=query-secret",
+    {
+      body: JSON.stringify({
+        draftId,
+        messages: [
+          {
+            id: "prompt",
+            parts: [{ text: prompt, type: "text" }],
+            role: "user",
+          },
+        ],
+        revision: 0,
+      }),
+      headers: { cookie, "x-request-id": "untrusted-client-id" },
+      method: "POST",
+    }
+  );
+}
+
+test(
+  "refinement keeps concurrent stream outcomes and AI metadata on their own request",
+  { timeout: 5000 },
+  async (t) => {
+    const { createRequirementDraft } = await import("@/app/actions/exercises");
+    const { POST } = await import("@/app/api/exercise-refinement/route");
+    const { config } = await import("@/lib/config");
+    const { findRequirementDraft } =
+      await import("@/lib/exercises/requirement-drafts");
+
+    setRequestCookie(ownerCookie);
+    const first = await createRequirementDraft("First synthetic draft");
+    setRequestCookie(memberCookie);
+    const second = await createRequirementDraft("Second synthetic draft");
+
+    const previousApiKey = process.env.AI_GATEWAY_API_KEY;
+    process.env.AI_GATEWAY_API_KEY = "synthetic-gateway-test";
+    t.after(() => {
+      if (previousApiKey === undefined) {
+        delete process.env.AI_GATEWAY_API_KEY;
+      } else {
+        process.env.AI_GATEWAY_API_KEY = previousApiKey;
+      }
+    });
+    const gatewayFetch = t.mock.method(
+      globalThis,
+      "fetch",
+      async (...[input, init]: Parameters<typeof fetch>) => {
+        const request = new Request(input, init);
+        assert.equal(
+          request.url,
+          "https://ai-gateway.vercel.sh/v4/ai/language-model"
+        );
+        assert.equal(
+          request.headers.get("ai-language-model-id"),
+          config.AI_REQUIREMENTS_MODEL
+        );
+        const chunks: LanguageModelV4StreamPart[] = (
+          await request.text()
+        ).includes("Fail this turn")
+          ? [
+              {
+                error: "synthetic provider body that must stay private",
+                type: "error",
+              },
+            ]
+          : [
+              { id: "answer", type: "text-start" },
+              { delta: "Synthetic answer", id: "answer", type: "text-delta" },
+              { id: "answer", type: "text-end" },
+              {
+                finishReason: { raw: undefined, unified: "stop" },
+                type: "finish",
+                usage: {
+                  inputTokens: {
+                    cacheRead: undefined,
+                    cacheWrite: undefined,
+                    noCache: 3,
+                    total: 3,
+                  },
+                  outputTokens: { reasoning: undefined, text: 10, total: 10 },
+                },
+              },
+            ];
+        return new Response(
+          chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join(""),
+          {
+            headers: { "content-type": "text/event-stream" },
+          }
+        );
+      }
+    );
+
+    t.after(await enableDiagnosticsChannel());
+    const events: WideEvent[] = [];
+    const errorOutput: unknown[][] = [];
+    t.mock.method(console, "error", (...args: unknown[]) => {
+      errorOutput.push(args);
+    });
+    const finished = Promise.withResolvers<undefined>();
+    t.after(
+      await subscribeToWideEvents((event) => {
+        if (event.operation === "exercise.refine") {
+          events.push(event);
+          if (events.length === 2) {
+            finished.resolve(undefined);
+          }
+        }
+      })
+    );
+    const [success, failure] = await Promise.all([
+      POST(refinementRequest(first.id, ownerCookie, "Complete this turn")),
+      POST(refinementRequest(second.id, memberCookie, "Fail this turn")),
+    ]);
+    assert.equal(success.status, 200);
+    assert.equal(failure.status, 200);
+    assert.equal(failure.headers.get("x-draft-revision"), "1");
+    const [answer, error] = await Promise.all([success.text(), failure.text()]);
+    assert.match(answer, /Synthetic answer/u);
+    assert.equal(gatewayFetch.mock.callCount(), 2);
+    assert.match(error, /exercise\.REFINEMENT_FAILED/u);
+    assert.doesNotMatch(error, /synthetic provider body/u);
+    await finished.promise;
+
+    const completed = events.find((event) => event.userId === ownerId);
+    const failed = events.find((event) => event.userId === memberId);
+    assert.ok(completed && failed);
+    assert.equal(events.length, 2);
+    assert.equal(completed.outcome, "completed");
+    assert.equal(failed.outcome, "failed");
+    assert.equal(failed.errorCode, "exercise.REFINEMENT_FAILED");
+    assert.equal(failed.status, 200);
+    assert.notEqual(completed.requestId, failed.requestId);
+    assert.match(JSON.stringify(completed.ai), /"totalTokens":13/u);
+    assert.doesNotMatch(
+      JSON.stringify(events),
+      /synthetic provider body|Complete this turn|Fail this turn|Synthetic answer|untrusted-client-id|query-secret/u
+    );
+    assert.doesNotMatch(
+      errorOutput.flat().map(String).join("\n"),
+      /synthetic provider body/u
+    );
+    assert.equal(
+      (await findRequirementDraft(first.id, ownerId))?.messages.length,
+      2
+    );
+    assert.equal(
+      (await findRequirementDraft(second.id, memberId))?.messages.length,
+      1
+    );
+  }
+);
 
 test("withAuth forwards route params and returns the stream response unchanged", async () => {
   const { withAuth } = await import("@/lib/auth/with-auth");
@@ -1049,10 +1246,11 @@ test("withAuth forwards route params and returns the stream response unchanged",
 
 test("revoked sessions are rejected even with an unexpired cookie cache", async () => {
   setRequestCookie(ownerCookie);
-  const patient = await patientsActions.createPatient({
+  const creation = await patientsActions.createPatient({
     firstName: "Revoked session",
     lastName: "Test",
   });
+  assert.ok(creation.ok);
   const response = await localAuth.api.signInEmail({
     asResponse: true,
     body: { email: "owner@example.invalid", password },
@@ -1078,7 +1276,7 @@ test("revoked sessions are rejected even with an unexpired cookie cache", async 
   setRequestCookie(cachedCookie);
   assert.equal(await usersActions.getCurrentUser(), null);
   await assert.rejects(
-    patientsActions.updatePatient(patient.id, { firstName: "Revoked" })
+    patientsActions.updatePatient(creation.data.id, { firstName: "Revoked" })
   );
   const { NextRequest } = await import("next/server");
   const { POST } = await import("@/app/api/exercise-refinement/route");
@@ -1086,8 +1284,7 @@ test("revoked sessions are rejected even with an unexpired cookie cache", async 
     new NextRequest("http://localhost:3000/api/exercise-refinement", {
       headers: { cookie: cachedCookie },
       method: "POST",
-    }),
-    { params: Promise.resolve({}) }
+    })
   );
   assert.equal(refinement.status, 401);
 });

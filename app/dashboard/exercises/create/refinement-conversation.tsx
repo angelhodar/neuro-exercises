@@ -41,6 +41,7 @@ import {
   MessageScrollerViewport,
 } from "@/components/ui/message-scroller";
 import type { ProposeBriefPart } from "@/lib/ai/agents/refiner/brief-approval";
+import { getErrorMessage, readResponseErrorCode } from "@/lib/errors/messages";
 import {
   exerciseRevisionSchema,
   MAX_BRIEF_FEEDBACK_LENGTH,
@@ -290,10 +291,12 @@ export function RefinementConversation() {
                     role="alert"
                   >
                     <span>
-                      {APICallError.isInstance(error) &&
-                      error.statusCode === 409
-                        ? "El borrador cambió en otra pestaña. Recarga para continuar."
-                        : "No se pudo completar la revisión. Inténtalo de nuevo."}
+                      {getErrorMessage(
+                        APICallError.isInstance(error)
+                          ? readResponseErrorCode(error.responseBody)
+                          : error.message,
+                        "exercise.REFINEMENT_FAILED"
+                      )}
                     </span>
                     <Button
                       disabled={busy || creating}

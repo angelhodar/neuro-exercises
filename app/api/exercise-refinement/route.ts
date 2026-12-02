@@ -1,14 +1,22 @@
 import {
   consumeStream,
-  createAgentUIStreamResponse,
+  createAgentUIStream,
+  createUIMessageStream,
+  createUIMessageStreamResponse,
+  safeValidateUIMessages,
   validateUIMessages,
 } from "ai";
-import type { NextRequest } from "next/server";
+import type { RequestLogger } from "evlog";
+import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
-import { exerciseRefinementAgent } from "@/lib/ai/agents/refiner/agent";
+import {
+  createLoggedRefinementAgent,
+  exerciseRefinementAgent,
+} from "@/lib/ai/agents/refiner/agent";
 import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
-import type { AuthUser } from "@/lib/auth/require-auth";
-import { withAuth } from "@/lib/auth/with-auth";
+import { getAuthSession } from "@/lib/auth/require-auth";
+import { authErrors, exerciseErrors } from "@/lib/errors/catalog";
+import { errorResponse, recordFailure, withAppRoute } from "@/lib/evlog";
 import {
   findRequirementDraft,
   saveRequirementDraftResponse,
@@ -17,33 +25,36 @@ import {
 
 const MAX_REFINEMENT_PAYLOAD_LENGTH = 250_000;
 const MAX_TEXT_PART_LENGTH = 5000;
+const requestSchema = z.object({
+  draftId: z.uuid(),
+  messages: z.array(z.unknown()),
+  revision: z.number().int().min(0),
+});
 
-async function refineExercise(
-  request: NextRequest,
-  { user }: { user: AuthUser }
-) {
-  let messages: ExerciseRefinementMessage[];
-  let draftId: string;
-  let revision: number;
-  try {
-    const body = z
-      .object({
-        draftId: z.uuid(),
-        messages: z.array(z.unknown()),
-        revision: z.number().int().min(0),
-      })
-      .parse(await request.json());
-    ({ draftId, revision } = body);
-    if (JSON.stringify(body.messages).length > MAX_REFINEMENT_PAYLOAD_LENGTH) {
-      return new Response("Solicitud demasiado grande", { status: 413 });
-    }
-    messages = await validateUIMessages<ExerciseRefinementMessage>({
-      messages: body.messages,
-      tools: exerciseRefinementAgent.tools,
-    });
-  } catch {
-    return new Response("Solicitud no válida", { status: 400 });
+async function refineExercise(request: Request, log: RequestLogger) {
+  const session = await getAuthSession(request.headers, log);
+  if (!session?.user) {
+    return errorResponse(log, authErrors.SESSION_REQUIRED());
   }
+  const { user } = session;
+  const body = requestSchema.safeParse(await request.json().catch(() => null));
+  if (!body.success) {
+    return errorResponse(log, exerciseErrors.INVALID_REFINEMENT_REQUEST());
+  }
+  const { draftId, revision } = body.data;
+  if (
+    JSON.stringify(body.data.messages).length > MAX_REFINEMENT_PAYLOAD_LENGTH
+  ) {
+    return errorResponse(log, exerciseErrors.REFINEMENT_TOO_LARGE());
+  }
+  const validated = await safeValidateUIMessages<ExerciseRefinementMessage>({
+    messages: body.data.messages,
+    tools: exerciseRefinementAgent.tools,
+  });
+  if (!validated.success) {
+    return errorResponse(log, exerciseErrors.INVALID_REFINEMENT_REQUEST());
+  }
+  const { data: messages } = validated;
 
   const hasInvalidContent = messages.some((message) =>
     message.parts.some(
@@ -53,13 +64,14 @@ async function refineExercise(
     )
   );
   if (hasInvalidContent) {
-    return new Response("Contenido no válido", { status: 400 });
+    return errorResponse(log, exerciseErrors.INVALID_REFINEMENT_REQUEST());
   }
 
   const draft = await findRequirementDraft(draftId, user.id);
   if (!draft) {
-    return new Response("Borrador no encontrado", { status: 404 });
+    return errorResponse(log, exerciseErrors.DRAFT_NOT_FOUND());
   }
+  log.set({ draft: { id: draft.id }, stage: "save_turn" });
   const saved = await saveRequirementDraftTurn({
     creatorId: user.id,
     id: draftId,
@@ -67,23 +79,51 @@ async function refineExercise(
     revision,
   });
   if (!saved) {
-    return new Response(
-      "El borrador cambió en otra pestaña. Recarga para continuar.",
-      { status: 409 }
-    );
+    return errorResponse(log, exerciseErrors.DRAFT_CONFLICT());
   }
   const headers = { "x-draft-revision": String(saved.revision) };
+  log.set({ draft: { revision: saved.revision }, stage: "generate" });
+  let streamFailed = false;
+
+  function onStreamError(error: unknown) {
+    const failure = exerciseErrors.DRAFT_CONFLICT.is(error)
+      ? error
+      : exerciseErrors.REFINEMENT_FAILED();
+    if (request.signal.aborted) {
+      log.set({ outcome: "cancelled" });
+      return failure.code;
+    }
+    return recordFailure(log, failure).error.code;
+  }
+
   try {
-    return await createAgentUIStreamResponse({
+    const stream = await createAgentUIStream({
       abortSignal: request.signal,
-      agent: exerciseRefinementAgent,
-      consumeSseStream: consumeStream,
-      headers,
-      onError: () => "No se pudo completar la revisión.",
-      onEnd: async ({ messages: completedMessages, isAborted, outcome }) => {
-        if (isAborted || outcome.status !== "completed") {
+      agent: createLoggedRefinementAgent(log),
+      messageMetadata: ({ part }) => {
+        if (part.type === "error") {
+          streamFailed = true;
+        }
+      },
+      onError: () => exerciseErrors.REFINEMENT_FAILED.code,
+      onEnd: async ({
+        messages: completedMessages,
+        isAborted,
+        isCancelled,
+        outcome,
+      }) => {
+        if (isAborted || isCancelled || request.signal.aborted) {
+          log.set({ outcome: "cancelled" });
           return;
         }
+        // The SDK can send an error chunk followed by a finish chunk.
+        if (streamFailed || outcome.status !== "completed") {
+          onStreamError(
+            outcome.status === "failed" ? outcome.error : undefined
+          );
+          return;
+        }
+        log.set({ stage: "save_response" });
         await saveRequirementDraftResponse({
           creatorId: user.id,
           id: draftId,
@@ -93,22 +133,28 @@ async function refineExercise(
           }),
           revision: saved.revision,
         });
+        log.set({ outcome: "completed" });
       },
       uiMessages: messages,
     });
+    return createUIMessageStreamResponse({
+      consumeSseStream: consumeStream,
+      headers,
+      // Converts a failure in the inner stream's persistence callback to an SSE error.
+      stream: createUIMessageStream({
+        execute: ({ writer }) => writer.merge(stream),
+        onError: onStreamError,
+      }),
+    });
   } catch (error) {
-    console.error("Error refining exercise requirements:", error);
-    return new Response(
-      "No se pudo completar la revisión. Reintenta el borrador.",
-      {
-        headers,
-        status: 500,
-      }
-    );
+    unstable_rethrow(error);
+    // The turn was saved before stream setup, so even this error needs the revision.
+    return errorResponse(log, exerciseErrors.REFINEMENT_FAILED(), headers);
   }
 }
 
-export const POST = withAuth(refineExercise, {
-  onAuthError: (error) =>
-    new Response("No autorizado", { status: error.status }),
-});
+export const POST = withAppRoute(
+  "/api/exercise-refinement",
+  "exercise.refine",
+  refineExercise
+);

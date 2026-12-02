@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { getErrorMessage } from "@/lib/errors/messages";
 
 const createPatientSchema = z.object({
   dateOfBirth: z.string().optional(),
@@ -59,7 +60,7 @@ export default function CreatePatientButton() {
   const onSubmit = async (data: CreatePatientFormValues) => {
     setIsLoading(true);
     try {
-      await createPatient({
+      const result = await createPatient({
         dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
         diagnosis: data.diagnosis || null,
         email: data.email || null,
@@ -68,12 +69,15 @@ export default function CreatePatientButton() {
         notes: data.notes || null,
         phone: data.phone || null,
       });
+      if (!result.ok) {
+        toast.error(getErrorMessage(result.error.code));
+        return;
+      }
       toast.success("Paciente creado exitosamente");
       form.reset();
       setOpen(false);
-    } catch (error) {
-      console.error("Error creating patient:", error);
-      toast.error("Error al crear el paciente");
+    } catch {
+      toast.error(getErrorMessage("patient.CREATE_FAILED"));
     } finally {
       setIsLoading(false);
     }

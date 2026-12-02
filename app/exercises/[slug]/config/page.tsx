@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
-import { getExerciseBySlug } from "@/app/actions/exercises";
 import { getExercisePresets } from "@/app/actions/presets";
 import { getCurrentUser } from "@/app/actions/users";
 import { exerciseHasAssets } from "@/app/exercises/loader";
 import { ExerciseConfigForm } from "@/components/exercises/exercise-config-form";
+import { getExerciseBySlug } from "@/lib/exercises/catalog";
 
 interface PageProps {
   params: Promise<{ slug: string }>;

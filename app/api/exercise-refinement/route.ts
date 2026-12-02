@@ -7,22 +7,21 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { exerciseRefinementAgent } from "@/lib/ai/agents/refiner/agent";
 import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
+import type { AuthUser } from "@/lib/auth/require-auth";
+import { withAuth } from "@/lib/auth/with-auth";
 import {
   findRequirementDraft,
   saveRequirementDraftResponse,
   saveRequirementDraftTurn,
-} from "@/lib/ai/agents/refiner/draft-repository";
-import { getAuthSession } from "@/lib/auth/require-auth";
+} from "@/lib/exercises/requirement-drafts";
 
 const MAX_REFINEMENT_PAYLOAD_LENGTH = 250_000;
 const MAX_TEXT_PART_LENGTH = 5000;
 
-export async function POST(request: NextRequest) {
-  const session = await getAuthSession(request.headers);
-  if (!session?.user) {
-    return new Response("No autorizado", { status: 401 });
-  }
-
+async function refineExercise(
+  request: NextRequest,
+  { user }: { user: AuthUser }
+) {
   let messages: ExerciseRefinementMessage[];
   let draftId: string;
   let revision: number;
@@ -57,12 +56,12 @@ export async function POST(request: NextRequest) {
     return new Response("Contenido no válido", { status: 400 });
   }
 
-  const draft = await findRequirementDraft(draftId, session.user.id);
+  const draft = await findRequirementDraft(draftId, user.id);
   if (!draft) {
     return new Response("Borrador no encontrado", { status: 404 });
   }
   const saved = await saveRequirementDraftTurn({
-    creatorId: session.user.id,
+    creatorId: user.id,
     id: draftId,
     messages,
     revision,
@@ -86,7 +85,7 @@ export async function POST(request: NextRequest) {
           return;
         }
         await saveRequirementDraftResponse({
-          creatorId: session.user.id,
+          creatorId: user.id,
           id: draftId,
           messages: await validateUIMessages<ExerciseRefinementMessage>({
             messages: completedMessages,
@@ -108,3 +107,8 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export const POST = withAuth(refineExercise, {
+  onAuthError: (error) =>
+    new Response("No autorizado", { status: error.status }),
+});

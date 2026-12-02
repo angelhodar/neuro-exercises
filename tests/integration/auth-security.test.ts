@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import { createRequire, Module } from "node:module";
+import { createRequire, Module, registerHooks } from "node:module";
 import { text } from "node:stream/consumers";
 import { after, before, mock, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
@@ -14,6 +14,18 @@ import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
 import * as schema from "@/lib/db/schema";
 
 const require = createRequire(`${process.cwd()}/package.json`);
+// Use the server-only marker's empty server export outside Next's bundler.
+const serverOnlyHook = registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === "server-only") {
+      return nextResolve(specifier, {
+        ...context,
+        conditions: [...context.conditions, "react-server"],
+      });
+    }
+    return nextResolve(specifier, context);
+  },
+});
 const postgres = new PGlite();
 const database = drizzle(postgres, { schema });
 const password = "Audit-password-2026";
@@ -190,6 +202,7 @@ before(async () => {
 });
 
 after(async () => {
+  serverOnlyHook.deregister();
   mock.restoreAll();
   await postgres.close();
 });
@@ -551,44 +564,62 @@ test("generation requests enforce authentication, validation, and exercise owner
   });
   const { NextRequest } = await import("next/server");
   const { POST } = await import("@/app/api/chat/route");
-  function request(body: unknown) {
-    return new NextRequest("http://localhost:3000/api/chat", {
+  function post(body: unknown) {
+    const request = new NextRequest("http://localhost:3000/api/chat", {
       body: JSON.stringify(body),
       headers: requestHeaders,
       method: "POST",
     });
+    return POST(request, { params: Promise.resolve({}) });
   }
   const messages = [
     { id: "user", parts: [{ text: "Refine", type: "text" }], role: "user" },
   ];
   setRequestCookie();
-  const anonymous = await POST(
-    request({ messages, slug: "private-generation" })
-  );
+  const anonymous = await post({ messages, slug: "private-generation" });
   assert.equal(anonymous.status, 401);
   assert.equal(await anonymous.text(), "No autorizado");
 
   setRequestCookie(ownerCookie);
-  assert.equal((await POST(request({ messages, slug: 123 }))).status, 400);
-  assert.equal(
-    (await POST(request({ messages, slug: "missing" }))).status,
-    404
-  );
-  await database.insert(schema.exercises).values({
-    creatorId: ownerId,
-    displayName: "Private generation",
-    slug: "private-generation",
-  });
+  assert.equal((await post({ messages, slug: 123 })).status, 400);
+  assert.equal((await post({ messages, slug: "missing" })).status, 404);
+  const [exercise] = await database
+    .insert(schema.exercises)
+    .values({
+      creatorId: ownerId,
+      displayName: "Private generation",
+      slug: "private-generation",
+    })
+    .returning();
   setRequestCookie(memberCookie);
-  const foreign = await POST(request({ messages, slug: "private-generation" }));
+  const foreign = await post({ messages, slug: "private-generation" });
   assert.equal(foreign.status, 403);
   assert.equal(await foreign.text(), "No autorizado");
   setRequestCookie(ownerCookie);
-  const noGeneration = await POST(
-    request({ messages, slug: "private-generation" })
-  );
+  const noGeneration = await post({ messages, slug: "private-generation" });
   assert.equal(noGeneration.status, 400);
   assert.equal(await noGeneration.text(), "No generation to process");
+
+  const {
+    createExerciseGeneration,
+    getExerciseGenerations,
+    updateExerciseGeneration,
+  } = await import("@/lib/exercises/generations");
+  const generation = await createExerciseGeneration({
+    exerciseId: exercise.id,
+    prompt: "Private prompt",
+  });
+  assert.ok(generation);
+  setRequestCookie(memberCookie);
+  assert.deepEqual(await getExerciseGenerations(exercise.id), []);
+  assert.equal(
+    await updateExerciseGeneration(generation.id, { status: "COMPLETED" }),
+    null
+  );
+  setRequestCookie(ownerCookie);
+  const [saved] = await getExerciseGenerations(exercise.id);
+  assert.equal(saved.id, generation.id);
+  assert.equal(saved.status, "PENDING");
 });
 
 test("anonymous patient mutations retain their Unauthorized error and read fallbacks", async () => {
@@ -801,14 +832,14 @@ test("a preview cannot be opened by a stranger or use another exercise's saved v
 });
 
 test("requirements drafts persist messages and are private to their creator", async () => {
-  const { createRequirementDraft } =
-    await import("@/app/actions/exercise-requirement-drafts");
+  const { createRequirementDraft } = await import("@/app/actions/exercises");
   const {
     findRequirementDraft,
+    linkRequirementDraftToExercise,
     listRequirementDrafts,
     saveRequirementDraftTurn,
     saveRequirementDraftResponse,
-  } = await import("@/lib/ai/agents/refiner/draft-repository");
+  } = await import("@/lib/exercises/requirement-drafts");
   setRequestCookie();
   await assert.rejects(createRequirementDraft("Private idea"));
   setRequestCookie(ownerCookie);
@@ -935,34 +966,85 @@ test("requirements drafts persist messages and are private to their creator", as
     (await findRequirementDraft(id, ownerId))?.messages,
     answered
   );
+
+  const [exercise] = await database
+    .insert(schema.exercises)
+    .values({
+      creatorId: ownerId,
+      displayName: "Draft exercise",
+      slug: "draft-exercise",
+    })
+    .returning({ id: schema.exercises.id });
+  await linkRequirementDraftToExercise(id, memberUser.user.id, exercise.id);
+  assert.equal(
+    (await findRequirementDraft(id, ownerId))?.createdExerciseId,
+    null
+  );
+  await linkRequirementDraftToExercise(id, ownerId, exercise.id);
+  assert.equal(
+    (await findRequirementDraft(id, ownerId))?.createdExerciseId,
+    exercise.id
+  );
+  assert.ok(
+    !(await listRequirementDrafts(ownerId)).some((draft) => draft.id === id)
+  );
+  assert.equal(
+    await saveRequirementDraftTurn({
+      creatorId: ownerId,
+      id,
+      messages: [],
+      revision: 2,
+    }),
+    undefined
+  );
 });
 
-test("requirements API rejects foreign and stale drafts before calling the agent", async () => {
-  const { createRequirementDraft } =
-    await import("@/app/actions/exercise-requirement-drafts");
+test("requirements API rejects anonymous requests, foreign drafts, and stale revisions before calling the agent", async () => {
+  const { createRequirementDraft } = await import("@/app/actions/exercises");
   const { POST } = await import("@/app/api/exercise-refinement/route");
   const { findRequirementDraft } =
-    await import("@/lib/ai/agents/refiner/draft-repository");
+    await import("@/lib/exercises/requirement-drafts");
   setRequestCookie(ownerCookie);
   const { id } = await createRequirementDraft("Private requirements");
   const draft = await findRequirementDraft(id, ownerId);
   assert.ok(draft);
+  const { NextRequest } = await import("next/server");
   const request = (cookie: string, revision: number) =>
-    new Request("http://localhost:3000/api/exercise-refinement", {
+    new NextRequest("http://localhost:3000/api/exercise-refinement", {
       body: JSON.stringify({ draftId: id, messages: draft.messages, revision }),
       headers: { "content-type": "application/json", cookie },
       method: "POST",
     });
-  const { NextRequest } = await import("next/server");
-  assert.equal(
-    (await POST(new NextRequest(request(memberCookie, 0)))).status,
-    404
-  );
-  assert.equal(
-    (await POST(new NextRequest(request(ownerCookie, 99)))).status,
-    409
-  );
+  const context = { params: Promise.resolve({}) };
+  const unauthorized = await POST(request("", 0), context);
+  assert.equal(unauthorized.status, 401);
+  assert.equal(await unauthorized.text(), "No autorizado");
+  assert.equal((await POST(request(memberCookie, 0), context)).status, 404);
+  assert.equal((await POST(request(ownerCookie, 99), context)).status, 409);
   assert.equal((await findRequirementDraft(id, ownerId))?.revision, 0);
+});
+
+test("withAuth forwards route params and returns the stream response unchanged", async () => {
+  const { withAuth } = await import("@/lib/auth/with-auth");
+  const { NextRequest } = await import("next/server");
+  const response = new Response("data: example\n\n", {
+    headers: { "content-type": "text/event-stream", "x-draft-revision": "1" },
+  });
+  const handler = withAuth<Promise<{ draftId: string }>>(
+    async (_request, { params, user }) => {
+      assert.equal(user.id, ownerId);
+      assert.deepEqual(await params, { draftId: "draft-1" });
+      return response;
+    }
+  );
+  const result = await handler(
+    new NextRequest("http://localhost:3000/api/drafts/draft-1", {
+      headers: { cookie: ownerCookie },
+    }),
+    { params: Promise.resolve({ draftId: "draft-1" }) }
+  );
+  assert.equal(result, response);
+  assert.equal(await result.text(), "data: example\n\n");
 });
 
 test("revoked sessions are rejected even with an unexpired cookie cache", async () => {
@@ -1004,7 +1086,8 @@ test("revoked sessions are rejected even with an unexpired cookie cache", async 
     new NextRequest("http://localhost:3000/api/exercise-refinement", {
       headers: { cookie: cachedCookie },
       method: "POST",
-    })
+    }),
+    { params: Promise.resolve({}) }
   );
   assert.equal(refinement.status, 401);
 });

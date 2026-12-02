@@ -1,6 +1,4 @@
 import { notFound } from "next/navigation";
-import { getExerciseBySlug } from "@/app/actions/exercises";
-import { getExerciseGenerations } from "@/app/actions/generations";
 import {
   ResizableHandle,
   ResizablePanel,
@@ -11,6 +9,8 @@ import { hasReviewBlobConfiguration } from "@/lib/ai/agents/reviewer/evidence";
 import { canEditExercise } from "@/lib/auth/can-edit-exercise";
 import { requireAuth } from "@/lib/auth/require-auth";
 import { config } from "@/lib/config";
+import { getExerciseBySlug } from "@/lib/exercises/catalog";
+import { getExerciseGenerations } from "@/lib/exercises/generations";
 import { Chat } from "./chat";
 import { ExerciseHeader } from "./exercise-header";
 import { FunctionalReview } from "./functional-review";

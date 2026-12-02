@@ -1,14 +1,14 @@
 import { validateUIMessages } from "ai";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
-import { getExerciseById } from "@/app/actions/exercises";
 import { exerciseRefinementAgent } from "@/lib/ai/agents/refiner/agent";
 import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
+import { requireAuth } from "@/lib/auth/require-auth";
+import { getExerciseById } from "@/lib/exercises/catalog";
 import {
   findRequirementDraft,
   listRequirementDrafts,
-} from "@/lib/ai/agents/refiner/draft-repository";
-import { requireAuth } from "@/lib/auth/require-auth";
+} from "@/lib/exercises/requirement-drafts";
 import CreateExercise from "./create-exercise";
 
 export default async function CreateExercisePage({

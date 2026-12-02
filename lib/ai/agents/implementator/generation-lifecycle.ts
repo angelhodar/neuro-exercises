@@ -2,8 +2,8 @@ import type { HarnessAgentSession } from "@ai-sdk/harness/agent";
 import type { Sandbox } from "@vercel/sandbox";
 import type { UIMessage } from "ai";
 import { z } from "zod";
-import type { updateExerciseGeneration } from "@/app/actions/generations";
 import type { releaseExerciseWorkspace } from "@/lib/ai/agents/common/workspace-repository";
+import type { ExerciseGenerationUpdates } from "@/lib/exercises/generations";
 
 interface GenerationDependencies {
   createCheckpoint: (sandbox: Sandbox, slug: string) => Promise<string>;
@@ -15,7 +15,7 @@ interface GenerationDependencies {
   ) => Promise<unknown>;
   updateGeneration: (
     id: number,
-    updates: Parameters<typeof updateExerciseGeneration>[1]
+    updates: ExerciseGenerationUpdates
   ) => Promise<unknown>;
 }
 

@@ -1,5 +1,5 @@
-import { getExercises } from "@/app/actions/exercises";
 import { exerciseHasAssets } from "@/app/exercises/loader";
+import { getExercises } from "@/lib/exercises/catalog";
 import CreateTemplateForm from "./create-template-form";
 
 export const dynamic = "force-dynamic";

@@ -11,12 +11,6 @@ import {
 } from "ai";
 import type { ModelMessage, UIMessage } from "ai";
 import type { NextRequest } from "next/server";
-import { getExerciseBySlug } from "@/app/actions/exercises";
-import {
-  createExerciseGeneration,
-  getExerciseGenerations,
-  updateExerciseGeneration,
-} from "@/app/actions/generations";
 import { getExerciseWorkspaceSandbox } from "@/lib/ai/agents/common/exercise-workspace";
 import {
   claimExerciseWorkspace,
@@ -28,8 +22,15 @@ import { exerciseAgent } from "@/lib/ai/agents/implementator/agent";
 import { createExerciseCheckpoint } from "@/lib/ai/agents/implementator/exercise-checkpoint";
 import { createGenerationLifecycle } from "@/lib/ai/agents/implementator/generation-lifecycle";
 import { createGenerationSummaryStream } from "@/lib/ai/agents/implementator/generation-summary-stream";
-import { auth } from "@/lib/auth/auth.server";
 import { assertCanEditExercise } from "@/lib/auth/can-edit-exercise";
+import type { AuthUser } from "@/lib/auth/require-auth";
+import { withAuth } from "@/lib/auth/with-auth";
+import { getExerciseBySlug } from "@/lib/exercises/catalog";
+import {
+  createExerciseGeneration,
+  getExerciseGenerations,
+  updateExerciseGeneration,
+} from "@/lib/exercises/generations";
 
 function messageText(message: UIMessage) {
   return message.parts
@@ -56,15 +57,10 @@ async function parseChatRequest(request: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
-  const session = await auth.api.getSession({
-    headers: req.headers,
-    query: { disableCookieCache: true },
-  });
-  if (!session?.user) {
-    return new Response("No autorizado", { status: 401 });
-  }
-
+async function generateExercise(
+  req: NextRequest,
+  { user }: { user: AuthUser }
+) {
   const body = await parseChatRequest(req);
   if (!body) {
     return new Response("Solicitud no válida", { status: 400 });
@@ -80,7 +76,7 @@ export async function POST(req: NextRequest) {
     return new Response("Exercise not found", { status: 404 });
   }
   try {
-    assertCanEditExercise(exercise, session.user);
+    assertCanEditExercise(exercise, user);
   } catch {
     return new Response("No autorizado", { status: 403 });
   }
@@ -215,3 +211,8 @@ export async function POST(req: NextRequest) {
     }),
   });
 }
+
+export const POST = withAuth(generateExercise, {
+  onAuthError: (error) =>
+    new Response("No autorizado", { status: error.status }),
+});

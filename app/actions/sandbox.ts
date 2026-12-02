@@ -1,14 +1,14 @@
 "use server";
 
-import { getExerciseById } from "@/app/actions/exercises";
+import { getGenerationPreviewSandbox } from "@/lib/ai/agents/common/exercise-workspace";
+import { assertCanEditExercise } from "@/lib/auth/can-edit-exercise";
+import { requireAuth } from "@/lib/auth/require-auth";
+import { getExerciseById } from "@/lib/exercises/catalog";
 import {
   getGenerationById,
   getLastCompletedGeneration,
   updateExerciseGeneration,
-} from "@/app/actions/generations";
-import { getGenerationPreviewSandbox } from "@/lib/ai/agents/common/exercise-workspace";
-import { assertCanEditExercise } from "@/lib/auth/can-edit-exercise";
-import { requireAuth } from "@/lib/auth/require-auth";
+} from "@/lib/exercises/generations";
 
 export async function initializeExercisePreview(
   exerciseId: number,

@@ -9,8 +9,10 @@ Use [`.env.example`](../.env.example) as a starting point. Never commit real sec
 | `DATABASE_URL` | Connection to the intended database. Use local development data or a separate preview database, not production data. |
 | `DATABASE_DRIVER` | Optional `postgres` or `neon` override; otherwise inferred from the database host. The local example uses `postgres`. |
 | `BETTER_AUTH_SECRET` | Stable random authentication secret of at least 32 characters. |
-| `BETTER_AUTH_URL` | The application's canonical authentication origin, including protocol. |
+| `BETTER_AUTH_URL` | The application's canonical authentication origin, including protocol. Set for local development and production. Leave unset for Vercel previews that use their generated hostnames. |
 | `BETTER_AUTH_BASE_URL` | Legacy fallback; prefer `BETTER_AUTH_URL`. |
+
+With Vercel system environment variables enabled, previews without an explicit auth origin use `VERCEL_URL` and `VERCEL_BRANCH_URL` as their allowed HTTPS auth hosts. For a preview served on a custom domain, set a branch-scoped `BETTER_AUTH_URL` matching that domain.
 
 ## Feature services
 

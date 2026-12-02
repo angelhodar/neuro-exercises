@@ -42,7 +42,7 @@ export function Nav() {
 
         <Button
           className="bg-blue-600 px-5 text-sm text-white hover:bg-blue-700"
-          render={<Link href="/login" />}
+          render={<Link href="/login" prefetch={false} />}
         >
           Acceder →
         </Button>

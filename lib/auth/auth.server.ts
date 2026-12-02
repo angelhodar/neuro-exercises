@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import type { BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { admin } from "better-auth/plugins/admin";
@@ -7,8 +8,27 @@ import { config } from "@/lib/config";
 import { db } from "@/lib/db/index";
 import * as schema from "@/lib/db/schema";
 
+function getAuthBaseURL(): BetterAuthOptions["baseURL"] {
+  const configuredURL = config.BETTER_AUTH_URL ?? config.BETTER_AUTH_BASE_URL;
+  if (configuredURL || config.VERCEL_ENV !== "preview") {
+    return configuredURL;
+  }
+
+  const allowedHosts = [config.VERCEL_URL, config.VERCEL_BRANCH_URL].filter(
+    (host) => host !== undefined
+  );
+  const [primaryHost] = allowedHosts;
+  if (primaryHost) {
+    return {
+      allowedHosts,
+      fallback: `https://${primaryHost}`,
+      protocol: "https",
+    };
+  }
+}
+
 export const auth = betterAuth({
-  baseURL: config.BETTER_AUTH_URL ?? config.BETTER_AUTH_BASE_URL,
+  baseURL: getAuthBaseURL(),
   database: drizzleAdapter(db, {
     provider: "pg",
     schema: {

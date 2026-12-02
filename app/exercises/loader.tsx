@@ -1,46 +1,25 @@
 import "server-only";
 
-import type { ExerciseAssets } from "@/app/exercises/assets";
-import { loadClientAssets } from "@/app/exercises/client-loader";
+import type { ComponentType } from "react";
+import { loadExerciseSchema } from "@/app/exercises/schema-loader";
 
-export type { ClientAssets, ExerciseAssets } from "@/app/exercises/assets";
-
-export async function loadExerciseAssets(
-  slug: string
-): Promise<ExerciseAssets | null> {
+export async function loadExercise(slug: string) {
   try {
-    const [{ Exercise }, { Results }, clientAssets] = await Promise.all([
+    const [{ Exercise }, { configSchema, defaultConfig }] = await Promise.all([
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Exercise props correspond to the config schema in the same slug directory.
       import(`@/app/exercises/${slug}/${slug}.exercise`) as Promise<{
-        Exercise: ExerciseAssets["ExerciseComponent"];
+        Exercise: ComponentType<{ config: Record<string, unknown> }>;
       }>,
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Result props correspond to the schemas in the same slug directory.
-      import(`@/app/exercises/${slug}/${slug}.results`) as Promise<{
-        Results: ExerciseAssets["ResultsComponent"];
-      }>,
-      loadClientAssets(slug),
+      loadExerciseSchema(slug),
     ]);
 
-    if (!clientAssets) {
-      return null;
-    }
-
     return {
-      ...clientAssets,
+      configSchema,
+      defaultConfig,
       ExerciseComponent: Exercise,
-      ResultsComponent: Results,
     };
   } catch (error) {
-    console.error(`Failed to load exercise assets for slug: ${slug}`, error);
+    console.error(`Failed to load exercise for slug: ${slug}`, error);
     return null;
-  }
-}
-
-export async function exerciseHasAssets(slug: string): Promise<boolean> {
-  try {
-    await import(`@/app/exercises/${slug}/${slug}.schema`);
-    return true;
-  } catch {
-    return false;
   }
 }

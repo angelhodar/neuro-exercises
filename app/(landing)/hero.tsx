@@ -46,7 +46,7 @@ export default function HeroSection() {
         >
           <Button
             className="h-auto bg-blue-600 px-6 py-3 text-base text-white shadow-lg shadow-blue-200 transition-all hover:bg-blue-700 hover:shadow-xl hover:shadow-blue-200 sm:px-8 sm:py-4 sm:text-lg"
-            render={<Link href="/login" />}
+            render={<Link href="/login" prefetch={false} />}
             size="lg"
           >
             Comenzar

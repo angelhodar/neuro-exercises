@@ -46,10 +46,12 @@ const configSchema = z
       .default("/vercel/neuro-exercises"),
     SERPER_API_KEY: z.string().optional(),
     VERCEL: z.string().optional(),
+    VERCEL_BRANCH_URL: z.preprocess(emptyAsUndefined, z.hostname().optional()),
     VERCEL_ENV: z.string().optional(),
     VERCEL_GIT_COMMIT_REF: z.string().optional(),
     VERCEL_GIT_COMMIT_SHA: z.string().optional(),
     VERCEL_PROJECT_ID: z.string().optional(),
+    VERCEL_URL: z.preprocess(emptyAsUndefined, z.hostname().optional()),
   })
   .transform((env) => ({
     ...env,

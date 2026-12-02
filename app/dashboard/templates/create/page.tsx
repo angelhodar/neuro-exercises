@@ -1,4 +1,4 @@
-import { exerciseHasAssets } from "@/app/exercises/loader";
+import { exerciseHasAssets } from "@/app/exercises/schema-loader";
 import { getExercises } from "@/lib/exercises/catalog";
 import CreateTemplateForm from "./create-template-form";
 

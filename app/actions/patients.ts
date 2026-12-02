@@ -2,6 +2,7 @@
 
 import { and, desc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { getCurrentUser } from "@/app/actions/users";
 import { db } from "@/lib/db";
 import {
   patientInsertSchema,
@@ -19,7 +20,6 @@ import type {
   NewPatientSession,
   NewPatientTest,
 } from "@/lib/db/schema";
-import { getCurrentUser } from "./users";
 
 const patientInputSchema = patientInsertSchema.omit({
   createdAt: true,

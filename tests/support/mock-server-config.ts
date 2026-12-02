@@ -5,7 +5,7 @@ const require = createRequire(`${process.cwd()}/package.json`);
 
 // Install before importing application code that consumes the config.
 export async function mockServerConfig() {
-  const original = await import("../../lib/config");
+  const original = await import("@/lib/config");
   const configModule = require.cache[require.resolve("./lib/config.ts")];
   if (!configModule) {
     throw new Error("Server config module was not loaded");

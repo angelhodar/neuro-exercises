@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import nodePath from "node:path";
 import { test } from "node:test";
-import { redactAttachment, redactError } from "../support/secret-reporter";
+import { redactAttachment, redactError } from "@/tests/support/secret-reporter";
 
 test("privileged credentials are redacted from errors and nested causes", () => {
   const error = {

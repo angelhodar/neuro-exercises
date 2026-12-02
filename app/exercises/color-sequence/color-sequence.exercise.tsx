@@ -2,12 +2,12 @@
 
 import { RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { useExerciseExecution } from "@/hooks/use-exercise-execution";
 import type {
   ColorSequenceConfig,
   ColorSequenceQuestionResult,
-} from "./color-sequence.schema";
+} from "@/app/exercises/color-sequence/color-sequence.schema";
+import { Button } from "@/components/ui/button";
+import { useExerciseExecution } from "@/hooks/use-exercise-execution";
 
 interface ColorSequenceExerciseProps {
   config: ColorSequenceConfig;

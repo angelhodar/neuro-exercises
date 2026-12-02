@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { useExerciseExecution } from "@/hooks/use-exercise-execution";
-import { STROOP_COLORS } from "./stroop-color-interference.schema";
+import { STROOP_COLORS } from "@/app/exercises/stroop-color-interference/stroop-color-interference.schema";
 import type {
   StroopColorInterferenceConfig,
   StroopColorInterferenceQuestionResult,
-} from "./stroop-color-interference.schema";
+} from "@/app/exercises/stroop-color-interference/stroop-color-interference.schema";
+import { Button } from "@/components/ui/button";
+import { useExerciseExecution } from "@/hooks/use-exercise-execution";
 
 interface StroopColorInterferenceExerciseProps {
   config: StroopColorInterferenceConfig;

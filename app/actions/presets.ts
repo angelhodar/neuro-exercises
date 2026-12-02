@@ -3,10 +3,10 @@
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { getCurrentUser } from "@/app/actions/users";
 import { db } from "@/lib/db";
 import { exerciseConfigPresets } from "@/lib/db/schema";
 import { baseExerciseConfigSchema } from "@/lib/schemas/base-schemas";
-import { getCurrentUser } from "./users";
 
 const presetConfigSchema = z.looseObject(baseExerciseConfigSchema.shape);
 

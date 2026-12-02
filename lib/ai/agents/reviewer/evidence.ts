@@ -3,10 +3,13 @@ import "server-only";
 import { del, get, put } from "@vercel/blob";
 import { getVercelOidcToken } from "@vercel/oidc";
 import type { Sandbox } from "@vercel/sandbox";
+import type { FunctionalReviewReport } from "@/lib/ai/agents/reviewer/report";
+import {
+  MAX_REVIEW_SCREENSHOTS,
+  MAX_SCREENSHOT_BYTES,
+} from "@/lib/ai/agents/reviewer/report";
+import { EVIDENCE_DIR } from "@/lib/ai/agents/reviewer/tools/browser-tools";
 import { config } from "@/lib/config";
-import type { FunctionalReviewReport } from "./report";
-import { MAX_REVIEW_SCREENSHOTS, MAX_SCREENSHOT_BYTES } from "./report";
-import { EVIDENCE_DIR } from "./tools/browser-tools";
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10]);
 

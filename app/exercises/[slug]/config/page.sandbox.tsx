@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
+import { getExerciseFromSandboxEnv } from "@/app/exercises/[slug]/parsers";
 import { loadExerciseAssets } from "@/app/exercises/loader";
 import { ExerciseConfigForm } from "@/components/exercises/exercise-config-form";
-import { getExerciseFromSandboxEnv } from "../parsers";
 
 interface PageProps {
   params: Promise<{ slug: string }>;

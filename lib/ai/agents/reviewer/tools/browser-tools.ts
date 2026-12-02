@@ -1,4 +1,4 @@
-import { PI_DIR } from "../pi-runtime";
+import { PI_DIR } from "@/lib/ai/agents/reviewer/pi-runtime";
 
 export const BROWSER_TOOLS = [
   "click",

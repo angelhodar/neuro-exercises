@@ -6,6 +6,9 @@ import {
   DashboardHeaderDescription,
   DashboardHeaderTitle,
 } from "@/app/dashboard/dashboard-header";
+import CreatePatientButton from "@/app/dashboard/patients/components/create-patient-button";
+import DeletePatientButton from "@/app/dashboard/patients/components/delete-patient-button";
+import EditPatientButton from "@/app/dashboard/patients/components/edit-patient-button";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -16,9 +19,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatDate } from "@/lib/utils";
-import CreatePatientButton from "./components/create-patient-button";
-import DeletePatientButton from "./components/delete-patient-button";
-import EditPatientButton from "./components/edit-patient-button";
 
 export const dynamic = "force-dynamic";
 

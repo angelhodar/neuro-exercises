@@ -1,6 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type {
+  ImageData,
+  VisualRecognitionConfig,
+  VisualRecognitionQuestionResult,
+} from "@/app/exercises/visual-recognition/visual-recognition.schema";
 import {
   MultimediaCard,
   MultimediaCardThumbnail,
@@ -10,11 +15,6 @@ import { Selectable } from "@/components/selectable";
 import { Badge } from "@/components/ui/badge";
 import { useExerciseExecution } from "@/hooks/use-exercise-execution";
 import { createBlobUrl } from "@/lib/utils";
-import type {
-  ImageData,
-  VisualRecognitionConfig,
-  VisualRecognitionQuestionResult,
-} from "./visual-recognition.schema";
 
 interface VisualRecognitionExerciseClientProps {
   config: VisualRecognitionConfig;

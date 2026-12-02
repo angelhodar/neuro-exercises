@@ -10,17 +10,17 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
-import type { ExerciseRefinementMessage } from "../../lib/ai/agents/refiner/agent";
-import * as schema from "../../lib/db/schema";
+import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
+import * as schema from "@/lib/db/schema";
 
 const require = createRequire(`${process.cwd()}/package.json`);
 const postgres = new PGlite();
 const database = drizzle(postgres, { schema });
 const password = "Audit-password-2026";
 let requestHeaders = new Headers();
-let usersActions: typeof import("../../app/actions/users");
-let organizationsActions: typeof import("../../app/actions/organizations");
-let patientsActions: typeof import("../../app/actions/patients");
+let usersActions: typeof import("@/app/actions/users");
+let organizationsActions: typeof import("@/app/actions/organizations");
+let patientsActions: typeof import("@/app/actions/patients");
 let localAuth: ReturnType<typeof createLocalAuth>;
 let ownerCookie: string;
 let memberCookie: string;
@@ -29,7 +29,7 @@ let ownerId: string;
 let memberId: string;
 
 function createLocalAuth(
-  options: typeof import("../../lib/auth/auth.server").auth.options
+  options: typeof import("@/lib/auth/auth.server").auth.options
 ) {
   const [organizationPlugin, adminPlugin] = options.plugins;
   return betterAuth({
@@ -115,7 +115,7 @@ before(async () => {
   mock.method(nextHeaders, "headers", () => Promise.resolve(requestHeaders));
   mock.method(nextCache, "revalidatePath", () => {});
 
-  const { db } = await import("../../lib/db");
+  const { db } = await import("@/lib/db");
   Object.assign(db.query, database.query);
   mock.method(db, "select", database.select.bind(database));
   mock.method(
@@ -134,7 +134,7 @@ before(async () => {
     database.delete.bind(database) as unknown as typeof db.delete
   );
 
-  const { auth } = await import("../../lib/auth/auth.server");
+  const { auth } = await import("@/lib/auth/auth.server");
   localAuth = createLocalAuth(auth.options);
   type ApiMethods = Record<string, (...args: unknown[]) => unknown>;
   const appApi = auth.api as unknown as ApiMethods;
@@ -154,9 +154,9 @@ before(async () => {
     );
   }
 
-  usersActions = await import("../../app/actions/users");
-  organizationsActions = await import("../../app/actions/organizations");
-  patientsActions = await import("../../app/actions/patients");
+  usersActions = await import("@/app/actions/users");
+  organizationsActions = await import("@/app/actions/organizations");
+  patientsActions = await import("@/app/actions/patients");
 
   const owner = await localAuth.api.createUser({
     body: {
@@ -431,7 +431,7 @@ test("accepting an invitation requires verified ownership of the recipient email
 });
 
 test("media upload delegation requires authentication and uses OIDC for one pathname", async (t) => {
-  const { POST } = await import("../../app/api/media/upload/route");
+  const { POST } = await import("@/app/api/media/upload/route");
   const originalEnv = process.env;
   const signedTokenRequests: {
     authorization: string | undefined;
@@ -550,7 +550,7 @@ test("generation requests enforce authentication, validation, and exercise owner
     }
   });
   const { NextRequest } = await import("next/server");
-  const { POST } = await import("../../app/api/chat/route");
+  const { POST } = await import("@/app/api/chat/route");
   function request(body: unknown) {
     return new NextRequest("http://localhost:3000/api/chat", {
       body: JSON.stringify(body),
@@ -735,7 +735,7 @@ test("patient data and child records cannot be accessed or mutated by another us
 
 test("presets can be read and deleted only by their creator", async () => {
   const { createExercisePreset, deleteExercisePreset, getExercisePresets } =
-    await import("../../app/actions/presets");
+    await import("@/app/actions/presets");
   const [exercise] = await database
     .insert(schema.exercises)
     .values({ displayName: "Preset privacy", slug: "preset-privacy" })
@@ -764,8 +764,7 @@ test("presets can be read and deleted only by their creator", async () => {
 });
 
 test("a preview cannot be opened by a stranger or use another exercise's saved version", async () => {
-  const { initializeExercisePreview } =
-    await import("../../app/actions/sandbox");
+  const { initializeExercisePreview } = await import("@/app/actions/sandbox");
   const [first, second] = await database
     .insert(schema.exercises)
     .values([
@@ -803,13 +802,13 @@ test("a preview cannot be opened by a stranger or use another exercise's saved v
 
 test("requirements drafts persist messages and are private to their creator", async () => {
   const { createRequirementDraft } =
-    await import("../../app/actions/exercise-requirement-drafts");
+    await import("@/app/actions/exercise-requirement-drafts");
   const {
     findRequirementDraft,
     listRequirementDrafts,
     saveRequirementDraftTurn,
     saveRequirementDraftResponse,
-  } = await import("../../lib/ai/agents/refiner/draft-repository");
+  } = await import("@/lib/ai/agents/refiner/draft-repository");
   setRequestCookie();
   await assert.rejects(createRequirementDraft("Private idea"));
   setRequestCookie(ownerCookie);
@@ -940,10 +939,10 @@ test("requirements drafts persist messages and are private to their creator", as
 
 test("requirements API rejects foreign and stale drafts before calling the agent", async () => {
   const { createRequirementDraft } =
-    await import("../../app/actions/exercise-requirement-drafts");
-  const { POST } = await import("../../app/api/exercise-refinement/route");
+    await import("@/app/actions/exercise-requirement-drafts");
+  const { POST } = await import("@/app/api/exercise-refinement/route");
   const { findRequirementDraft } =
-    await import("../../lib/ai/agents/refiner/draft-repository");
+    await import("@/lib/ai/agents/refiner/draft-repository");
   setRequestCookie(ownerCookie);
   const { id } = await createRequirementDraft("Private requirements");
   const draft = await findRequirementDraft(id, ownerId);
@@ -1000,7 +999,7 @@ test("revoked sessions are rejected even with an unexpired cookie cache", async 
     patientsActions.updatePatient(patient.id, { firstName: "Revoked" })
   );
   const { NextRequest } = await import("next/server");
-  const { POST } = await import("../../app/api/exercise-refinement/route");
+  const { POST } = await import("@/app/api/exercise-refinement/route");
   const refinement = await POST(
     new NextRequest("http://localhost:3000/api/exercise-refinement", {
       headers: { cookie: cachedCookie },
@@ -1043,7 +1042,7 @@ test("demoted administrators lose privileged access despite cached admin data", 
 });
 
 test("database-backed rate limiting bounds concurrent login attempts", async () => {
-  const { auth } = await import("../../lib/auth/auth.server");
+  const { auth } = await import("@/lib/auth/auth.server");
   const secondInstance = createLocalAuth(auth.options);
   const responses = await Promise.all(
     Array.from({ length: 6 }, (_, index) =>

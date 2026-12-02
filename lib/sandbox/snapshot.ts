@@ -1,6 +1,6 @@
 import { execSync } from "node:child_process";
 import { Sandbox } from "@vercel/sandbox";
-import { config } from "../config";
+import { config } from "@/lib/config";
 
 const LEADING_DOT_SLASH = /^\.\//;
 

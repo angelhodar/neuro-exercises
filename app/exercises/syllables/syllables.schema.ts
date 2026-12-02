@@ -1,6 +1,6 @@
 import { z } from "zod";
+import { getWordsBySyllableCount } from "@/app/exercises/syllables/spanish-words-dataset";
 import { baseExerciseConfigSchema } from "@/lib/schemas/base-schemas";
-import { getWordsBySyllableCount } from "./spanish-words-dataset";
 
 // Syllables specific configuration schema (in Spanish)
 export const syllablesSpecificConfigSchema = z.object({

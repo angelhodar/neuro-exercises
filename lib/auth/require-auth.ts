@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth/auth.server";
-import { hasRole } from "./roles";
+import { hasRole } from "@/lib/auth/roles";
 
 export type AuthUser = typeof auth.$Infer.Session.user;
 

@@ -2,10 +2,10 @@
 
 import { and, desc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { getCurrentUser } from "@/app/actions/users";
 import { db } from "@/lib/db";
 import type { NewExerciseLink } from "@/lib/db/schema";
 import { exerciseLinks, exerciseResults } from "@/lib/db/schema";
-import { getCurrentUser } from "./users";
 
 function generateSecureToken(): string {
   return crypto.randomUUID().replaceAll("-", "").slice(0, 12);

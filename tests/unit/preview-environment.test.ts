@@ -3,7 +3,7 @@ import { test } from "node:test";
 import {
   deploymentHeaders,
   previewBaseUrl,
-} from "../support/preview-environment";
+} from "@/tests/support/preview-environment";
 
 test("remote tests require an explicit HTTPS origin and a strong fixture token", (t) => {
   const previous = process.env;

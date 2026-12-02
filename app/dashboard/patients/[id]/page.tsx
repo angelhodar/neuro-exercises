@@ -7,6 +7,11 @@ import {
   DashboardHeaderDescription,
   DashboardHeaderTitle,
 } from "@/app/dashboard/dashboard-header";
+import {
+  DISCIPLINE_LABELS,
+  EVALUATED_PROCESS_LABELS,
+  SESSION_TYPE_LABELS,
+} from "@/app/dashboard/patients/constants";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -18,11 +23,6 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDate } from "@/lib/utils";
-import {
-  DISCIPLINE_LABELS,
-  EVALUATED_PROCESS_LABELS,
-  SESSION_TYPE_LABELS,
-} from "../constants";
 import CreateSessionButton from "./create-session-button";
 import CreateTestButton from "./create-test-button";
 import DeleteSessionButton from "./delete-session-button";

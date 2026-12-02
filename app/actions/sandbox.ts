@@ -1,5 +1,6 @@
 "use server";
 
+import { getExerciseById } from "@/app/actions/exercises";
 import {
   getGenerationById,
   getLastCompletedGeneration,
@@ -8,7 +9,6 @@ import {
 import { getGenerationPreviewSandbox } from "@/lib/ai/agents/common/exercise-workspace";
 import { assertCanEditExercise } from "@/lib/auth/can-edit-exercise";
 import { requireAuth } from "@/lib/auth/require-auth";
-import { getExerciseById } from "./exercises";
 
 export async function initializeExercisePreview(
   exerciseId: number,

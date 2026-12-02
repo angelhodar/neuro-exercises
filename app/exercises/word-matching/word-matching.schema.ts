@@ -1,6 +1,6 @@
 import { z } from "zod";
+import { wordGroups } from "@/app/exercises/word-matching/word-groups-dataset";
 import { baseExerciseConfigSchema } from "@/lib/schemas/base-schemas";
-import { wordGroups } from "./word-groups-dataset";
 
 // Word matching specific configuration schema
 export const wordMatchingSpecificConfigSchema = z.object({

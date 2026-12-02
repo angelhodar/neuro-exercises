@@ -2,25 +2,28 @@ import "server-only";
 
 import { readFile } from "node:fs/promises";
 import { Sandbox } from "@vercel/sandbox";
-import { config } from "@/lib/config.client";
-import type { Exercise } from "@/lib/db/schema";
-import { getSandboxNamespace } from "@/lib/sandbox/identity";
-import { createReviewPreviewSandbox } from "../common/exercise-workspace";
-import { collectReviewScreenshots } from "./evidence";
+import { createReviewPreviewSandbox } from "@/lib/ai/agents/common/exercise-workspace";
+import { collectReviewScreenshots } from "@/lib/ai/agents/reviewer/evidence";
 import {
   createReviewBrowserEnv,
   PI_DIR,
   preparePiSession,
   readPiAnswer,
   runPiSession,
-} from "./pi-runtime";
-import { REVIEW_INSTRUCTIONS } from "./prompt";
+} from "@/lib/ai/agents/reviewer/pi-runtime";
+import { REVIEW_INSTRUCTIONS } from "@/lib/ai/agents/reviewer/prompt";
 import {
   functionalReviewReportSchema,
   MAX_REVIEW_SCREENSHOTS,
   MAX_SCREENSHOT_BYTES,
-} from "./report";
-import { EVIDENCE_DIR, REVIEW_TOOLS } from "./tools/browser-tools";
+} from "@/lib/ai/agents/reviewer/report";
+import {
+  EVIDENCE_DIR,
+  REVIEW_TOOLS,
+} from "@/lib/ai/agents/reviewer/tools/browser-tools";
+import { config } from "@/lib/config.client";
+import type { Exercise } from "@/lib/db/schema";
+import { getSandboxNamespace } from "@/lib/sandbox/identity";
 
 const BROWSER_MCP_PATH = `${PI_DIR}/browser-mcp.ts`;
 

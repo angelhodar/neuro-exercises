@@ -8,27 +8,27 @@ import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createRequirementDraft } from "@/app/actions/exercise-requirement-drafts";
 import { createExercise } from "@/app/actions/exercises";
+import {
+  ExerciseCreationActionsContext,
+  ExerciseCreationStateContext,
+} from "@/app/dashboard/exercises/create/exercise-creation-context";
+import type {
+  ExerciseCreationActions,
+  ExerciseCreationState,
+} from "@/app/dashboard/exercises/create/exercise-creation-context";
+import {
+  shouldContinueRefinement,
+  withoutUnfinishedStep,
+} from "@/app/dashboard/exercises/create/refinement-chat";
+import {
+  getRefinementState,
+  getRequirementsStatus,
+} from "@/app/dashboard/exercises/create/refinement-view-state";
 import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
 import type { ProposeBriefPart } from "@/lib/ai/agents/refiner/brief-approval";
 import type { AskUserQuestionOutput } from "@/lib/ai/agents/refiner/tools/ask-user-question";
 import { exerciseRevisionSchema } from "@/lib/schemas/exercise-refinement";
 import type { ExerciseIdeaSchema } from "@/lib/schemas/exercises";
-import {
-  ExerciseCreationActionsContext,
-  ExerciseCreationStateContext,
-} from "./exercise-creation-context";
-import type {
-  ExerciseCreationActions,
-  ExerciseCreationState,
-} from "./exercise-creation-context";
-import {
-  shouldContinueRefinement,
-  withoutUnfinishedStep,
-} from "./refinement-chat";
-import {
-  getRefinementState,
-  getRequirementsStatus,
-} from "./refinement-view-state";
 
 export interface RequirementDraft {
   id: string;

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { and, desc, eq, isNotNull, lt } from "drizzle-orm";
+import type { ReviewRunView } from "@/lib/ai/agents/reviewer/report";
 import { canEditExercise } from "@/lib/auth/can-edit-exercise";
 import { getAuthSession } from "@/lib/auth/require-auth";
 import { db } from "@/lib/db";
@@ -9,7 +10,6 @@ import {
   exerciseFunctionalReviews,
   exercises,
 } from "@/lib/db/schema";
-import type { ReviewRunView } from "./report";
 
 export const reviewTimeoutMs = 270_000;
 const STALE_REVIEW_MS = 300_000;

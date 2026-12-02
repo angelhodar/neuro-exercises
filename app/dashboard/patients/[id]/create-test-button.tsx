@@ -7,6 +7,10 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { createPatientTest } from "@/app/actions/patients";
+import {
+  EVALUATED_PROCESS_LABELS,
+  EVALUATED_PROCESSES,
+} from "@/app/dashboard/patients/constants";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -33,7 +37,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { EVALUATED_PROCESS_LABELS, EVALUATED_PROCESSES } from "../constants";
 
 const createTestSchema = z.object({
   date: z.string().min(1, "La fecha es obligatoria"),

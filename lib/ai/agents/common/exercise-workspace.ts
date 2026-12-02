@@ -2,6 +2,10 @@ import { setTimeout as delay } from "node:timers/promises";
 import { Sandbox } from "@vercel/sandbox";
 import type { NetworkPolicy } from "@vercel/sandbox";
 import { getLatestSnapshot } from "@/app/actions/snapshots";
+import {
+  getOrCreateExerciseWorkspace,
+  updateExerciseWorkspace,
+} from "@/lib/ai/agents/common/workspace-repository";
 import { config } from "@/lib/config";
 import { config as publicConfig } from "@/lib/config.client";
 import type { Exercise } from "@/lib/db/schema";
@@ -14,10 +18,6 @@ import {
 import { createSnapshot } from "@/lib/sandbox/snapshot";
 import { createBlobUrl } from "@/lib/utils";
 import { extractFiles } from "@/lib/zip";
-import {
-  getOrCreateExerciseWorkspace,
-  updateExerciseWorkspace,
-} from "./workspace-repository";
 
 const DEV_SERVER_PORT = 3000;
 const SANDBOX_TIMEOUT_MS = 30 * 60 * 1000;

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ColorSequenceQuestionResult } from "@/app/exercises/color-sequence/color-sequence.schema";
 import { AccuracyDonutChart } from "@/components/exercises/charts/result-chart-card";
 import {
   Card,
@@ -16,7 +17,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type { ColorSequenceQuestionResult } from "./color-sequence.schema";
 
 const SEQUENCE_COLORS = [
   "bg-red-500",

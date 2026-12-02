@@ -3,14 +3,14 @@
 import { ArrowLeft, ChevronRight, Clock, Menu, Settings } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Progress } from "@/components/ui/progress";
+import { Separator } from "@/components/ui/separator";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useExerciseExecution } from "@/hooks/use-exercise-execution";
-import { Progress } from "../ui/progress";
-import { Separator } from "../ui/separator";
 import { FloatingBarButton } from "./exercise-floating-bar-button";
 import { ExerciseFullscreenButton } from "./exercise-fullscreen-button";
 

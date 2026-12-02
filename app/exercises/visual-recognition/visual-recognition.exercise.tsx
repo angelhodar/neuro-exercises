@@ -1,9 +1,9 @@
 import { getMediasByTags } from "@/app/actions/media";
-import { VisualRecognitionExerciseClient } from "./visual-recognition-exercise.client";
 import type {
   ImageData,
   VisualRecognitionConfig,
-} from "./visual-recognition.schema";
+} from "@/app/exercises/visual-recognition/visual-recognition.schema";
+import { VisualRecognitionExerciseClient } from "./visual-recognition-exercise.client";
 
 interface VisualRecognitionExerciseProps {
   config: VisualRecognitionConfig;

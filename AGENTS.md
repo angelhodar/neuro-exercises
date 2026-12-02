@@ -6,6 +6,7 @@ NeuroGranada helps rehabilitation professionals create and configure cognitive e
 
 - Use the Node version in `.nvmrc`, the pnpm version in `package.json`, and the committed lockfile.
 - Follow nearby code and existing components, forms, validation, and exercise lifecycle conventions. Inspect the implementation rather than relying on a fixed source-location map.
+- Use the `@/` alias for project-local imports. Components, pages, and layouts may use `./` to import from a component module in the same directory.
 - Prefer server-rendered components; keep browser-only behavior and interactivity on the client.
 - Enforce authentication, ownership, and organization permissions on the server. Navigation checks are not authorization.
 - Preserve support for local PostgreSQL and hosted databases, and keep previews separate from the application's production data access.

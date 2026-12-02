@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
-import { test } from "../support/fixtures";
-import { deploymentHeaders } from "../support/preview-environment";
-import { signInUser } from "../support/sign-in";
+import { test } from "@/tests/support/fixtures";
+import { deploymentHeaders } from "@/tests/support/preview-environment";
+import { signInUser } from "@/tests/support/sign-in";
 
 const ORGANIZATIONS_PATH = "/dashboard/organizations";
 

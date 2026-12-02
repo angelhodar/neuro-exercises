@@ -6,6 +6,15 @@ import { Brain, ChevronRight, Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 import {
+  useExerciseCreationActions,
+  useExerciseCreationState,
+} from "@/app/dashboard/exercises/create/exercise-creation-context";
+import { getLatestStepStartIndex } from "@/app/dashboard/exercises/create/refinement-chat";
+import type {
+  AskQuestionPart,
+  RefinementTextPart,
+} from "@/app/dashboard/exercises/create/refinement-chat";
+import {
   PromptInput,
   PromptInputBody,
   PromptInputFooter,
@@ -36,12 +45,6 @@ import {
   exerciseRevisionSchema,
   MAX_BRIEF_FEEDBACK_LENGTH,
 } from "@/lib/schemas/exercise-refinement";
-import {
-  useExerciseCreationActions,
-  useExerciseCreationState,
-} from "./exercise-creation-context";
-import { getLatestStepStartIndex } from "./refinement-chat";
-import type { AskQuestionPart, RefinementTextPart } from "./refinement-chat";
 import { QuestionAnswer, QuestionCard } from "./refinement-question";
 
 function AssistantPart({

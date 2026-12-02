@@ -1,5 +1,9 @@
 "use client";
 
+import type {
+  ReactionTimeGridConfig,
+  ReactionTimeQuestionResult,
+} from "@/app/exercises/reaction-time-grid/reaction-time-grid.schema";
 import {
   ResultBarChart,
   StatRow,
@@ -21,10 +25,6 @@ import {
   TableCell as TCell,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type {
-  ReactionTimeGridConfig,
-  ReactionTimeQuestionResult,
-} from "./reaction-time-grid.schema";
 
 const reactionTimeChartConfig = {
   correcto: { color: "var(--chart-2)", label: "Correcto" },

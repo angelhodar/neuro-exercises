@@ -4,6 +4,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Brain, Loader2, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
+import {
+  useExerciseCreationActions,
+  useExerciseCreationState,
+} from "@/app/dashboard/exercises/create/exercise-creation-context";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -21,10 +25,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { exerciseIdeaSchema } from "@/lib/schemas/exercises";
 import type { ExerciseIdeaSchema } from "@/lib/schemas/exercises";
-import {
-  useExerciseCreationActions,
-  useExerciseCreationState,
-} from "./exercise-creation-context";
 import { ExerciseCreationProvider } from "./exercise-creation-provider";
 import type { RequirementDraft } from "./exercise-creation-provider";
 import { RefinementConversation } from "./refinement-conversation";

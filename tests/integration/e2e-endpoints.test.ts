@@ -5,16 +5,16 @@ import { after, before, mock, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { verifyPassword } from "better-auth/crypto";
 import { drizzle } from "drizzle-orm/pglite";
-import { e2eIdentities } from "../../lib/e2e/fixtures";
-import { mockServerConfig } from "../support/mock-server-config";
+import { e2eIdentities } from "@/lib/e2e/fixtures";
+import { mockServerConfig } from "@/tests/support/mock-server-config";
 
 const token = "isolated-e2e-endpoint-token-at-least-32-characters";
 const namespace = "preview-endpoint-tests";
 const postgres = new PGlite();
 const database = drizzle(postgres);
-let DELETE: typeof import("../../app/api/e2e/cleanup/route").DELETE;
-let POST: typeof import("../../app/api/e2e/setup/route").POST;
-let authorizeE2E: typeof import("../../lib/e2e/access").authorizeE2E;
+let DELETE: typeof import("@/app/api/e2e/cleanup/route").DELETE;
+let POST: typeof import("@/app/api/e2e/setup/route").POST;
+let authorizeE2E: typeof import("@/lib/e2e/access").authorizeE2E;
 let configModule: Awaited<ReturnType<typeof mockServerConfig>>;
 
 function request(runId: string, body?: unknown) {
@@ -34,9 +34,9 @@ before(async () => {
   process.env.SANDBOX_NAMESPACE = namespace;
   process.env.VERCEL_ENV = "preview";
   configModule = await mockServerConfig();
-  ({ DELETE } = await import("../../app/api/e2e/cleanup/route"));
-  ({ POST } = await import("../../app/api/e2e/setup/route"));
-  ({ authorizeE2E } = await import("../../lib/e2e/access"));
+  ({ DELETE } = await import("@/app/api/e2e/cleanup/route"));
+  ({ POST } = await import("@/app/api/e2e/setup/route"));
+  ({ authorizeE2E } = await import("@/lib/e2e/access"));
   const files = (await readdir("drizzle"))
     .filter((file) => file.endsWith(".sql") && !file.startsWith("0003_"))
     .toSorted();
@@ -44,7 +44,7 @@ before(async () => {
     // oxlint-disable-next-line no-await-in-loop -- Apply migrations in order to isolated PostgreSQL.
     await postgres.exec(await readFile(`drizzle/${file}`, "utf-8"));
   }
-  const { db } = await import("../../lib/db");
+  const { db } = await import("@/lib/db");
   mock.method(
     db,
     "execute",

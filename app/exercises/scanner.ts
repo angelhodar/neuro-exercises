@@ -1,6 +1,6 @@
 import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { exerciseHasAssets } from "./loader";
+import { exerciseHasAssets } from "@/app/exercises/loader";
 
 const EXERCISES_DIR = path.join(process.cwd(), "app/exercises");
 const IGNORED_DIRS = new Set(["[slug]"]);

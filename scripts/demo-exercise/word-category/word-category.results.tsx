@@ -6,7 +6,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type { WordCategoryResult } from "./word-category.schema";
+import type { WordCategoryResult } from "@/scripts/demo-exercise/word-category/word-category.schema";
 
 export function Results({ results }: { results: WordCategoryResult[] }) {
   const correct = results.filter((result) => result.isCorrect).length;

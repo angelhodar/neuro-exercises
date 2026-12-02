@@ -10,6 +10,8 @@ import {
   DashboardHeaderDescription,
   DashboardHeaderTitle,
 } from "@/app/dashboard/dashboard-header";
+import AddMemberButton from "@/app/dashboard/organizations/components/add-member-button";
+import EditOrganizationButton from "@/app/dashboard/organizations/components/edit-organization-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,8 +25,6 @@ import {
 import { requireAuth } from "@/lib/auth/require-auth";
 import { hasRole } from "@/lib/auth/roles";
 import { formatDate } from "@/lib/utils";
-import AddMemberButton from "../components/add-member-button";
-import EditOrganizationButton from "../components/edit-organization-button";
 
 export default async function OrganizationPage({
   params,

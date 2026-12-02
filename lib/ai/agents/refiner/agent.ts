@@ -1,9 +1,9 @@
 import { ToolLoopAgent } from "ai";
 import type { InferAgentUIMessage } from "ai";
+import { refinementInstructions } from "@/lib/ai/agents/refiner/prompt";
+import { askUserQuestionTool } from "@/lib/ai/agents/refiner/tools/ask-user-question";
+import { proposeExerciseBriefTool } from "@/lib/ai/agents/refiner/tools/propose-exercise-brief";
 import { config } from "@/lib/config";
-import { refinementInstructions } from "./prompt";
-import { askUserQuestionTool } from "./tools/ask-user-question";
-import { proposeExerciseBriefTool } from "./tools/propose-exercise-brief";
 
 export const exerciseRefinementAgent = new ToolLoopAgent({
   instructions: refinementInstructions,

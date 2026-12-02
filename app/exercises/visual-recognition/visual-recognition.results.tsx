@@ -1,5 +1,6 @@
 "use client";
 
+import type { VisualRecognitionQuestionResult } from "@/app/exercises/visual-recognition/visual-recognition.schema";
 import {
   ResultBarChart,
   StatRow,
@@ -22,7 +23,6 @@ import {
   TableCell as TCell,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { VisualRecognitionQuestionResult } from "./visual-recognition.schema";
 
 const visualRecognitionChartConfig = {
   bajo: { color: "var(--chart-1)", label: "Bajo" },

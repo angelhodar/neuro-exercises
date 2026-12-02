@@ -1,5 +1,5 @@
+import EditExerciseButton from "@/app/dashboard/exercises/edit-exercise";
 import type { Exercise, ExerciseChatGeneration } from "@/lib/db/schema";
-import EditExerciseButton from "../edit-exercise";
 import { GenerationHistory } from "./generation-history";
 
 interface ExerciseHeaderProps {

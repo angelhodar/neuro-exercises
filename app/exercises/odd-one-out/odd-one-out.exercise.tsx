@@ -1,8 +1,8 @@
 import { inArray } from "drizzle-orm";
+import type { OddOneOutConfig } from "@/app/exercises/odd-one-out/odd-one-out.schema";
 import { db } from "@/lib/db";
 import { medias } from "@/lib/db/schema";
 import { OddOneOutExerciseClient } from "./odd-one-out-exercise.client";
-import type { OddOneOutConfig } from "./odd-one-out.schema";
 
 interface OddOneOutExerciseProps {
   config: OddOneOutConfig;

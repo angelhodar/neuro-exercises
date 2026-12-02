@@ -1,8 +1,8 @@
 import { and, eq } from "drizzle-orm";
+import { AuthError, requireAuth } from "@/lib/auth/require-auth";
+import { hasRole } from "@/lib/auth/roles";
 import { db } from "@/lib/db";
 import { member } from "@/lib/db/schema";
-import { AuthError, requireAuth } from "./require-auth";
-import { hasRole } from "./roles";
 
 export async function requireOrganizationMember(organizationId: string) {
   const user = await requireAuth();

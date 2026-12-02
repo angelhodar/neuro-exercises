@@ -4,9 +4,9 @@ import { after, before, mock, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { Sandbox, Snapshot } from "@vercel/sandbox";
 import { drizzle } from "drizzle-orm/pglite";
-import * as schema from "../../lib/db/schema";
-import { createZipBuffer } from "../../lib/zip";
-import { mockServerConfig } from "../support/mock-server-config";
+import * as schema from "@/lib/db/schema";
+import { createZipBuffer } from "@/lib/zip";
+import { mockServerConfig } from "@/tests/support/mock-server-config";
 
 const INVALID_NAMESPACE = /SANDBOX_NAMESPACE/;
 const WRONG_WORKSPACE = /legacy or different/;
@@ -20,9 +20,9 @@ const calls: {
   tags?: Record<string, string>;
 }[] = [];
 const commands: { cmd: string; args: string[] }[] = [];
-let identity: typeof import("../../lib/sandbox/identity");
-let repository: typeof import("../../lib/ai/agents/common/workspace-repository");
-let sandboxes: typeof import("../../lib/ai/agents/common/exercise-workspace");
+let identity: typeof import("@/lib/sandbox/identity");
+let repository: typeof import("@/lib/ai/agents/common/workspace-repository");
+let sandboxes: typeof import("@/lib/ai/agents/common/exercise-workspace");
 let configModule: Awaited<ReturnType<typeof mockServerConfig>>;
 
 function fakeSandbox(name: string) {
@@ -44,7 +44,7 @@ before(async () => {
   process.env.SANDBOX_NAMESPACE = "local-test";
   process.env.VERCEL_ENV = "development";
   configModule = await mockServerConfig();
-  identity = await import("../../lib/sandbox/identity");
+  identity = await import("@/lib/sandbox/identity");
   for (const file of [
     "0000_sudden_sunspot.sql",
     "0001_charming_aaron_stack.sql",
@@ -66,7 +66,7 @@ before(async () => {
     INSERT INTO exercise_chat_generation (id, exercise_id, user_id, prompt, status, code_blob_key, sandbox_id)
       VALUES (1, 1, 'author', 'Test', 'COMPLETED', 'generations/test.zip', 'production-exercise-preview-1-1234abcd');
   `);
-  const { db } = await import("../../lib/db");
+  const { db } = await import("@/lib/db");
   Object.assign(db.query, database.query);
   mock.method(
     db,
@@ -120,8 +120,8 @@ before(async () => {
     )
   );
   process.env.NEXT_PUBLIC_BLOB_URL = "https://blob.example.invalid";
-  repository = await import("../../lib/ai/agents/common/workspace-repository");
-  sandboxes = await import("../../lib/ai/agents/common/exercise-workspace");
+  repository = await import("@/lib/ai/agents/common/workspace-repository");
+  sandboxes = await import("@/lib/ai/agents/common/exercise-workspace");
 });
 
 after(async () => {

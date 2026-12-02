@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { toUIMessageStream } from "ai";
 import type { TextStreamPart, ToolSet, UIMessageChunk } from "ai";
-import { createGenerationSummaryStream } from "../../lib/ai/agents/implementator/generation-summary-stream";
+import { createGenerationSummaryStream } from "@/lib/ai/agents/implementator/generation-summary-stream";
 
 function text(id: string, delta: string): UIMessageChunk[] {
   return [

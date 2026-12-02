@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { SearchParams } from "nuqs/server";
-import { loadExerciseAssets } from "@/app/exercises/loader";
-import { Button } from "@/components/ui/button";
 import {
   exerciseResultsParamsSchema,
   getExerciseFromSandboxEnv,
   parseConfigFromUrl,
   parseResultsFromUrl,
-} from "../parsers";
+} from "@/app/exercises/[slug]/parsers";
+import { loadExerciseAssets } from "@/app/exercises/loader";
+import { Button } from "@/components/ui/button";
 
 interface PageProps {
   params: Promise<{ slug: string }>;

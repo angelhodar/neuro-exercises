@@ -1,15 +1,15 @@
 import { notFound, redirect } from "next/navigation";
 import type { SearchParams } from "nuqs/server";
+import {
+  exerciseParamsSchema,
+  getExerciseFromSandboxEnv,
+  parseConfigFromUrl,
+} from "@/app/exercises/[slug]/parsers";
 import { loadExerciseAssets } from "@/app/exercises/loader";
 import { ExerciseContainer } from "@/components/exercises/exercise-container";
 import { CountdownProvider } from "@/components/exercises/exercise-countdown";
 import { ExerciseProvider } from "@/hooks/use-exercise-execution";
 import { baseExerciseConfigSchema } from "@/lib/schemas/base-schemas";
-import {
-  exerciseParamsSchema,
-  getExerciseFromSandboxEnv,
-  parseConfigFromUrl,
-} from "./parsers";
 
 interface PageProps {
   params: Promise<{ slug: string }>;

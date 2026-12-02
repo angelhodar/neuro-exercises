@@ -1,7 +1,9 @@
-import type { AuditInput, EvlogError } from "evlog";
+import type { AuditInput } from "evlog";
 import { defineAuditCatalog } from "evlog/catalog";
 import type { AppErrorCode } from "@/lib/errors/catalog";
-import { appFailure, useLogger as getRequestLogger } from "@/lib/logs/evlog";
+import { useLogger as getRequestLogger } from "@/lib/logs/evlog";
+import { appFailure } from "@/lib/logs/failures";
+import type { AppError } from "@/lib/logs/failures";
 
 export const accountAudit = defineAuditCatalog("account", {
   CREATE: { target: "user" },
@@ -24,7 +26,7 @@ export async function auditPrivilegedAction<T>(
       target?: { id: string };
     }
   ) => AuditInput,
-  fallback: () => EvlogError & { code: AppErrorCode },
+  fallback: () => AppError,
   perform: (
     setTarget: (id: string, subject?: AuditSubject) => void
   ) => Promise<T>

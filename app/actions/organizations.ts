@@ -16,7 +16,8 @@ import { db } from "@/lib/db";
 import { invitation, member, organization, users } from "@/lib/db/schema";
 import type { UpdateOrganization } from "@/lib/db/schema";
 import { authErrors, organizationErrors } from "@/lib/errors/catalog";
-import { useLogger, withEvlogServerAction } from "@/lib/logs/evlog";
+import { useLogger } from "@/lib/logs/evlog";
+import { withEvlogServerAction } from "@/lib/logs/server-action";
 import {
   addOrganizationMemberSchema,
   organizationInputSchema,

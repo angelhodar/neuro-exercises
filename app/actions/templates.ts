@@ -8,7 +8,7 @@ import type {
   NewExerciseTemplateItem,
 } from "@/lib/db/schema";
 import { reuseErrors } from "@/lib/errors/catalog";
-import { withEvlogServerAction } from "@/lib/logs/evlog";
+import { withEvlogServerAction } from "@/lib/logs/server-action";
 
 export async function getExerciseTemplates() {
   const templates = await db.query.exerciseTemplates.findMany({

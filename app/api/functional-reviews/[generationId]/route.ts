@@ -23,13 +23,9 @@ import {
   exerciseFunctionalReviews,
 } from "@/lib/db/schema";
 import { reviewErrors } from "@/lib/errors/catalog";
-import {
-  appFailure,
-  errorResponse,
-  recordFailure,
-  useLogger,
-  withAppRoute,
-} from "@/lib/logs/evlog";
+import { useLogger as getRequestLogger } from "@/lib/logs/evlog";
+import { appFailure, recordFailure } from "@/lib/logs/failures";
+import { errorResponse, withAppRoute } from "@/lib/logs/request";
 import { getSandboxNamespace } from "@/lib/sandbox/identity";
 
 export const maxDuration = 300;
@@ -39,35 +35,27 @@ interface Context {
 }
 
 const privateHeaders = { "Cache-Control": "private, no-store" };
-const route = "/api/functional-reviews/[generationId]";
 
-async function getReview(
-  request: Request,
-  log: RequestLogger,
-  { params }: Context
-) {
+async function getReview(request: Request, { params }: Context) {
   const { generationId } = await params;
   const checkpoint = await getAuthorizedReviewCheckpoint(
     generationId,
     request.headers
   );
   if (!checkpoint) {
-    return errorResponse(log, reviewErrors.NOT_FOUND());
+    return errorResponse(reviewErrors.NOT_FOUND());
   }
-  log.set({ generationId: checkpoint.generationId });
+  getRequestLogger().set({ generationId: checkpoint.generationId });
   const latest = await getLatestReview(checkpoint);
   return Response.json(latest ? reviewRunView(latest) : null, {
     headers: privateHeaders,
   });
 }
 
-async function requestReview(
-  request: Request,
-  log: RequestLogger,
-  { params }: Context
-) {
+async function requestReview(request: Request, { params }: Context) {
+  const log = getRequestLogger();
   if (request.headers.get("content-type") !== "application/json") {
-    return errorResponse(log, reviewErrors.INVALID_REQUEST());
+    return errorResponse(reviewErrors.INVALID_REQUEST());
   }
   const { generationId } = await params;
   const checkpoint = await getAuthorizedReviewCheckpoint(
@@ -75,12 +63,12 @@ async function requestReview(
     request.headers
   );
   if (!checkpoint) {
-    return errorResponse(log, reviewErrors.NOT_FOUND());
+    return errorResponse(reviewErrors.NOT_FOUND());
   }
   log.set({ generationId: checkpoint.generationId, stage: "configuration" });
   const browserSnapshot = config.AGENT_BROWSER_SNAPSHOT_ID;
   if (!browserSnapshot) {
-    return errorResponse(log, reviewErrors.NOT_CONFIGURED());
+    return errorResponse(reviewErrors.NOT_CONFIGURED());
   }
   const generations = await db
     .select({
@@ -93,7 +81,7 @@ async function requestReview(
     .where(eq(exerciseChatGeneration.exerciseId, checkpoint.exercise.id));
   const brief = getReviewSpecification(generations, checkpoint.generationId);
   if (!brief) {
-    return errorResponse(log, reviewErrors.MISSING_BRIEF());
+    return errorResponse(reviewErrors.MISSING_BRIEF());
   }
 
   let reviewConfig;
@@ -105,17 +93,17 @@ async function requestReview(
     ]);
     reviewConfig = { blob, credential, namespace };
   } catch {
-    return errorResponse(log, reviewErrors.NOT_CONFIGURED());
+    return errorResponse(reviewErrors.NOT_CONFIGURED());
   }
   const { blob, credential, namespace } = reviewConfig;
   if (!blob) {
-    return errorResponse(log, reviewErrors.NOT_CONFIGURED());
+    return errorResponse(reviewErrors.NOT_CONFIGURED());
   }
   const storage = blob;
   log.set({ stage: "start_review" });
   const run = await startReview(checkpoint);
   if (!run) {
-    return errorResponse(log, reviewErrors.BUSY());
+    return errorResponse(reviewErrors.BUSY());
   }
   log.set({ outcome: "accepted", reviewId: run.id });
 
@@ -184,7 +172,7 @@ async function requestReview(
 
   after(async () => {
     await (log.fork
-      ? log.fork("review.run", () => executeReview(useLogger()))
+      ? log.fork("review.run", () => executeReview(getRequestLogger()))
       : executeReview(log));
   });
 
@@ -194,5 +182,5 @@ async function requestReview(
   });
 }
 
-export const GET = withAppRoute(route, "review.get", getReview);
-export const POST = withAppRoute(route, "review.start", requestReview);
+export const GET = withAppRoute("review.get", getReview);
+export const POST = withAppRoute("review.start", requestReview);

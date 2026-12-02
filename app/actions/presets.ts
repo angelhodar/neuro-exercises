@@ -8,7 +8,7 @@ import { requireAuth } from "@/lib/auth/require-auth";
 import { db } from "@/lib/db";
 import { exerciseConfigPresets } from "@/lib/db/schema";
 import { reuseErrors } from "@/lib/errors/catalog";
-import { withEvlogServerAction } from "@/lib/logs/evlog";
+import { withEvlogServerAction } from "@/lib/logs/server-action";
 import { baseExerciseConfigSchema } from "@/lib/schemas/base-schemas";
 
 const presetConfigSchema = z.looseObject(baseExerciseConfigSchema.shape);

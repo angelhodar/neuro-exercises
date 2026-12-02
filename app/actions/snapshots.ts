@@ -1,6 +1,6 @@
 import { Snapshot } from "@vercel/sandbox";
 import { exerciseErrors } from "@/lib/errors/catalog";
-import { toErrorCause } from "@/lib/logs/evlog";
+import { toErrorCause } from "@/lib/logs/error-details";
 import { getBaseSandboxName } from "@/lib/sandbox/snapshot";
 import type { SnapshotInfo } from "@/lib/sandbox/snapshot";
 

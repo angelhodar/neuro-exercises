@@ -7,7 +7,8 @@ import { db } from "@/lib/db";
 import type { NewExerciseLink } from "@/lib/db/schema";
 import { exerciseLinks, exerciseResults } from "@/lib/db/schema";
 import { reuseErrors } from "@/lib/errors/catalog";
-import { recordFailure, withEvlogServerAction } from "@/lib/logs/evlog";
+import { recordFailure } from "@/lib/logs/failures";
+import { withEvlogServerAction } from "@/lib/logs/server-action";
 
 function generateSecureToken(): string {
   return crypto.randomUUID().replaceAll("-", "").slice(0, 12);

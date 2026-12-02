@@ -1,22 +1,20 @@
 import "server-only";
 
 import { cosineDistance, desc, getTableColumns, gt, sql } from "drizzle-orm";
-import type { RequestLogger } from "evlog";
 import { generateQueryEmbedding } from "@/lib/ai/embedding";
 import { db } from "@/lib/db";
 import { medias } from "@/lib/db/schema";
+import { useLogger as getRequestLogger } from "@/lib/logs/evlog";
 
 export async function listMedia(
   searchTerm: string | undefined,
   limit: number,
-  offset: number,
-  log: RequestLogger
+  offset: number
 ) {
+  const log = getRequestLogger();
   const columns = getTableColumns(medias);
   const trimmed = searchTerm?.trim();
-  const queryEmbedding = trimmed
-    ? await generateQueryEmbedding(trimmed, log)
-    : null;
+  const queryEmbedding = trimmed ? await generateQueryEmbedding(trimmed) : null;
   const similarity = queryEmbedding
     ? sql<number>`1 - (${cosineDistance(medias.embedding, queryEmbedding)})`
     : null;

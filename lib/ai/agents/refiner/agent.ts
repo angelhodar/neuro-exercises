@@ -1,19 +1,19 @@
 import { ToolLoopAgent } from "ai";
 import type { InferAgentUIMessage } from "ai";
-import type { RequestLogger } from "evlog";
 import { createAILogger, createEvlogIntegration } from "evlog/ai";
 import { refinementInstructions } from "@/lib/ai/agents/refiner/prompt";
 import { askUserQuestionTool } from "@/lib/ai/agents/refiner/tools/ask-user-question";
 import { proposeExerciseBriefTool } from "@/lib/ai/agents/refiner/tools/propose-exercise-brief";
 import { config } from "@/lib/config";
+import { useLogger as getRequestLogger } from "@/lib/logs/evlog";
 
 export const exerciseRefinementTools = {
   askUserQuestion: askUserQuestionTool,
   proposeExerciseBrief: proposeExerciseBriefTool,
 };
 
-export function createExerciseRefinementAgent(log: RequestLogger) {
-  const ai = createAILogger(log);
+export function createExerciseRefinementAgent() {
+  const ai = createAILogger(getRequestLogger());
   return new ToolLoopAgent({
     instructions: refinementInstructions,
     model: ai.wrap(config.AI_REQUIREMENTS_MODEL),

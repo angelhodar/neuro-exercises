@@ -5,7 +5,8 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { waitlistEmails } from "@/lib/db/schema";
 import { authErrors, commonErrors } from "@/lib/errors/catalog";
-import { recordFailure, withEvlogServerAction } from "@/lib/logs/evlog";
+import { recordFailure } from "@/lib/logs/failures";
+import { withEvlogServerAction } from "@/lib/logs/server-action";
 
 const emailSchema = z.email("Introduce un email válido");
 

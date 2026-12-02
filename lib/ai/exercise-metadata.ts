@@ -1,13 +1,13 @@
 import { generateImage, generateText, Output } from "ai";
-import type { RequestLogger } from "evlog";
 import { createAILogger } from "evlog/ai";
 import { generateAudio } from "@/lib/ai/audio";
 import { config } from "@/lib/config";
+import { useLogger as getRequestLogger } from "@/lib/logs/evlog";
 import { generatedExerciseSchema } from "@/lib/schemas/exercises";
 import { uploadBlobPathname } from "@/lib/storage/server";
 
-export async function generateExerciseData(prompt: string, log: RequestLogger) {
-  const ai = createAILogger(log);
+export async function generateExerciseData(prompt: string) {
+  const ai = createAILogger(getRequestLogger());
   const { output } = await generateText({
     instructions:
       "Eres un especialista en neuropsicología y diseño de ejercicios cognitivos. Tu tarea es generar metadatos completos para un ejercicio neurocognitivo basándote en la descripción del usuario. Cada campo del objeto que generes debe seguir exactamente las especificaciones descritas",
@@ -24,8 +24,7 @@ export async function generateExerciseData(prompt: string, log: RequestLogger) {
 
 export async function generateThumbnail(
   thumbnailPrompt: string,
-  slug: string,
-  log: RequestLogger
+  slug: string
 ): Promise<string | null> {
   try {
     const { images } = await generateImage({
@@ -42,21 +41,20 @@ export async function generateThumbnail(
       Buffer.from(image.uint8Array)
     );
   } catch {
-    log.set({ assets: { thumbnailFailed: true } });
+    getRequestLogger().set({ assets: { thumbnailFailed: true } });
     return null;
   }
 }
 
 export async function generateAudioInstructions(
   audioPrompt: string,
-  slug: string,
-  log: RequestLogger
+  slug: string
 ): Promise<string | null> {
   try {
     const audioBuffer = await generateAudio(audioPrompt);
     return await uploadBlobPathname(`audio/${slug}.mp3`, audioBuffer);
   } catch {
-    log.set({ assets: { audioFailed: true } });
+    getRequestLogger().set({ assets: { audioFailed: true } });
     return null;
   }
 }

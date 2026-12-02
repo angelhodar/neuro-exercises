@@ -11,7 +11,8 @@ import { db } from "@/lib/db";
 import { medias } from "@/lib/db/schema";
 import type { Media } from "@/lib/db/schema";
 import { mediaErrors } from "@/lib/errors/catalog";
-import { useLogger, withEvlogServerAction } from "@/lib/logs/evlog";
+import { useLogger } from "@/lib/logs/evlog";
+import { withEvlogServerAction } from "@/lib/logs/server-action";
 import { listMedia } from "@/lib/media/library";
 import { optimizeImage } from "@/lib/media/optimize";
 import { searchImages as searchWebImages } from "@/lib/media/search";
@@ -109,7 +110,7 @@ export const getMedias = withEvlogServerAction(
   "media.list",
   mediaErrors.SEARCH_FAILED,
   async (searchTerm?: string, limit?: number, offset?: number) => ({
-    data: await listMedia(searchTerm, limit ?? 20, offset ?? 0, useLogger()),
+    data: await listMedia(searchTerm, limit ?? 20, offset ?? 0),
     ok: true as const,
   })
 );

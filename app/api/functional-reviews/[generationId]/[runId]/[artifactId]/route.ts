@@ -1,18 +1,17 @@
 import { and, eq } from "drizzle-orm";
-import type { RequestLogger } from "evlog";
 import { getReviewScreenshot } from "@/lib/ai/agents/reviewer/evidence";
 import { reviewArtifactId } from "@/lib/ai/agents/reviewer/report";
 import { getAuthorizedReviewCheckpoint } from "@/lib/ai/agents/reviewer/repository";
 import { db } from "@/lib/db";
 import { exerciseFunctionalReviews } from "@/lib/db/schema";
 import { reviewErrors } from "@/lib/errors/catalog";
-import { errorResponse, withAppRoute } from "@/lib/logs/evlog";
+import { useLogger as getRequestLogger } from "@/lib/logs/evlog";
+import { errorResponse, withAppRoute } from "@/lib/logs/request";
 
 const privateHeaders = { "Cache-Control": "private, no-store" };
 
 async function getArtifact(
   request: Request,
-  log: RequestLogger,
   {
     params,
   }: {
@@ -28,16 +27,16 @@ async function getArtifact(
     !reviewArtifactId.safeParse(runId).success ||
     !reviewArtifactId.safeParse(artifactId).success
   ) {
-    return errorResponse(log, reviewErrors.NOT_FOUND());
+    return errorResponse(reviewErrors.NOT_FOUND());
   }
   const checkpoint = await getAuthorizedReviewCheckpoint(
     generationId,
     request.headers
   );
   if (!checkpoint) {
-    return errorResponse(log, reviewErrors.NOT_FOUND());
+    return errorResponse(reviewErrors.NOT_FOUND());
   }
-  log.set({ generationId: checkpoint.generationId });
+  getRequestLogger().set({ generationId: checkpoint.generationId });
   const run = await db.query.exerciseFunctionalReviews.findFirst({
     columns: { artifacts: true },
     where: and(
@@ -52,12 +51,12 @@ async function getArtifact(
   });
   const path = run?.artifacts?.[artifactId];
   if (!path) {
-    return errorResponse(log, reviewErrors.NOT_FOUND());
+    return errorResponse(reviewErrors.NOT_FOUND());
   }
   try {
     const stream = await getReviewScreenshot(path);
     if (!stream) {
-      return errorResponse(log, reviewErrors.NOT_FOUND());
+      return errorResponse(reviewErrors.NOT_FOUND());
     }
     return new Response(stream, {
       headers: {
@@ -68,12 +67,8 @@ async function getArtifact(
       },
     });
   } catch {
-    return errorResponse(log, reviewErrors.ARTIFACT_UNAVAILABLE());
+    return errorResponse(reviewErrors.ARTIFACT_UNAVAILABLE());
   }
 }
 
-export const GET = withAppRoute(
-  "/api/functional-reviews/[generationId]/[runId]/[artifactId]",
-  "review.artifact",
-  getArtifact
-);
+export const GET = withAppRoute("review.artifact", getArtifact);

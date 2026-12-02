@@ -22,7 +22,8 @@ import type {
   NewPatientTest,
 } from "@/lib/db/schema";
 import { authErrors, patientErrors } from "@/lib/errors/catalog";
-import { recordFailure, withEvlogServerAction } from "@/lib/logs/evlog";
+import { recordFailure } from "@/lib/logs/failures";
+import { withEvlogServerAction } from "@/lib/logs/server-action";
 
 const patientInputSchema = patientInsertSchema.omit({
   createdAt: true,

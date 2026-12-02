@@ -6,7 +6,6 @@ import {
   safeValidateUIMessages,
   validateUIMessages,
 } from "ai";
-import type { RequestLogger } from "evlog";
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 import {
@@ -21,7 +20,10 @@ import {
   saveRequirementDraftResponse,
   saveRequirementDraftTurn,
 } from "@/lib/exercises/requirement-drafts";
-import { errorResponse, recordFailure, withAppRoute } from "@/lib/logs/evlog";
+import { toErrorCause } from "@/lib/logs/error-details";
+import { useLogger as getRequestLogger } from "@/lib/logs/evlog";
+import { recordFailure } from "@/lib/logs/failures";
+import { errorResponse, withAppRoute } from "@/lib/logs/request";
 
 const MAX_REFINEMENT_PAYLOAD_LENGTH = 250_000;
 const MAX_TEXT_PART_LENGTH = 5000;
@@ -31,28 +33,29 @@ const requestSchema = z.object({
   revision: z.number().int().min(0),
 });
 
-async function refineExercise(request: Request, log: RequestLogger) {
+async function refineExercise(request: Request) {
+  const log = getRequestLogger();
   const session = await getAuthSession(request.headers);
   if (!session?.user) {
-    return errorResponse(log, authErrors.SESSION_REQUIRED());
+    return errorResponse(authErrors.SESSION_REQUIRED());
   }
   const { user } = session;
   const body = requestSchema.safeParse(await request.json().catch(() => null));
   if (!body.success) {
-    return errorResponse(log, exerciseErrors.INVALID_REFINEMENT_REQUEST());
+    return errorResponse(exerciseErrors.INVALID_REFINEMENT_REQUEST());
   }
   const { draftId, revision } = body.data;
   if (
     JSON.stringify(body.data.messages).length > MAX_REFINEMENT_PAYLOAD_LENGTH
   ) {
-    return errorResponse(log, exerciseErrors.REFINEMENT_TOO_LARGE());
+    return errorResponse(exerciseErrors.REFINEMENT_TOO_LARGE());
   }
   const validated = await safeValidateUIMessages<ExerciseRefinementMessage>({
     messages: body.data.messages,
     tools: exerciseRefinementTools,
   });
   if (!validated.success) {
-    return errorResponse(log, exerciseErrors.INVALID_REFINEMENT_REQUEST());
+    return errorResponse(exerciseErrors.INVALID_REFINEMENT_REQUEST());
   }
   const { data: messages } = validated;
 
@@ -64,12 +67,12 @@ async function refineExercise(request: Request, log: RequestLogger) {
     )
   );
   if (hasInvalidContent) {
-    return errorResponse(log, exerciseErrors.INVALID_REFINEMENT_REQUEST());
+    return errorResponse(exerciseErrors.INVALID_REFINEMENT_REQUEST());
   }
 
   const draft = await findRequirementDraft(draftId, user.id);
   if (!draft) {
-    return errorResponse(log, exerciseErrors.DRAFT_NOT_FOUND());
+    return errorResponse(exerciseErrors.DRAFT_NOT_FOUND());
   }
   log.set({ draft: { id: draft.id }, stage: "save_turn" });
   const saved = await saveRequirementDraftTurn({
@@ -79,7 +82,7 @@ async function refineExercise(request: Request, log: RequestLogger) {
     revision,
   });
   if (!saved) {
-    return errorResponse(log, exerciseErrors.DRAFT_CONFLICT());
+    return errorResponse(exerciseErrors.DRAFT_CONFLICT());
   }
   const headers = { "x-draft-revision": String(saved.revision) };
   log.set({ draft: { revision: saved.revision }, stage: "generate" });
@@ -88,7 +91,7 @@ async function refineExercise(request: Request, log: RequestLogger) {
   function onStreamError(error: unknown) {
     const failure = exerciseErrors.DRAFT_CONFLICT.is(error)
       ? error
-      : exerciseErrors.REFINEMENT_FAILED();
+      : exerciseErrors.REFINEMENT_FAILED({ cause: toErrorCause(error) });
     if (request.signal.aborted) {
       log.set({ outcome: "cancelled" });
       return failure.code;
@@ -99,7 +102,7 @@ async function refineExercise(request: Request, log: RequestLogger) {
   try {
     const stream = await createAgentUIStream({
       abortSignal: request.signal,
-      agent: createExerciseRefinementAgent(log),
+      agent: createExerciseRefinementAgent(),
       messageMetadata: ({ part }) => {
         if (part.type === "error") {
           streamFailed = true;
@@ -149,12 +152,11 @@ async function refineExercise(request: Request, log: RequestLogger) {
   } catch (error) {
     unstable_rethrow(error);
     // The turn was saved before stream setup, so even this error needs the revision.
-    return errorResponse(log, exerciseErrors.REFINEMENT_FAILED(), headers);
+    return errorResponse(
+      exerciseErrors.REFINEMENT_FAILED({ cause: toErrorCause(error) }),
+      headers
+    );
   }
 }
 
-export const POST = withAppRoute(
-  "/api/exercise-refinement",
-  "exercise.refine",
-  refineExercise
-);
+export const POST = withAppRoute("exercise.refine", refineExercise);

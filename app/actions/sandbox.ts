@@ -10,11 +10,9 @@ import {
   getLastCompletedGeneration,
   updateExerciseGeneration,
 } from "@/lib/exercises/generations";
-import {
-  recordFailure,
-  useLogger,
-  withEvlogServerAction,
-} from "@/lib/logs/evlog";
+import { useLogger } from "@/lib/logs/evlog";
+import { recordFailure } from "@/lib/logs/failures";
+import { withEvlogServerAction } from "@/lib/logs/server-action";
 
 export const initializeExercisePreview = withEvlogServerAction(
   "exercise.preview",

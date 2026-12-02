@@ -9,7 +9,6 @@ import {
   toUIMessageStream,
 } from "ai";
 import type { ModelMessage, UIMessage } from "ai";
-import type { RequestLogger } from "evlog";
 import { z } from "zod";
 import { getExerciseWorkspaceSandbox } from "@/lib/ai/agents/common/exercise-workspace";
 import {
@@ -31,12 +30,10 @@ import {
   getExerciseGenerations,
   updateExerciseGeneration,
 } from "@/lib/exercises/generations";
-import {
-  errorResponse,
-  recordFailure,
-  toErrorCause,
-  withAppRoute,
-} from "@/lib/logs/evlog";
+import { toErrorCause } from "@/lib/logs/error-details";
+import { useLogger as getRequestLogger } from "@/lib/logs/evlog";
+import { recordFailure } from "@/lib/logs/failures";
+import { errorResponse, withAppRoute } from "@/lib/logs/request";
 
 function messageText(message: UIMessage) {
   return message.parts
@@ -50,44 +47,45 @@ const chatRequestSchema = z.object({
   slug: z.string(),
 });
 
-async function generateExercise(req: Request, log: RequestLogger) {
+async function generateExercise(req: Request) {
+  const log = getRequestLogger();
   const session = await getAuthSession(req.headers);
   if (!session?.user) {
-    return errorResponse(log, authErrors.SESSION_REQUIRED());
+    return errorResponse(authErrors.SESSION_REQUIRED());
   }
   const body = chatRequestSchema.safeParse(await req.json().catch(() => null));
   if (!body.success) {
-    return errorResponse(log, exerciseErrors.INVALID_GENERATION_REQUEST());
+    return errorResponse(exerciseErrors.INVALID_GENERATION_REQUEST());
   }
   const validated = await safeValidateUIMessages({
     messages: body.data.messages,
   });
   if (!validated.success) {
-    return errorResponse(log, exerciseErrors.INVALID_GENERATION_REQUEST());
+    return errorResponse(exerciseErrors.INVALID_GENERATION_REQUEST());
   }
   const { data: messages } = validated;
   const lastMessage = messages.at(-1);
   if (lastMessage?.role !== "user") {
-    return errorResponse(log, exerciseErrors.INVALID_GENERATION_REQUEST());
+    return errorResponse(exerciseErrors.INVALID_GENERATION_REQUEST());
   }
   const exercise = await getExerciseBySlug(body.data.slug);
   if (!exercise) {
-    return errorResponse(log, exerciseErrors.NOT_FOUND());
+    return errorResponse(exerciseErrors.NOT_FOUND());
   }
   if (!canEditExercise(exercise, session.user)) {
-    return errorResponse(log, authErrors.FORBIDDEN());
+    return errorResponse(authErrors.FORBIDDEN());
   }
   log.set({ exerciseId: exercise.id, stage: "load_generations" });
   const generations = await getExerciseGenerations(exercise.id);
   if (generations.length === 0) {
-    return errorResponse(log, exerciseErrors.GENERATION_MISSING());
+    return errorResponse(exerciseErrors.GENERATION_MISSING());
   }
 
   let modelMessages: ModelMessage[];
   try {
     modelMessages = await convertToModelMessages(messages);
   } catch {
-    return errorResponse(log, exerciseErrors.INVALID_GENERATION_REQUEST());
+    return errorResponse(exerciseErrors.INVALID_GENERATION_REQUEST());
   }
 
   // Fail before creating a generation or resuming foreign/legacy session state.
@@ -96,7 +94,6 @@ async function generateExercise(req: Request, log: RequestLogger) {
     await getOrCreateExerciseWorkspace(exercise.id);
   } catch (error) {
     return errorResponse(
-      log,
       exerciseErrors.WORKSPACE_UNAVAILABLE({ cause: toErrorCause(error) })
     );
   }
@@ -114,7 +111,7 @@ async function generateExercise(req: Request, log: RequestLogger) {
     createdForRequest = true;
   }
   if (!generation) {
-    return errorResponse(log, exerciseErrors.GENERATION_FAILED());
+    return errorResponse(exerciseErrors.GENERATION_FAILED());
   }
   const activeGeneration = generation;
   log.set({ generationId: activeGeneration.id, stage: "claim_workspace" });
@@ -126,7 +123,7 @@ async function generateExercise(req: Request, log: RequestLogger) {
     if (createdForRequest) {
       await updateExerciseGeneration(activeGeneration.id, { status: "ERROR" });
     }
-    return errorResponse(log, exerciseErrors.GENERATION_BUSY());
+    return errorResponse(exerciseErrors.GENERATION_BUSY());
   }
   const startedGeneration = await updateExerciseGeneration(
     activeGeneration.id,
@@ -136,7 +133,7 @@ async function generateExercise(req: Request, log: RequestLogger) {
     await releaseExerciseWorkspace(exercise.id, activeGeneration.id, {
       lastError: exerciseErrors.GENERATION_FAILED.code,
     });
-    return errorResponse(log, exerciseErrors.GENERATION_FAILED());
+    return errorResponse(exerciseErrors.GENERATION_FAILED());
   }
   const latestCheckpoint = generations.findLast(
     (item) => item.status === "COMPLETED" && item.codeBlobKey
@@ -248,8 +245,4 @@ async function generateExercise(req: Request, log: RequestLogger) {
   });
 }
 
-export const POST = withAppRoute(
-  "/api/chat",
-  "exercise.generate",
-  generateExercise
-);
+export const POST = withAppRoute("exercise.generate", generateExercise);

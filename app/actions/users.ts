@@ -15,7 +15,7 @@ import { hasRole } from "@/lib/auth/roles";
 import { db } from "@/lib/db";
 import { member, users } from "@/lib/db/schema";
 import { authErrors } from "@/lib/errors/catalog";
-import { withEvlogServerAction } from "@/lib/logs/evlog";
+import { withEvlogServerAction } from "@/lib/logs/server-action";
 import { createUserSchema } from "@/lib/schemas/auth";
 
 export async function getCurrentUser(): Promise<AuthUser | null> {

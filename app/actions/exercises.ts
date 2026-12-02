@@ -1,7 +1,6 @@
 "use server";
 
 import { eq } from "drizzle-orm";
-import type { RequestLogger } from "evlog";
 import { revalidatePath } from "next/cache";
 import { formatExerciseBrief } from "@/lib/ai/agents/common/exercise-brief";
 import { getBriefApproval } from "@/lib/ai/agents/refiner/brief-approval";
@@ -23,11 +22,9 @@ import {
   findRequirementDraft,
   linkRequirementDraftToExercise,
 } from "@/lib/exercises/requirement-drafts";
-import {
-  recordFailure,
-  useLogger,
-  withEvlogServerAction,
-} from "@/lib/logs/evlog";
+import { useLogger as getRequestLogger } from "@/lib/logs/evlog";
+import { recordFailure } from "@/lib/logs/failures";
+import { withEvlogServerAction } from "@/lib/logs/server-action";
 import {
   createExerciseSchema,
   exerciseIdeaSchema,
@@ -44,14 +41,13 @@ import { uploadBlobPathname } from "@/lib/storage/server";
 // Función para subir thumbnail manualmente
 async function uploadThumbnail(
   file: File,
-  slug: string,
-  log: RequestLogger
+  slug: string
 ): Promise<string | null> {
   try {
     const fileName = `thumbnails/${slug}.${file.name.split(".").pop()}`;
     return await uploadBlobPathname(fileName, file);
   } catch {
-    log.set({ assets: { thumbnailFailed: true } });
+    getRequestLogger().set({ assets: { thumbnailFailed: true } });
     return null;
   }
 }
@@ -71,7 +67,6 @@ export const createExercise = withEvlogServerAction(
   "exercise.create",
   exerciseErrors.CREATE_FAILED,
   async (data: CreateExerciseSchema) => {
-    const log = useLogger();
     const parsed = createExerciseSchema.parse(data);
     const user = await requireAuth();
     let { brief } = parsed;
@@ -94,15 +89,11 @@ export const createExercise = withEvlogServerAction(
     }
     const prompt = formatExerciseBrief(brief);
 
-    const generatedData = await generateExerciseData(prompt, log);
+    const generatedData = await generateExerciseData(prompt);
 
     const [thumbnail, audioInstructions] = await Promise.all([
-      generateThumbnail(generatedData.thumbnailPrompt, generatedData.slug, log),
-      generateAudioInstructions(
-        generatedData.audioPrompt,
-        generatedData.slug,
-        log
-      ),
+      generateThumbnail(generatedData.thumbnailPrompt, generatedData.slug),
+      generateAudioInstructions(generatedData.audioPrompt, generatedData.slug),
     ]);
 
     const [created] = await db
@@ -141,7 +132,6 @@ export const registerExercise = withEvlogServerAction(
   "exercise.register",
   exerciseErrors.REGISTER_FAILED,
   async (data: RegisterExerciseSchema) => {
-    const log = useLogger();
     const parsed = registerExerciseSchema.parse(data);
     const user = await requireAuth();
     const { slug, displayName, description, tags, thumbnailPrompt, file } =
@@ -150,9 +140,9 @@ export const registerExercise = withEvlogServerAction(
     let thumbnailUrl: string | null = null;
 
     if (file) {
-      thumbnailUrl = await uploadThumbnail(file, slug, log);
+      thumbnailUrl = await uploadThumbnail(file, slug);
     } else if (thumbnailPrompt) {
-      thumbnailUrl = await generateThumbnail(thumbnailPrompt, slug, log);
+      thumbnailUrl = await generateThumbnail(thumbnailPrompt, slug);
     }
 
     const [created] = await db
@@ -178,7 +168,6 @@ export const updateExercise = withEvlogServerAction(
   "exercise.update",
   exerciseErrors.UPDATE_FAILED,
   async (data: UpdateExerciseSchema) => {
-    const log = useLogger();
     const parsed = updateExerciseSchema.parse(data);
     const {
       id,
@@ -203,23 +192,18 @@ export const updateExercise = withEvlogServerAction(
 
     // Si se proporciona un archivo, subirlo
     if (file) {
-      thumbnailUrl = await uploadThumbnail(file, exercise.slug, log);
+      thumbnailUrl = await uploadThumbnail(file, exercise.slug);
     }
     // Si no hay archivo pero hay un thumbnailPrompt, generar nueva miniatura
     else if (thumbnailPrompt) {
-      thumbnailUrl = await generateThumbnail(
-        thumbnailPrompt,
-        exercise.slug,
-        log
-      );
+      thumbnailUrl = await generateThumbnail(thumbnailPrompt, exercise.slug);
     }
 
     // Si se proporciona audioPrompt, generar nuevo audio
     if (audioPrompt) {
       audioInstructions = await generateAudioInstructions(
         audioPrompt,
-        exercise.slug,
-        log
+        exercise.slug
       );
     }
 

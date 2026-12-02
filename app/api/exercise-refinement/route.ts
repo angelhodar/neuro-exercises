@@ -10,8 +10,8 @@ import type { RequestLogger } from "evlog";
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 import {
-  createLoggedRefinementAgent,
-  exerciseRefinementAgent,
+  createExerciseRefinementAgent,
+  exerciseRefinementTools,
 } from "@/lib/ai/agents/refiner/agent";
 import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
 import { getAuthSession } from "@/lib/auth/require-auth";
@@ -49,7 +49,7 @@ async function refineExercise(request: Request, log: RequestLogger) {
   }
   const validated = await safeValidateUIMessages<ExerciseRefinementMessage>({
     messages: body.data.messages,
-    tools: exerciseRefinementAgent.tools,
+    tools: exerciseRefinementTools,
   });
   if (!validated.success) {
     return errorResponse(log, exerciseErrors.INVALID_REFINEMENT_REQUEST());
@@ -99,7 +99,7 @@ async function refineExercise(request: Request, log: RequestLogger) {
   try {
     const stream = await createAgentUIStream({
       abortSignal: request.signal,
-      agent: createLoggedRefinementAgent(log),
+      agent: createExerciseRefinementAgent(log),
       messageMetadata: ({ part }) => {
         if (part.type === "error") {
           streamFailed = true;
@@ -129,7 +129,7 @@ async function refineExercise(request: Request, log: RequestLogger) {
           id: draftId,
           messages: await validateUIMessages<ExerciseRefinementMessage>({
             messages: completedMessages,
-            tools: exerciseRefinementAgent.tools,
+            tools: exerciseRefinementTools,
           }),
           revision: saved.revision,
         });

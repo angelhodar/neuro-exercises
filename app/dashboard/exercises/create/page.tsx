@@ -1,7 +1,7 @@
 import { validateUIMessages } from "ai";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
-import { exerciseRefinementAgent } from "@/lib/ai/agents/refiner/agent";
+import { exerciseRefinementTools } from "@/lib/ai/agents/refiner/agent";
 import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
 import { requireAuth } from "@/lib/auth/require-auth";
 import { getExerciseById } from "@/lib/exercises/catalog";
@@ -37,7 +37,7 @@ export default async function CreateExercisePage({
   }
   const messages = await validateUIMessages<ExerciseRefinementMessage>({
     messages: draft.messages,
-    tools: exerciseRefinementAgent.tools,
+    tools: exerciseRefinementTools,
   });
   return (
     <CreateExercise

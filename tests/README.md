@@ -20,7 +20,7 @@ pnpm test:integration
 
 ### Browser tests
 
-Set `E2E_BASE_URL` to the HTTPS Vercel preview origin and provide its `E2E_TOKEN`. Add `VERCEL_AUTOMATION_BYPASS_SECRET` if Deployment Protection requires it. The preview must have its own database with synthetic data. Register Color Sequence for the general exercise smoke tests, or register the exercises covered by the specific gameplay specs you select. See [preview setup](../docs/deployment.md#manual-pr-preview-smoke-tests).
+Set `E2E_BASE_URL` to the HTTPS Vercel preview origin and provide its `E2E_TOKEN`. Add `VERCEL_AUTOMATION_BYPASS_SECRET` if Deployment Protection requires it. The preview must have its own database with synthetic data and catalog entries for the exercises under test. See [preview setup](../docs/deployment.md#manual-pr-preview-smoke-tests).
 
 `pnpm test:e2e` runs both Chromium projects. Use Playwright's options to select a project or a file:
 

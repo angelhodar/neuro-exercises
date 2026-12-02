@@ -6,8 +6,6 @@ import {
   DashboardHeaderTitle,
 } from "@/app/dashboard/dashboard-header";
 import EditExerciseButton from "@/app/dashboard/exercises/edit-exercise";
-import RegisterExerciseButton from "@/app/dashboard/exercises/register-exercise-button";
-import { getUnregisteredExerciseSlugs } from "@/app/exercises/scanner";
 import { exerciseHasAssets } from "@/app/exercises/schema-loader";
 import { CardActionStop } from "@/components/exercises/card-action-stop";
 import {
@@ -28,10 +26,7 @@ export default async function DashboardPage({
 }) {
   const { q } = await searchParams;
 
-  const [exercises, unregisteredSlugs] = await Promise.all([
-    getExercises(undefined, q),
-    getUnregisteredExerciseSlugs(),
-  ]);
+  const exercises = await getExercises({ query: q });
 
   const exerciseAssetChecks = await Promise.all(
     exercises.map(async (exercise) => ({
@@ -51,7 +46,6 @@ export default async function DashboardPage({
         </div>
         <DashboardHeaderActions>
           <ExerciseSearch />
-          <RegisterExerciseButton unregisteredSlugs={unregisteredSlugs} />
           <Button render={<Link href="/dashboard/exercises/create" />}>
             Crear nuevo ejercicio
           </Button>

@@ -60,18 +60,7 @@ export const generatedExerciseSchema = z.object({
     ),
 });
 
-// Schema para registrar ejercicios con código existente (sin generación AI)
-export const registerExerciseSchema = z.object({
-  description: z.string().optional(),
-  displayName: z.string().min(1, "El nombre es obligatorio"),
-  file: z.instanceof(File).optional(),
-  slug: z.string().min(1, "El slug es obligatorio"),
-  tags: z.array(z.string()),
-  thumbnailPrompt: z.string().optional(),
-});
-
 export type CreateExerciseSchema = z.infer<typeof createExerciseSchema>;
 export type ExerciseIdeaSchema = z.infer<typeof exerciseIdeaSchema>;
 export type UpdateExerciseSchema = z.infer<typeof updateExerciseSchema>;
 export type GeneratedExerciseSchema = z.infer<typeof generatedExerciseSchema>;
-export type RegisterExerciseSchema = z.infer<typeof registerExerciseSchema>;

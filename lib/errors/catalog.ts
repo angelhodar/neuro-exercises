@@ -65,7 +65,6 @@ export const exerciseErrors = defineErrorCatalog("exercise", {
     message: "Could not initialize exercise preview",
     status: 500,
   },
-  REGISTER_FAILED: { message: "Could not register exercise", status: 500 },
   SNAPSHOT_LOOKUP_FAILED: {
     message: "Could not list exercise base snapshots",
     status: 503,

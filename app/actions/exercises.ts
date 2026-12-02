@@ -28,12 +28,10 @@ import { withEvlogServerAction } from "@/lib/logs/server-action";
 import {
   createExerciseSchema,
   exerciseIdeaSchema,
-  registerExerciseSchema,
   updateExerciseSchema,
 } from "@/lib/schemas/exercises";
 import type {
   CreateExerciseSchema,
-  RegisterExerciseSchema,
   UpdateExerciseSchema,
 } from "@/lib/schemas/exercises";
 import { uploadBlobPathname } from "@/lib/storage/server";
@@ -125,42 +123,6 @@ export const createExercise = withEvlogServerAction(
     return created
       ? { data: created, ok: true as const }
       : recordFailure(exerciseErrors.CREATE_FAILED());
-  }
-);
-
-export const registerExercise = withEvlogServerAction(
-  "exercise.register",
-  exerciseErrors.REGISTER_FAILED,
-  async (data: RegisterExerciseSchema) => {
-    const parsed = registerExerciseSchema.parse(data);
-    const user = await requireAuth();
-    const { slug, displayName, description, tags, thumbnailPrompt, file } =
-      parsed;
-
-    let thumbnailUrl: string | null = null;
-
-    if (file) {
-      thumbnailUrl = await uploadThumbnail(file, slug);
-    } else if (thumbnailPrompt) {
-      thumbnailUrl = await generateThumbnail(thumbnailPrompt, slug);
-    }
-
-    const [created] = await db
-      .insert(exercises)
-      .values({
-        creatorId: user.id,
-        description: description || null,
-        displayName,
-        slug,
-        tags,
-        thumbnailUrl,
-      })
-      .returning();
-
-    revalidatePath("/dashboard");
-    return created
-      ? { data: created, ok: true as const }
-      : recordFailure(exerciseErrors.REGISTER_FAILED());
   }
 );
 

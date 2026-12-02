@@ -24,7 +24,7 @@ const TARGET_SLUGS = [
 ];
 
 const getCachedExercises = unstable_cache(async () => {
-  const exercises = await getExercises(TARGET_SLUGS);
+  const exercises = await getExercises({ slugs: TARGET_SLUGS });
   return exercises;
 }, ["landing-exercises"]);
 

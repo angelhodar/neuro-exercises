@@ -6,8 +6,10 @@ import type { ChatAddToolOutputFunction } from "ai";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { createRequirementDraft } from "@/app/actions/exercise-requirement-drafts";
-import { createExercise } from "@/app/actions/exercises";
+import {
+  createExercise,
+  createRequirementDraft,
+} from "@/app/actions/exercises";
 import {
   ExerciseCreationActionsContext,
   ExerciseCreationStateContext,

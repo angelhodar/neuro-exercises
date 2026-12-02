@@ -3,13 +3,13 @@ import * as motion from "motion/react-client";
 import { unstable_cache } from "next/cache";
 import Image from "next/image";
 import Link from "next/link";
-import { getExercises } from "@/app/actions/exercises";
 import {
   ExerciseCard,
   ExerciseCardThumbnail,
 } from "@/components/exercises/exercise-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { getExercises } from "@/lib/exercises/catalog";
 import { createBlobUrl } from "@/lib/utils";
 
 type Exercise = NonNullable<Awaited<ReturnType<typeof getExercises>>[number]>;

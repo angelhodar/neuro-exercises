@@ -1,9 +1,5 @@
 import Link from "next/link";
 import {
-  getExercises,
-  getUnregisteredExerciseSlugs,
-} from "@/app/actions/exercises";
-import {
   DashboardHeader,
   DashboardHeaderActions,
   DashboardHeaderDescription,
@@ -12,6 +8,7 @@ import {
 import EditExerciseButton from "@/app/dashboard/exercises/edit-exercise";
 import RegisterExerciseButton from "@/app/dashboard/exercises/register-exercise-button";
 import { exerciseHasAssets } from "@/app/exercises/loader";
+import { getUnregisteredExerciseSlugs } from "@/app/exercises/scanner";
 import { CardActionStop } from "@/components/exercises/card-action-stop";
 import {
   ExerciseCard,
@@ -19,6 +16,7 @@ import {
   ExerciseCardTitle,
 } from "@/components/exercises/exercise-card";
 import { Button } from "@/components/ui/button";
+import { getExercises } from "@/lib/exercises/catalog";
 import ExerciseSearch from "./exercise-search";
 
 export const dynamic = "force-dynamic";

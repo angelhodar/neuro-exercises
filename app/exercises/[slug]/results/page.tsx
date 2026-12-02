@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { SearchParams } from "nuqs/server";
-import { getExerciseBySlug } from "@/app/actions/exercises";
 import { getResultsById } from "@/app/actions/results";
 import {
   exerciseResultsParamsSchema,
@@ -10,6 +9,7 @@ import {
 } from "@/app/exercises/[slug]/parsers";
 import { loadExerciseAssets } from "@/app/exercises/loader";
 import { Button } from "@/components/ui/button";
+import { getExerciseBySlug } from "@/lib/exercises/catalog";
 
 interface PageProps {
   params: Promise<{ slug: string }>;

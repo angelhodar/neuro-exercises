@@ -1,16 +1,24 @@
-"use server";
+import "server-only";
 
 import { asc, eq } from "drizzle-orm";
 import { assertCanEditExercise } from "@/lib/auth/can-edit-exercise";
 import { requireAuth } from "@/lib/auth/require-auth";
 import { db } from "@/lib/db";
 import type { ExerciseChatGeneration } from "@/lib/db/schema";
-import { exerciseChatGeneration, exercises } from "@/lib/db/schema";
+import { exerciseChatGeneration } from "@/lib/db/schema";
+import { getExerciseById } from "@/lib/exercises/catalog";
+
+export interface ExerciseGenerationUpdates {
+  status?: ExerciseChatGeneration["status"];
+  summary?: string;
+  codeBlobKey?: string;
+  sandboxId?: string | null;
+}
 
 async function authorizeExercise(exerciseId: number) {
   const [user, exercise] = await Promise.all([
     requireAuth(),
-    db.query.exercises.findFirst({ where: eq(exercises.id, exerciseId) }),
+    getExerciseById(exerciseId),
   ]);
 
   if (!exercise) {
@@ -40,7 +48,7 @@ export async function getExerciseGenerations(
 export async function createExerciseGeneration(data: {
   exerciseId: number;
   prompt: string;
-  status?: "PENDING" | "GENERATING" | "COMPLETED" | "ERROR";
+  status?: ExerciseChatGeneration["status"];
 }): Promise<ExerciseChatGeneration | null> {
   try {
     const user = await authorizeExercise(data.exerciseId);
@@ -64,12 +72,7 @@ export async function createExerciseGeneration(data: {
 
 export async function updateExerciseGeneration(
   id: number,
-  updates: {
-    status?: "PENDING" | "GENERATING" | "COMPLETED" | "ERROR";
-    summary?: string;
-    codeBlobKey?: string;
-    sandboxId?: string | null;
-  }
+  updates: ExerciseGenerationUpdates
 ): Promise<ExerciseChatGeneration | null> {
   try {
     const existing = await db.query.exerciseChatGeneration.findFirst({

@@ -1,11 +1,9 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { createExerciseGeneration } from "@/app/actions/generations";
 import { formatExerciseBrief } from "@/lib/ai/agents/common/exercise-brief";
 import { getBriefApproval } from "@/lib/ai/agents/refiner/brief-approval";
-import { findRequirementDraft } from "@/lib/ai/agents/refiner/draft-repository";
 import {
   generateAudioInstructions,
   generateExerciseData,
@@ -15,9 +13,17 @@ import { assertCanEditExercise } from "@/lib/auth/can-edit-exercise";
 import { requireAuth } from "@/lib/auth/require-auth";
 import { db } from "@/lib/db";
 import type { Exercise } from "@/lib/db/schema";
-import { exerciseRequirementDrafts, exercises } from "@/lib/db/schema";
+import { exercises } from "@/lib/db/schema";
+import { getExerciseById } from "@/lib/exercises/catalog";
+import { createExerciseGeneration } from "@/lib/exercises/generations";
+import {
+  createRequirementDraftFromIdea,
+  findRequirementDraft,
+  linkRequirementDraftToExercise,
+} from "@/lib/exercises/requirement-drafts";
 import {
   createExerciseSchema,
+  exerciseIdeaSchema,
   registerExerciseSchema,
   updateExerciseSchema,
 } from "@/lib/schemas/exercises";
@@ -42,50 +48,10 @@ async function uploadThumbnail(
   }
 }
 
-export async function getExercises(slugs?: string[], query?: string) {
-  if (slugs && slugs.length > 0) {
-    const filteredExercises = await db.query.exercises.findMany({
-      where: (exerciseTable, { inArray }) => inArray(exerciseTable.slug, slugs),
-    });
-
-    return filteredExercises;
-  }
-
-  const allExercises = await db.query.exercises.findMany({
-    where: query
-      ? (exerciseTable, { ilike }) =>
-          ilike(exerciseTable.displayName, `%${query}%`)
-      : undefined,
-  });
-  return allExercises;
-}
-
-export async function getExerciseById(id: number): Promise<Exercise | null> {
-  try {
-    const exercise = await db.query.exercises.findFirst({
-      where: eq(exercises.id, id),
-    });
-
-    return exercise || null;
-  } catch (error) {
-    console.error("Error getting exercise by ID:", error);
-    return null;
-  }
-}
-
-export async function getExerciseBySlug(
-  slug: string
-): Promise<Exercise | null> {
-  try {
-    const exercise = await db.query.exercises.findFirst({
-      where: eq(exercises.slug, slug),
-    });
-
-    return exercise || null;
-  } catch (error) {
-    console.error("Error getting exercise by slug:", error);
-    return null;
-  }
+export async function createRequirementDraft(prompt: string) {
+  const user = await requireAuth();
+  const idea = exerciseIdeaSchema.parse({ prompt });
+  return await createRequirementDraftFromIdea(user.id, idea.prompt);
 }
 
 export async function createExercise(
@@ -137,15 +103,11 @@ export async function createExercise(
         prompt,
       });
       if (parsed.draftId) {
-        await db
-          .update(exerciseRequirementDrafts)
-          .set({ createdExerciseId: created.id })
-          .where(
-            and(
-              eq(exerciseRequirementDrafts.id, parsed.draftId),
-              eq(exerciseRequirementDrafts.creatorId, user.id)
-            )
-          );
+        await linkRequirementDraftToExercise(
+          parsed.draftId,
+          user.id,
+          created.id
+        );
       }
     }
 
@@ -154,22 +116,6 @@ export async function createExercise(
   } catch (error) {
     console.error("Error al crear el ejercicio:", error);
     return null;
-  }
-}
-
-export async function getUnregisteredExerciseSlugs(): Promise<string[]> {
-  try {
-    const { getImplementedExerciseSlugs } =
-      await import("@/app/exercises/scanner");
-    const [implementedSlugs, dbExercises] = await Promise.all([
-      getImplementedExerciseSlugs(),
-      db.query.exercises.findMany({ columns: { slug: true } }),
-    ]);
-    const registeredSlugs = new Set(dbExercises.map((e) => e.slug));
-    return implementedSlugs.filter((slug) => !registeredSlugs.has(slug));
-  } catch (error) {
-    console.error("Error getting unregistered exercise slugs:", error);
-    return [];
   }
 }
 

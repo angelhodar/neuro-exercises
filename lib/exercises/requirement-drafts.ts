@@ -1,3 +1,6 @@
+import "server-only";
+
+import { randomUUID } from "node:crypto";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
 import { db } from "@/lib/db";
@@ -8,6 +11,31 @@ interface SaveRequirementDraftInput {
   creatorId: string;
   revision: number;
   messages: ExerciseRefinementMessage[];
+}
+
+export async function createRequirementDraftFromIdea(
+  creatorId: string,
+  prompt: string
+) {
+  const [draft] = await db
+    .insert(exerciseRequirementDrafts)
+    .values({
+      creatorId,
+      id: randomUUID(),
+      messages: [
+        {
+          id: randomUUID(),
+          parts: [{ text: prompt, type: "text" }],
+          role: "user",
+        },
+      ],
+      title: prompt.slice(0, 160),
+    })
+    .returning({ id: exerciseRequirementDrafts.id });
+  if (!draft) {
+    throw new Error("No se pudo guardar el borrador. Inténtalo de nuevo.");
+  }
+  return draft;
 }
 
 export function findRequirementDraft(id: string, creatorId: string) {
@@ -81,4 +109,20 @@ export async function saveRequirementDraftResponse({
       "El borrador cambió en otra pestaña. Recarga para continuar."
     );
   }
+}
+
+export async function linkRequirementDraftToExercise(
+  id: string,
+  creatorId: string,
+  exerciseId: number
+) {
+  await db
+    .update(exerciseRequirementDrafts)
+    .set({ createdExerciseId: exerciseId })
+    .where(
+      and(
+        eq(exerciseRequirementDrafts.id, id),
+        eq(exerciseRequirementDrafts.creatorId, creatorId)
+      )
+    );
 }

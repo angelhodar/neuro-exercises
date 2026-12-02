@@ -27,3 +27,5 @@ jobs:
       - run: pnpm run ts-check
       - run: pnpm test:unit
       - run: pnpm test:integration
+        env:
+          NODE_ENV: test

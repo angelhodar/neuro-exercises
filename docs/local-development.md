@@ -71,9 +71,11 @@ Contributor testing conventions are in [the test guide](../tests/README.md).
 
 Instrumented operations emit a structured event locally to `.evlog/logs/` and on Vercel to runtime logs. Local files are ignored by Git. Search the events by `requestId`, `operation`, or `errorCode`. A streamed request can have HTTP status `200` and a failed or cancelled turn; check `outcome` as well as `status`.
 
-Functional review returns `202` when it accepts a run. Use `reviewId` or the child event's `_parentRequestId` to find the outcome after the response. Bootstrap and snapshot commands print their own summary to the terminal.
+Functional review returns `202` when it accepts a run. Use `reviewId` or the child event's `_parentRequestId` to find the outcome after the response.
 
-Log only the metadata needed to diagnose an operation. Leave patient data, auth credentials, share tokens, prompts, and model output out of logs. Application errors expose a stable code; the browser supplies the Spanish message.
+The admin bootstrap and snapshot commands use plain console output. When snapshot preparation runs during deployment, its output appears in the Vercel build log.
+
+Log only the metadata needed to diagnose an operation. When an application error has a cause, `errorCause` can show safe details such as an upstream HTTP status. Leave raw error messages, patient data, auth credentials, share tokens, prompts, and model output out of logs. Application errors expose a stable code; the browser supplies the Spanish message.
 
 ## Stopping and troubleshooting
 

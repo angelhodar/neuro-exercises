@@ -66,6 +66,10 @@ export const exerciseErrors = defineErrorCatalog("exercise", {
     status: 500,
   },
   REGISTER_FAILED: { message: "Could not register exercise", status: 500 },
+  SNAPSHOT_LOOKUP_FAILED: {
+    message: "Could not list exercise base snapshots",
+    status: 503,
+  },
   UPDATE_FAILED: { message: "Could not update exercise", status: 500 },
   WORKSPACE_UNAVAILABLE: {
     message: "Exercise workspace unavailable",

@@ -16,12 +16,12 @@ import {
 import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
 import { getAuthSession } from "@/lib/auth/require-auth";
 import { authErrors, exerciseErrors } from "@/lib/errors/catalog";
-import { errorResponse, recordFailure, withAppRoute } from "@/lib/evlog";
 import {
   findRequirementDraft,
   saveRequirementDraftResponse,
   saveRequirementDraftTurn,
 } from "@/lib/exercises/requirement-drafts";
+import { errorResponse, recordFailure, withAppRoute } from "@/lib/logs/evlog";
 
 const MAX_REFINEMENT_PAYLOAD_LENGTH = 250_000;
 const MAX_TEXT_PART_LENGTH = 5000;
@@ -32,7 +32,7 @@ const requestSchema = z.object({
 });
 
 async function refineExercise(request: Request, log: RequestLogger) {
-  const session = await getAuthSession(request.headers, log);
+  const session = await getAuthSession(request.headers);
   if (!session?.user) {
     return errorResponse(log, authErrors.SESSION_REQUIRED());
   }
@@ -93,7 +93,7 @@ async function refineExercise(request: Request, log: RequestLogger) {
       log.set({ outcome: "cancelled" });
       return failure.code;
     }
-    return recordFailure(log, failure).error.code;
+    return recordFailure(failure, log).error.code;
   }
 
   try {

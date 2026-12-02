@@ -22,6 +22,12 @@ import {
   reviewErrors,
 } from "@/lib/errors/catalog";
 
+function getStaticErrorMessage(code: unknown) {
+  const message =
+    typeof code === "string" ? findErrorDefinition(code)?.message : undefined;
+  return typeof message === "string" ? message : undefined;
+}
+
 function enrichEvent({ event }: EnrichContext) {
   if (event.source === "server-action") {
     // evlog has no HTTP response at this boundary.
@@ -38,12 +44,9 @@ function enrichEvent({ event }: EnrichContext) {
 
   if (event.error) {
     // A transport failure can bypass the app error handlers with a raw I/O error.
-    const definition =
-      typeof event.errorCode === "string"
-        ? findErrorDefinition(event.errorCode)
-        : undefined;
     event.error = {
-      message: definition?.message ?? "Unhandled transport failure",
+      message:
+        getStaticErrorMessage(event.errorCode) ?? "Unhandled transport failure",
     };
     event.errorCode ??= commonErrors.INTERNAL_ERROR.code;
     if (event.outcome !== "cancelled" && event.outcome !== "timed_out") {
@@ -79,7 +82,7 @@ const enrichAudit = auditEnricher({
       : undefined,
 });
 
-const { withEvlog, useLogger } = createEvlog({
+const { withEvlog, useLogger: getRequestLogger } = createEvlog({
   drain: localDrain,
   enrich: async (context) => {
     enrichEvent(context);
@@ -99,28 +102,62 @@ interface PublicFailure {
   ok: false;
 }
 
-export { useLogger };
+export { getRequestLogger as useLogger };
+
+export function tryUseLogger() {
+  try {
+    return getRequestLogger();
+  } catch {
+    // Shared helpers can also run outside any evlog boundary.
+  }
+}
+
+export function toErrorCause(error: unknown): Error | undefined {
+  if (error === undefined || error instanceof Error) {
+    return error;
+  }
+  return new Error("Non-Error value thrown", { cause: error });
+}
+
+function summarizeCause(cause: unknown) {
+  if (!(cause instanceof Error)) {
+    return;
+  }
+  // Provider errors can contain credentials and request bodies. Keep only
+  // allowlisted details from the chain, even if a cause points back to itself.
+  let current = cause;
+  for (let depth = 0; depth < 4; depth += 1) {
+    if ("response" in current && current.response instanceof Response) {
+      return { status: current.response.status, type: "upstream_http" };
+    }
+    if (!(current.cause instanceof Error)) {
+      break;
+    }
+    current = current.cause;
+  }
+  return { type: current instanceof TypeError ? "TypeError" : "Error" };
+}
 
 export function appFailure(
   error: unknown,
-  fallback: () => EvlogError & { code: AppErrorCode }
+  fallback: (options?: { cause?: Error }) => EvlogError & { code: AppErrorCode }
 ) {
   unstable_rethrow(error);
   if (error instanceof AuthError) {
     return error.status === 401
-      ? authErrors.SESSION_REQUIRED()
-      : authErrors.FORBIDDEN();
+      ? authErrors.SESSION_REQUIRED({ cause: error })
+      : authErrors.FORBIDDEN({ cause: error });
   }
   if (isAPIError(error)) {
     switch (error.statusCode) {
       case 401: {
-        return authErrors.SESSION_REQUIRED();
+        return authErrors.SESSION_REQUIRED({ cause: error });
       }
       case 403: {
-        return authErrors.FORBIDDEN();
+        return authErrors.FORBIDDEN({ cause: error });
       }
       case 429: {
-        return authErrors.RATE_LIMITED();
+        return authErrors.RATE_LIMITED({ cause: error });
       }
       default: {
         break;
@@ -128,7 +165,7 @@ export function appFailure(
     }
   }
   if (error instanceof ZodError) {
-    return commonErrors.INVALID_INPUT();
+    return commonErrors.INVALID_INPUT({ cause: error });
   }
   if (
     authErrors.is(error) ||
@@ -143,20 +180,25 @@ export function appFailure(
   ) {
     return error;
   }
-  return fallback();
+  return fallback({ cause: toErrorCause(error) });
 }
 
 export function recordFailure(
-  log: RequestLogger,
-  error: EvlogError & { code: AppErrorCode }
+  error: EvlogError & { code: AppErrorCode },
+  log: RequestLogger = getRequestLogger()
 ): PublicFailure {
   log.set({
     errorCode: error.code,
     outcome: error.status >= 500 ? "failed" : "rejected",
   });
+  const cause = summarizeCause(error.cause);
+  if (cause) {
+    log.set({ errorCause: cause });
+  }
   if (error.status >= 500) {
-    // Catalog errors here contain only static diagnostics and a local stack.
-    log.error(error);
+    log.error(
+      getStaticErrorMessage(error.code) ?? "Unhandled application failure"
+    );
   }
   return {
     error: { code: error.code, requestId: String(log.getContext().requestId) },
@@ -169,7 +211,7 @@ export function errorResponse(
   error: EvlogError & { code: AppErrorCode },
   headers?: HeadersInit
 ) {
-  const failure = recordFailure(log, error);
+  const failure = recordFailure(error, log);
   const responseHeaders = new Headers(headers);
   responseHeaders.set("Cache-Control", "private, no-store");
   return Response.json(
@@ -186,7 +228,7 @@ const runRoute = withEvlog(
     operation: string,
     handler: (log: RequestLogger) => Promise<Response>
   ) => {
-    const log = useLogger();
+    const log = getRequestLogger();
     log.set({ operation, source: "http" });
     try {
       const response = await handler(log);
@@ -213,32 +255,26 @@ export function withAppRoute<T extends Request, Args extends unknown[]>(
     );
 }
 
-const runAction = withEvlog(
-  async <T>(
-    operation: string,
-    failure: () => EvlogError & { code: AppErrorCode },
-    handler: (log: RequestLogger) => Promise<T>
-  ) => {
-    const log = useLogger();
-    log.set({ operation, source: "server-action" });
-    try {
-      return await handler(log);
-    } catch (error) {
-      return recordFailure(log, appFailure(error, failure));
-    }
-  }
-);
-
-export function runServerAction<T>(
+export function withEvlogServerAction<Args extends unknown[], T>(
   operation: string,
   failure: () => EvlogError & { code: AppErrorCode },
-  handler: (log: RequestLogger) => Promise<T>
-): Promise<T | PublicFailure> {
-  return runAction(operation, failure, handler);
+  handler: (...args: Args) => Promise<T>
+): (...args: Args) => Promise<T | PublicFailure> {
+  const run = withEvlog(async (args: Args) => {
+    getRequestLogger().set({ operation, source: "server-action" });
+    try {
+      return await handler(...args);
+    } catch (error) {
+      return recordFailure(appFailure(error, failure));
+    }
+  });
+
+  // Keep the action's arguments separate from evlog's HTTP request detection.
+  return async (...args: Args) => await run(args);
 }
 
 export const reportRequestError: Instrumentation.onRequestError = async (
-  _error,
+  error,
   request,
   context
 ) => {
@@ -253,7 +289,10 @@ export const reportRequestError: Instrumentation.onRequestError = async (
     source: context.routeType,
     status: 500,
   });
-  recordFailure(log, commonErrors.INTERNAL_ERROR());
+  recordFailure(
+    commonErrors.INTERNAL_ERROR({ cause: toErrorCause(error) }),
+    log
+  );
   const event = log.emit();
   if (event) {
     await localDrain?.({ event });

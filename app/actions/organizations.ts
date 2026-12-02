@@ -16,7 +16,7 @@ import { db } from "@/lib/db";
 import { invitation, member, organization, users } from "@/lib/db/schema";
 import type { UpdateOrganization } from "@/lib/db/schema";
 import { authErrors, organizationErrors } from "@/lib/errors/catalog";
-import { runServerAction } from "@/lib/evlog";
+import { useLogger, withEvlogServerAction } from "@/lib/logs/evlog";
 import {
   addOrganizationMemberSchema,
   organizationInputSchema,
@@ -97,174 +97,155 @@ export async function getOrganizationById(id: string) {
   return { ...org, invitations };
 }
 
-export async function createOrganization(
-  data: z.input<typeof organizationInputSchema>
-) {
-  return await runServerAction(
-    "organization.create",
-    organizationErrors.SAVE_FAILED,
-    async (log) => {
-      await requireAuth(undefined, log);
-      const input = organizationInputSchema.parse(data);
-      const slug =
-        input.slug ||
-        input.name
-          .toLowerCase()
-          .replaceAll(/\s+/g, "-")
-          .replaceAll(/[^a-z0-9-]/g, "");
-      const parsedSlug = organizationSlugSchema.parse(slug);
-      const created = await auth.api.createOrganization({
-        body: {
-          keepCurrentActiveOrganization: true,
-          logo: input.logo || undefined,
+export const createOrganization = withEvlogServerAction(
+  "organization.create",
+  organizationErrors.SAVE_FAILED,
+  async (data: z.input<typeof organizationInputSchema>) => {
+    await requireAuth();
+    const input = organizationInputSchema.parse(data);
+    const slug =
+      input.slug ||
+      input.name
+        .toLowerCase()
+        .replaceAll(/\s+/g, "-")
+        .replaceAll(/[^a-z0-9-]/g, "");
+    const parsedSlug = organizationSlugSchema.parse(slug);
+    const created = await auth.api.createOrganization({
+      body: {
+        keepCurrentActiveOrganization: true,
+        logo: input.logo || undefined,
+        metadata: parseMetadata(input.metadata),
+        name: input.name,
+        slug: parsedSlug,
+      },
+      headers: await headers(),
+    });
+    revalidatePath("/dashboard/organizations");
+    return { data: created, ok: true as const };
+  }
+);
+
+export const updateOrganization = withEvlogServerAction(
+  "organization.update",
+  organizationErrors.SAVE_FAILED,
+  async (id: string, data: UpdateOrganization) => {
+    await requireOrganizationManager(id);
+    const input = organizationInputSchema.partial().parse(data);
+    const updated = await auth.api.updateOrganization({
+      body: {
+        data: {
+          logo: input.logo,
           metadata: parseMetadata(input.metadata),
           name: input.name,
-          slug: parsedSlug,
+          slug: input.slug || undefined,
         },
-        headers: await headers(),
-      });
-      revalidatePath("/dashboard/organizations");
-      return { data: created, ok: true as const };
-    }
-  );
-}
+        organizationId: id,
+      },
+      headers: await headers(),
+    });
+    revalidatePath("/dashboard/organizations");
+    revalidatePath(`/dashboard/organizations/${id}`);
+    return { data: updated, ok: true as const };
+  }
+);
 
-export async function updateOrganization(id: string, data: UpdateOrganization) {
-  return await runServerAction(
-    "organization.update",
-    organizationErrors.SAVE_FAILED,
-    async (log) => {
-      await requireOrganizationManager(id, log);
-      const input = organizationInputSchema.partial().parse(data);
-      const updated = await auth.api.updateOrganization({
-        body: {
-          data: {
-            logo: input.logo,
-            metadata: parseMetadata(input.metadata),
-            name: input.name,
-            slug: input.slug || undefined,
-          },
-          organizationId: id,
-        },
-        headers: await headers(),
-      });
-      revalidatePath("/dashboard/organizations");
-      revalidatePath(`/dashboard/organizations/${id}`);
-      return { data: updated, ok: true as const };
+export const deleteOrganization = withEvlogServerAction(
+  "organization.delete",
+  organizationErrors.SAVE_FAILED,
+  async (id: string) => {
+    const membership = await requireOrganizationManager(id);
+    if (!hasRole(membership.role, "owner")) {
+      throw authErrors.FORBIDDEN();
     }
-  );
-}
+    await auth.api.deleteOrganization({
+      body: { organizationId: id },
+      headers: await headers(),
+    });
+    revalidatePath("/dashboard/organizations");
+    revalidatePath(`/dashboard/organizations/${id}`);
+    return { ok: true as const };
+  }
+);
 
-export async function deleteOrganization(id: string) {
-  return await runServerAction(
-    "organization.delete",
-    organizationErrors.SAVE_FAILED,
-    async (log) => {
-      const membership = await requireOrganizationManager(id, log);
-      if (!hasRole(membership.role, "owner")) {
-        throw authErrors.FORBIDDEN();
-      }
-      await auth.api.deleteOrganization({
-        body: { organizationId: id },
-        headers: await headers(),
-      });
-      revalidatePath("/dashboard/organizations");
-      revalidatePath(`/dashboard/organizations/${id}`);
-      return { ok: true as const };
-    }
-  );
-}
-
-async function changeMembership<T>(
-  operation: string,
-  action: Parameters<typeof auditPrivilegedAction>[1],
+async function auditMembershipChange<T>(
+  action: Parameters<typeof auditPrivilegedAction>[0],
   organizationId: string,
   perform: (
     membership: Awaited<ReturnType<typeof requireOrganizationManager>>,
     setSubject: (subject: { invitationId?: string; userId?: string }) => void
   ) => Promise<T>
 ) {
-  return await runServerAction(
-    operation,
+  return await auditPrivilegedAction(
+    action,
     organizationErrors.MEMBER_CHANGE_FAILED,
-    async (log) =>
-      await auditPrivilegedAction(
-        log,
-        action,
-        organizationErrors.MEMBER_CHANGE_FAILED,
-        async (setTarget) => {
-          const membership = await requireOrganizationManager(
-            organizationId,
-            log
-          );
-          setTarget(membership.organizationId);
-          log.set({ authorizedOrganizationId: membership.organizationId });
-          return await perform(membership, (subject) => {
-            setTarget(membership.organizationId, subject);
-          });
+    async (setTarget) => {
+      const membership = await requireOrganizationManager(organizationId);
+      setTarget(membership.organizationId);
+      useLogger().set({ authorizedOrganizationId: membership.organizationId });
+      return await perform(membership, (subject) => {
+        setTarget(membership.organizationId, subject);
+      });
+    }
+  );
+}
+
+export const inviteUserToOrganization = withEvlogServerAction(
+  "membership.invite",
+  organizationErrors.MEMBER_CHANGE_FAILED,
+  async (organizationId: string, email: string, role?: string) =>
+    await auditMembershipChange(
+      membershipAudit.INVITE,
+      organizationId,
+      async (membership, setSubject) => {
+        const parsedRole = organizationRoleSchema.parse(
+          role === undefined ? "member" : role
+        );
+        if (parsedRole === "owner" && !hasRole(membership.role, "owner")) {
+          throw authErrors.FORBIDDEN();
         }
-      )
-  );
-}
-
-export async function inviteUserToOrganization(
-  organizationId: string,
-  email: string,
-  role = "member"
-) {
-  return await changeMembership(
-    "membership.invite",
-    membershipAudit.INVITE,
-    organizationId,
-    async (membership, setSubject) => {
-      const parsedRole = organizationRoleSchema.parse(role);
-      if (parsedRole === "owner" && !hasRole(membership.role, "owner")) {
-        throw authErrors.FORBIDDEN();
+        const created = await auth.api.createInvitation({
+          body: {
+            email: z.email().parse(email),
+            organizationId,
+            role: parsedRole,
+          },
+          headers: await headers(),
+        });
+        setSubject({ invitationId: created.id });
+        revalidatePath("/dashboard/organizations");
+        return { data: created, ok: true as const };
       }
-      const created = await auth.api.createInvitation({
-        body: {
-          email: z.email().parse(email),
-          organizationId,
-          role: parsedRole,
-        },
-        headers: await headers(),
-      });
-      setSubject({ invitationId: created.id });
-      revalidatePath("/dashboard/organizations");
-      return { data: created, ok: true as const };
-    }
-  );
-}
+    )
+);
 
-export async function removeMemberFromOrganization(
-  organizationId: string,
-  userId: string
-) {
-  return await changeMembership(
-    "membership.remove",
-    membershipAudit.REMOVE,
-    organizationId,
-    async (_membership, setSubject) => {
-      const target = await db.query.member.findFirst({
-        where: and(
-          eq(member.organizationId, organizationId),
-          eq(member.userId, userId)
-        ),
-      });
-      if (!target) {
-        throw organizationErrors.MEMBER_NOT_FOUND();
+export const removeMemberFromOrganization = withEvlogServerAction(
+  "membership.remove",
+  organizationErrors.MEMBER_CHANGE_FAILED,
+  async (organizationId: string, userId: string) =>
+    await auditMembershipChange(
+      membershipAudit.REMOVE,
+      organizationId,
+      async (_membership, setSubject) => {
+        const target = await db.query.member.findFirst({
+          where: and(
+            eq(member.organizationId, organizationId),
+            eq(member.userId, userId)
+          ),
+        });
+        if (!target) {
+          throw organizationErrors.MEMBER_NOT_FOUND();
+        }
+        setSubject({ userId: target.userId });
+        await auth.api.removeMember({
+          body: { memberIdOrEmail: target.id, organizationId },
+          headers: await headers(),
+        });
+        revalidatePath("/dashboard/organizations");
+        revalidatePath(`/dashboard/organizations/${organizationId}`);
+        return { ok: true as const };
       }
-      setSubject({ userId: target.userId });
-      await auth.api.removeMember({
-        body: { memberIdOrEmail: target.id, organizationId },
-        headers: await headers(),
-      });
-      revalidatePath("/dashboard/organizations");
-      revalidatePath(`/dashboard/organizations/${organizationId}`);
-      return { ok: true as const };
-    }
-  );
-}
+    )
+);
 
 export async function getOrgMembers(organizationId?: string) {
   const user = await requireAuth();
@@ -287,42 +268,44 @@ export async function getOrgMembers(organizationId?: string) {
   });
 }
 
-export async function addMemberToOrganization(
-  email: string,
-  role: "member" | "admin" | "owner",
-  organizationId: string
-) {
-  return await changeMembership(
-    "membership.add",
-    membershipAudit.ADD,
-    organizationId,
-    async (membership, setSubject) => {
-      const input = addOrganizationMemberSchema.parse({
-        email,
-        organizationId,
-        role,
-      });
-      if (input.role === "owner" && !hasRole(membership.role, "owner")) {
-        throw authErrors.FORBIDDEN();
+export const addMemberToOrganization = withEvlogServerAction(
+  "membership.add",
+  organizationErrors.MEMBER_CHANGE_FAILED,
+  async (
+    email: string,
+    role: "member" | "admin" | "owner",
+    organizationId: string
+  ) =>
+    await auditMembershipChange(
+      membershipAudit.ADD,
+      organizationId,
+      async (membership, setSubject) => {
+        const input = addOrganizationMemberSchema.parse({
+          email,
+          organizationId,
+          role,
+        });
+        if (input.role === "owner" && !hasRole(membership.role, "owner")) {
+          throw authErrors.FORBIDDEN();
+        }
+        const target = await db.query.users.findFirst({
+          columns: { id: true },
+          where: eq(users.email, input.email),
+        });
+        if (!target) {
+          throw organizationErrors.USER_NOT_FOUND();
+        }
+        setSubject({ userId: target.id });
+        await auth.api.addMember({
+          body: {
+            organizationId: input.organizationId,
+            role: input.role,
+            userId: target.id,
+          },
+        });
+        revalidatePath(`/dashboard/organizations/${organizationId}`);
+        revalidatePath("/dashboard/organizations");
+        return { ok: true as const, error: undefined };
       }
-      const target = await db.query.users.findFirst({
-        columns: { id: true },
-        where: eq(users.email, input.email),
-      });
-      if (!target) {
-        throw organizationErrors.USER_NOT_FOUND();
-      }
-      setSubject({ userId: target.id });
-      await auth.api.addMember({
-        body: {
-          organizationId: input.organizationId,
-          role: input.role,
-          userId: target.id,
-        },
-      });
-      revalidatePath(`/dashboard/organizations/${organizationId}`);
-      revalidatePath("/dashboard/organizations");
-      return { ok: true as const, error: undefined };
-    }
-  );
-}
+    )
+);

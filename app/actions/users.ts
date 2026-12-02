@@ -15,7 +15,7 @@ import { hasRole } from "@/lib/auth/roles";
 import { db } from "@/lib/db";
 import { member, users } from "@/lib/db/schema";
 import { authErrors } from "@/lib/errors/catalog";
-import { runServerAction } from "@/lib/evlog";
+import { withEvlogServerAction } from "@/lib/logs/evlog";
 import { createUserSchema } from "@/lib/schemas/auth";
 
 export async function getCurrentUser(): Promise<AuthUser | null> {
@@ -83,26 +83,23 @@ interface CreateUserData {
   role: "user" | "admin";
 }
 
-export async function createUser(data: CreateUserData) {
-  return await runServerAction(
-    "account.create",
-    authErrors.ACCOUNT_CREATE_FAILED,
-    async (log) =>
-      await auditPrivilegedAction(
-        log,
-        accountAudit.CREATE,
-        authErrors.ACCOUNT_CREATE_FAILED,
-        async (setTarget) => {
-          const requestHeaders = await headers();
-          await requireAdmin(requestHeaders, log);
-          const result = await auth.api.createUser({
-            body: createUserSchema.parse(data),
-            headers: requestHeaders,
-          });
-          setTarget(result.user.id);
-          revalidatePath("/dashboard/users");
-          return { ok: true as const, user: result.user, error: undefined };
-        }
-      )
-  );
-}
+export const createUser = withEvlogServerAction(
+  "account.create",
+  authErrors.ACCOUNT_CREATE_FAILED,
+  async (data: CreateUserData) =>
+    await auditPrivilegedAction(
+      accountAudit.CREATE,
+      authErrors.ACCOUNT_CREATE_FAILED,
+      async (setTarget) => {
+        const requestHeaders = await headers();
+        await requireAdmin(requestHeaders);
+        const result = await auth.api.createUser({
+          body: createUserSchema.parse(data),
+          headers: requestHeaders,
+        });
+        setTarget(result.user.id);
+        revalidatePath("/dashboard/users");
+        return { ok: true as const, user: result.user, error: undefined };
+      }
+    )
+);

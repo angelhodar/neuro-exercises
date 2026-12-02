@@ -12,7 +12,7 @@ Vercel uses its built-in dependency installer. Sandbox snapshots use the pnpm bu
 
 **The build command applies database migrations before building the app.** Review changes, verify the target database, and consider recovery before deployment. Rolling back the application does not automatically roll back its data.
 
-Remote exercise previews start from prepared snapshots of published source code. Snapshot preparation may run during deployment or when needed later. Uncommitted local work is not automatically included.
+Remote exercise previews start from prepared snapshots of published source code. The Vercel build prepares the exercise base snapshot on `main`; the agent browser snapshot is created separately for functional reviews. Uncommitted local work is not automatically included.
 
 Build a new base snapshot if the current one predates the pnpm migration.
 

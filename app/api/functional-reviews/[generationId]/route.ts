@@ -24,11 +24,12 @@ import {
 } from "@/lib/db/schema";
 import { reviewErrors } from "@/lib/errors/catalog";
 import {
+  appFailure,
   errorResponse,
   recordFailure,
   useLogger,
   withAppRoute,
-} from "@/lib/evlog";
+} from "@/lib/logs/evlog";
 import { getSandboxNamespace } from "@/lib/sandbox/identity";
 
 export const maxDuration = 300;
@@ -48,8 +49,7 @@ async function getReview(
   const { generationId } = await params;
   const checkpoint = await getAuthorizedReviewCheckpoint(
     generationId,
-    request.headers,
-    log
+    request.headers
   );
   if (!checkpoint) {
     return errorResponse(log, reviewErrors.NOT_FOUND());
@@ -72,8 +72,7 @@ async function requestReview(
   const { generationId } = await params;
   const checkpoint = await getAuthorizedReviewCheckpoint(
     generationId,
-    request.headers,
-    log
+    request.headers
   );
   if (!checkpoint) {
     return errorResponse(log, reviewErrors.NOT_FOUND());
@@ -163,8 +162,8 @@ async function requestReview(
         await removeReviewScreenshots(storedPaths, storage);
         reviewLog.set({ outcome: "superseded" });
       }
-    } catch {
-      recordFailure(reviewLog, reviewErrors.FAILED());
+    } catch (error) {
+      recordFailure(appFailure(error, reviewErrors.FAILED), reviewLog);
       if (signal.aborted) {
         reviewLog.set({ outcome: "timed_out" });
       }

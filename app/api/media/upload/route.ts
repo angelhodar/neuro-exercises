@@ -4,7 +4,7 @@ import type { HandleUploadPresignedBody } from "@vercel/blob/client";
 import { NextResponse } from "next/server";
 import { getAuthSession } from "@/lib/auth/require-auth";
 import { authErrors, mediaErrors } from "@/lib/errors/catalog";
-import { errorResponse, withAppRoute } from "@/lib/evlog";
+import { errorResponse, withAppRoute } from "@/lib/logs/evlog";
 import { getPublicBlobCredentials } from "@/lib/storage/server";
 
 const allowedContentTypes = ["image/*", "audio/*", "video/*"];
@@ -23,7 +23,7 @@ export const POST = withAppRoute(
     // Completion callbacks remain authenticated by the SDK's signature check.
     if (
       body.type === "blob.generate-presigned-url" &&
-      !(await getAuthSession(request.headers, log))?.user
+      !(await getAuthSession(request.headers))?.user
     ) {
       return errorResponse(log, authErrors.SESSION_REQUIRED());
     }

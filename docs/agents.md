@@ -24,6 +24,8 @@ Other AI features support media, descriptions, search, and speech. Model choices
 - An **implementation workspace** supports ongoing edits.
 - A **preview** lets the author try a saved version separately from editing.
 
+When no usable base snapshot exists, authoring can prepare a new one. If the snapshot lookup fails, the operation reports the failure and can be retried.
+
 Each independent database/environment needs a unique stable `SANDBOX_NAMESPACE`. Stored editing state from another environment is rejected rather than silently resumed. See [deployment](deployment.md#existing-or-copied-databases) for copied databases.
 
 Generated code remains untrusted. Isolated execution helps protect the application host, but prompt instructions are not a hard permission boundary, and shared service credentials still need careful handling.

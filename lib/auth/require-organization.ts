@@ -1,15 +1,11 @@
 import { and, eq } from "drizzle-orm";
-import type { RequestLogger } from "evlog";
 import { AuthError, requireAuth } from "@/lib/auth/require-auth";
 import { hasRole } from "@/lib/auth/roles";
 import { db } from "@/lib/db";
 import { member } from "@/lib/db/schema";
 
-export async function requireOrganizationMember(
-  organizationId: string,
-  log?: RequestLogger
-) {
-  const user = await requireAuth(undefined, log);
+export async function requireOrganizationMember(organizationId: string) {
+  const user = await requireAuth();
   const membership = await db.query.member.findFirst({
     where: and(
       eq(member.organizationId, organizationId),
@@ -22,11 +18,8 @@ export async function requireOrganizationMember(
   return membership;
 }
 
-export async function requireOrganizationManager(
-  organizationId: string,
-  log?: RequestLogger
-) {
-  const membership = await requireOrganizationMember(organizationId, log);
+export async function requireOrganizationManager(organizationId: string) {
+  const membership = await requireOrganizationMember(organizationId);
   if (
     !(hasRole(membership.role, "owner") || hasRole(membership.role, "admin"))
   ) {

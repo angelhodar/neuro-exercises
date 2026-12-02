@@ -1,6 +1,6 @@
 import { toNextJsHandler } from "better-auth/next-js";
 import { auth } from "@/lib/auth/auth.server";
-import { withAppRoute } from "@/lib/evlog";
+import { withAppRoute } from "@/lib/logs/evlog";
 
 const handler = toNextJsHandler(auth.handler);
 

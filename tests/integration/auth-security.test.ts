@@ -962,7 +962,11 @@ test("functional review emits a correlated failure after the HTTP response", asy
     Object.assign(new Module(reviewerPath), {
       exports: {
         runCheckpointReview: () =>
-          Promise.reject(new Error("Private provider failure")),
+          Promise.reject(
+            Object.assign(new Error("Private provider failure"), {
+              response: new Response("Private upstream body", { status: 503 }),
+            })
+          ),
       },
       loaded: true,
     })
@@ -1025,9 +1029,10 @@ test("functional review emits a correlated failure after the HTTP response", asy
   assert.equal(child.reviewId, parent.reviewId);
   assert.equal(child.stage, "browser");
   assert.equal(child.outcome, "failed");
+  assert.deepEqual(child.errorCause, { status: 503, type: "upstream_http" });
   assert.doesNotMatch(
     JSON.stringify(events),
-    /Private provider failure|Private synthetic review brief|fixture-token/u
+    /Private provider failure|Private upstream body|Private synthetic review brief|fixture-token/u
   );
   const persisted = await database.query.exerciseFunctionalReviews.findFirst({
     where: eq(schema.exerciseFunctionalReviews.generationId, generation.id),
@@ -1406,7 +1411,7 @@ test(
 );
 
 test("the route boundary forwards dynamic params and preserves stream headers and content", async () => {
-  const { withAppRoute } = await import("@/lib/evlog");
+  const { withAppRoute } = await import("@/lib/logs/evlog");
   const response = new Response("data: example\n\n", {
     headers: { "content-type": "text/event-stream", "x-draft-revision": "1" },
   });

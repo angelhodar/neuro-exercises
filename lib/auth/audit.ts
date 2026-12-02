@@ -1,7 +1,7 @@
-import type { AuditInput, EvlogError, RequestLogger } from "evlog";
+import type { AuditInput, EvlogError } from "evlog";
 import { defineAuditCatalog } from "evlog/catalog";
 import type { AppErrorCode } from "@/lib/errors/catalog";
-import { appFailure } from "@/lib/evlog";
+import { appFailure, useLogger as getRequestLogger } from "@/lib/logs/evlog";
 
 export const accountAudit = defineAuditCatalog("account", {
   CREATE: { target: "user" },
@@ -19,7 +19,6 @@ interface AuditSubject {
 }
 
 export async function auditPrivilegedAction<T>(
-  log: RequestLogger,
   action: (
     input: Omit<AuditInput, "action" | "target"> & {
       target?: { id: string };
@@ -30,6 +29,7 @@ export async function auditPrivilegedAction<T>(
     setTarget: (id: string, subject?: AuditSubject) => void
   ) => Promise<T>
 ) {
+  const log = getRequestLogger();
   let target: ({ id: string } & AuditSubject) | undefined;
 
   function record(

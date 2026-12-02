@@ -25,13 +25,18 @@ import { createGenerationSummaryStream } from "@/lib/ai/agents/implementator/gen
 import { canEditExercise } from "@/lib/auth/can-edit-exercise";
 import { getAuthSession } from "@/lib/auth/require-auth";
 import { authErrors, exerciseErrors } from "@/lib/errors/catalog";
-import { errorResponse, recordFailure, withAppRoute } from "@/lib/evlog";
 import { getExerciseBySlug } from "@/lib/exercises/catalog";
 import {
   createExerciseGeneration,
   getExerciseGenerations,
   updateExerciseGeneration,
 } from "@/lib/exercises/generations";
+import {
+  errorResponse,
+  recordFailure,
+  toErrorCause,
+  withAppRoute,
+} from "@/lib/logs/evlog";
 
 function messageText(message: UIMessage) {
   return message.parts
@@ -46,7 +51,7 @@ const chatRequestSchema = z.object({
 });
 
 async function generateExercise(req: Request, log: RequestLogger) {
-  const session = await getAuthSession(req.headers, log);
+  const session = await getAuthSession(req.headers);
   if (!session?.user) {
     return errorResponse(log, authErrors.SESSION_REQUIRED());
   }
@@ -89,8 +94,11 @@ async function generateExercise(req: Request, log: RequestLogger) {
   log.set({ stage: "check_workspace" });
   try {
     await getOrCreateExerciseWorkspace(exercise.id);
-  } catch {
-    return errorResponse(log, exerciseErrors.WORKSPACE_UNAVAILABLE());
+  } catch (error) {
+    return errorResponse(
+      log,
+      exerciseErrors.WORKSPACE_UNAVAILABLE({ cause: toErrorCause(error) })
+    );
   }
 
   let generation = generations.at(-1);
@@ -148,7 +156,7 @@ async function generateExercise(req: Request, log: RequestLogger) {
     log
   );
 
-  function onStreamError() {
+  function onStreamError(error: unknown) {
     if (req.signal.aborted || log.getContext().outcome === "cancelled") {
       log.set({
         errorCode: exerciseErrors.GENERATION_CANCELLED.code,
@@ -156,7 +164,10 @@ async function generateExercise(req: Request, log: RequestLogger) {
       });
       return exerciseErrors.GENERATION_CANCELLED.code;
     }
-    return recordFailure(log, exerciseErrors.GENERATION_FAILED()).error.code;
+    const failure = exerciseErrors.SNAPSHOT_LOOKUP_FAILED.is(error)
+      ? error
+      : exerciseErrors.GENERATION_FAILED({ cause: toErrorCause(error) });
+    return recordFailure(failure, log).error.code;
   }
 
   return createUIMessageStreamResponse({

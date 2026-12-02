@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { withAppRoute } from "@/lib/evlog";
+import { withAppRoute } from "@/lib/logs/evlog";
 import { listMedia } from "@/lib/media/library";
 
 export const GET = withAppRoute(

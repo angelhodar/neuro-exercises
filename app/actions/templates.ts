@@ -8,7 +8,7 @@ import type {
   NewExerciseTemplateItem,
 } from "@/lib/db/schema";
 import { reuseErrors } from "@/lib/errors/catalog";
-import { runServerAction } from "@/lib/evlog";
+import { withEvlogServerAction } from "@/lib/logs/evlog";
 
 export async function getExerciseTemplates() {
   const templates = await db.query.exerciseTemplates.findMany({
@@ -50,40 +50,36 @@ type CreateExerciseTemplateProps = Pick<
   "title" | "description"
 > & { items: CreateExerciseTemplateItemProps[] };
 
-export async function createExerciseTemplate(
-  newTemplate: CreateExerciseTemplateProps
-) {
-  return await runServerAction(
-    "template.create",
-    reuseErrors.SAVE_FAILED,
-    async (log) => {
-      const user = await requireAuth(undefined, log);
-      const data = await db.transaction(async (tx) => {
-        const [template] = await tx
-          .insert(exerciseTemplates)
-          .values({
-            creatorId: user.id,
-            description: newTemplate.description || null,
-            title: newTemplate.title,
-          })
-          .returning();
+export const createExerciseTemplate = withEvlogServerAction(
+  "template.create",
+  reuseErrors.SAVE_FAILED,
+  async (newTemplate: CreateExerciseTemplateProps) => {
+    const user = await requireAuth();
+    const data = await db.transaction(async (tx) => {
+      const [template] = await tx
+        .insert(exerciseTemplates)
+        .values({
+          creatorId: user.id,
+          description: newTemplate.description || null,
+          title: newTemplate.title,
+        })
+        .returning();
 
-        if (!template) {
-          throw reuseErrors.SAVE_FAILED();
-        }
+      if (!template) {
+        throw reuseErrors.SAVE_FAILED();
+      }
 
-        const itemsToInsert = newTemplate.items.map((item) => ({
-          config: item.config,
-          exerciseId: item.exerciseId,
-          position: item.position,
-          templateId: template.id,
-        }));
+      const itemsToInsert = newTemplate.items.map((item) => ({
+        config: item.config,
+        exerciseId: item.exerciseId,
+        position: item.position,
+        templateId: template.id,
+      }));
 
-        await tx.insert(exerciseTemplateItems).values(itemsToInsert);
+      await tx.insert(exerciseTemplateItems).values(itemsToInsert);
 
-        return template;
-      });
-      return { data, ok: true as const };
-    }
-  );
-}
+      return template;
+    });
+    return { data, ok: true as const };
+  }
+);

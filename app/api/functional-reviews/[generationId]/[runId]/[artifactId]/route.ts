@@ -6,7 +6,7 @@ import { getAuthorizedReviewCheckpoint } from "@/lib/ai/agents/reviewer/reposito
 import { db } from "@/lib/db";
 import { exerciseFunctionalReviews } from "@/lib/db/schema";
 import { reviewErrors } from "@/lib/errors/catalog";
-import { errorResponse, withAppRoute } from "@/lib/evlog";
+import { errorResponse, withAppRoute } from "@/lib/logs/evlog";
 
 const privateHeaders = { "Cache-Control": "private, no-store" };
 
@@ -32,8 +32,7 @@ async function getArtifact(
   }
   const checkpoint = await getAuthorizedReviewCheckpoint(
     generationId,
-    request.headers,
-    log
+    request.headers
   );
   if (!checkpoint) {
     return errorResponse(log, reviewErrors.NOT_FOUND());

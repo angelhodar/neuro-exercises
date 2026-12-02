@@ -2,7 +2,7 @@ import { asc, ilike } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { mediaTagsView } from "@/lib/db/schema";
-import { withAppRoute } from "@/lib/evlog";
+import { withAppRoute } from "@/lib/logs/evlog";
 
 export const GET = withAppRoute(
   "/api/media/tags",

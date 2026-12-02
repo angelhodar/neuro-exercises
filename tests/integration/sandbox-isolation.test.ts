@@ -276,6 +276,29 @@ test("foreign previews are recreated, current previews are reusable", async () =
   assert.equal(calls.at(-1)?.name, createdName);
 });
 
+test("a failed base snapshot lookup preserves its cause and does not create a sandbox", async (t) => {
+  const cause = new Error("Synthetic snapshot listing failure");
+  t.mock.method(Snapshot, "list", () => Promise.reject(cause));
+  const exercise = await database.query.exercises.findFirst();
+  assert.ok(exercise);
+  const callCount = calls.length;
+
+  await assert.rejects(
+    sandboxes.getGenerationPreviewSandbox({
+      checkpointBlobKey: "generations/test.zip",
+      exercise,
+      generationId: 1,
+      sandboxName: null,
+    }),
+    (error: unknown) =>
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "exercise.SNAPSHOT_LOOKUP_FAILED" &&
+      error.cause === cause
+  );
+  assert.equal(calls.length, callCount);
+});
+
 test("a review starts a fresh preview for the checkpoint on its public Sandbox URL", async () => {
   const exercise = await database.query.exercises.findFirst();
   assert.ok(exercise);

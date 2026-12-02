@@ -6,7 +6,7 @@ export const onRequestError: Instrumentation.onRequestError = async (
   context
 ) => {
   if (process.env.NEXT_RUNTIME === "nodejs") {
-    const { reportRequestError } = await import("@/lib/evlog");
+    const { reportRequestError } = await import("@/lib/logs/evlog");
     await reportRequestError(error, request, context);
   }
 };

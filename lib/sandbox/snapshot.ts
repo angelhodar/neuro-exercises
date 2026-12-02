@@ -1,6 +1,5 @@
 import { execSync } from "node:child_process";
 import { Sandbox } from "@vercel/sandbox";
-import type { RequestLogger } from "evlog";
 import { config } from "@/lib/config";
 
 const LEADING_DOT_SLASH = /^\.\//;
@@ -68,12 +67,10 @@ async function copySandboxVariants(sandbox: Sandbox) {
 }
 
 export async function createSnapshot(
-  existingSandboxName?: string,
-  log?: RequestLogger
+  existingSandboxName?: string
 ): Promise<SnapshotInfo> {
   let sandbox: Sandbox;
 
-  log?.set({ stage: "prepare_sandbox" });
   if (existingSandboxName) {
     sandbox = await Sandbox.get({ name: existingSandboxName });
   } else {
@@ -88,21 +85,17 @@ export async function createSnapshot(
     });
   }
 
-  log?.set({ stage: "install_dependencies" });
   const installResult = await sandbox.runCommand({
     args: ["install", "--frozen-lockfile"],
     cmd: "pnpm",
     cwd: config.SANDBOX_PROJECT_DIR,
   });
   if (installResult.exitCode !== 0) {
-    log?.set({ exitCode: installResult.exitCode });
     throw new Error("Could not install snapshot dependencies");
   }
 
-  log?.set({ stage: "copy_variants" });
   await copySandboxVariants(sandbox);
 
-  log?.set({ stage: "create_snapshot" });
   const snap = await sandbox.snapshot();
 
   return {

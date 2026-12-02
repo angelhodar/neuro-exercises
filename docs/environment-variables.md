@@ -47,7 +47,7 @@ These are optional server-side settings. Use an [AI Gateway model ID](https://ve
 | `SANDBOX_NAME` | Optional existing sandbox to use when creating a snapshot. |
 | `REPO_URL` | Optional HTTPS Git URL used to create exercise base snapshots. Defaults to this project's repository. |
 | `SANDBOX_PROJECT_DIR` | Optional absolute path to the checkout inside exercise sandboxes. Defaults to `/vercel/neuro-exercises`; update it if the checkout location changes. |
-| `AGENT_BROWSER_SNAPSHOT_ID` | Prepared snapshot with agent-browser, Chrome, and Pi for functional reviews. Create it with `pnpm run sandbox:snapshot --agent-browser` in the intended Vercel project, then set this variable to the ID it prints. Rebuild any older snapshot that does not include Pi, and replace snapshots before they expire. |
+| `AGENT_BROWSER_SNAPSHOT_ID` | Prepared snapshot with agent-browser, Chrome, and Pi for functional reviews. Create it with `pnpm run sandbox:snapshot:agent-browser` in the intended Vercel project, then set this variable to the ID it prints. Rebuild any older snapshot that does not include Pi, and replace snapshots before they expire. |
 | `PRIVATE_BLOB_STORE_ID` | ID of a separate **private** Vercel Blob store connected to this environment. The reviewer uses Vercel OIDC to store and read report screenshots. |
 
 Use the platform's project-linking/authentication flow for local Sandbox access. Importing remote environment settings can overwrite local database configuration; verify the result carefully.

@@ -8,7 +8,7 @@ import { requireAuth } from "@/lib/auth/require-auth";
 import { db } from "@/lib/db";
 import { exerciseConfigPresets } from "@/lib/db/schema";
 import { reuseErrors } from "@/lib/errors/catalog";
-import { runServerAction } from "@/lib/evlog";
+import { withEvlogServerAction } from "@/lib/logs/evlog";
 import { baseExerciseConfigSchema } from "@/lib/schemas/base-schemas";
 
 const presetConfigSchema = z.looseObject(baseExerciseConfigSchema.shape);
@@ -29,51 +29,43 @@ export async function getExercisePresets(exerciseId: number) {
   });
 }
 
-export async function createExercisePreset(data: {
-  exerciseId: number;
-  name: string;
-  config: unknown;
-}) {
-  return await runServerAction(
-    "preset.create",
-    reuseErrors.SAVE_FAILED,
-    async (log) => {
-      const user = await requireAuth(undefined, log);
+export const createExercisePreset = withEvlogServerAction(
+  "preset.create",
+  reuseErrors.SAVE_FAILED,
+  async (data: { exerciseId: number; name: string; config: unknown }) => {
+    const user = await requireAuth();
 
-      const [preset] = await db
-        .insert(exerciseConfigPresets)
-        .values({
-          config: presetConfigSchema.parse(data.config),
-          creatorId: user.id,
-          exerciseId: data.exerciseId,
-          name: data.name,
-        })
-        .returning();
+    const [preset] = await db
+      .insert(exerciseConfigPresets)
+      .values({
+        config: presetConfigSchema.parse(data.config),
+        creatorId: user.id,
+        exerciseId: data.exerciseId,
+        name: data.name,
+      })
+      .returning();
 
-      revalidatePath("/dashboard");
-      return { data: preset, ok: true as const };
-    }
-  );
-}
+    revalidatePath("/dashboard");
+    return { data: preset, ok: true as const };
+  }
+);
 
-export async function deleteExercisePreset(presetId: number) {
-  return await runServerAction(
-    "preset.delete",
-    reuseErrors.SAVE_FAILED,
-    async (log) => {
-      const user = await requireAuth(undefined, log);
+export const deleteExercisePreset = withEvlogServerAction(
+  "preset.delete",
+  reuseErrors.SAVE_FAILED,
+  async (presetId: number) => {
+    const user = await requireAuth();
 
-      await db
-        .delete(exerciseConfigPresets)
-        .where(
-          and(
-            eq(exerciseConfigPresets.id, presetId),
-            eq(exerciseConfigPresets.creatorId, user.id)
-          )
-        );
+    await db
+      .delete(exerciseConfigPresets)
+      .where(
+        and(
+          eq(exerciseConfigPresets.id, presetId),
+          eq(exerciseConfigPresets.creatorId, user.id)
+        )
+      );
 
-      revalidatePath("/dashboard");
-      return { ok: true as const };
-    }
-  );
-}
+    revalidatePath("/dashboard");
+    return { ok: true as const };
+  }
+);

@@ -78,10 +78,6 @@ export const exerciseErrors = defineErrorCatalog("exercise", {
     message: "Could not complete the refinement turn",
     status: 500,
   },
-  REFINEMENT_TOO_LARGE: {
-    message: "Refinement payload exceeds its limit",
-    status: 413,
-  },
 });
 
 export const reviewErrors = defineErrorCatalog("review", {

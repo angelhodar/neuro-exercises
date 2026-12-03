@@ -2,32 +2,42 @@ import { issueSignedToken } from "@vercel/blob";
 import { handleUploadPresigned } from "@vercel/blob/client";
 import type { HandleUploadPresignedBody } from "@vercel/blob/client";
 import { NextResponse } from "next/server";
-import { getAuthSession } from "@/lib/auth/require-auth";
-import { authErrors, mediaErrors } from "@/lib/errors/catalog";
-import { errorResponse, withAppRoute } from "@/lib/logs/request";
+import { z } from "zod";
+import { requireAuth } from "@/lib/auth/require-auth";
+import { mediaErrors } from "@/lib/errors/catalog";
+import { withAppRoute } from "@/lib/logs/request";
 import { getPublicBlobCredentials } from "@/lib/storage/server";
+import { parseJsonBody } from "@/lib/utils/http";
 
 const allowedContentTypes = ["image/*", "audio/*", "video/*"];
 
-export const POST = withAppRoute("media.upload", async (request) => {
-  const parsed: unknown = await request.json().catch(() => null);
-  if (!parsed || typeof parsed !== "object" || !("type" in parsed)) {
-    return errorResponse(mediaErrors.UPLOAD_REJECTED());
-  }
-  // Pass through the original SDK event; callback signature verification covers the full body.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The SDK checks the event shape and signature.
-  const body = parsed as HandleUploadPresignedBody;
-  // Completion callbacks remain authenticated by the SDK's signature check.
-  if (
-    body.type === "blob.generate-presigned-url" &&
-    !(await getAuthSession(request.headers))?.user
-  ) {
-    return errorResponse(authErrors.SESSION_REQUIRED());
-  }
-  try {
+// A refinement preserves the original event for the SDK's signature check.
+const uploadEventSchema = z
+  .unknown()
+  .refine(
+    (value) => typeof value === "object" && value !== null && "type" in value
+  );
+
+export const POST = withAppRoute(
+  "media.upload",
+  mediaErrors.UPLOAD_REJECTED,
+  async (request) => {
+    const parsed = await parseJsonBody({
+      request,
+      schema: uploadEventSchema,
+      validationError: mediaErrors.UPLOAD_REJECTED,
+    });
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The SDK handles the event payload and verifies callback signatures.
+    const body = parsed as HandleUploadPresignedBody;
+    if (body.type === "blob.generate-presigned-url") {
+      await requireAuth(request.headers);
+    }
+
     const jsonResponse = await handleUploadPresigned({
       body,
       getSignedToken: async (pathname) => {
+        // The SDK forwards the pathname from request JSON. An omitted pathname
+        // or "*" requests a store-wide token rather than one scoped to a blob.
         if (
           typeof pathname !== "string" ||
           !pathname.trim() ||
@@ -50,7 +60,5 @@ export const POST = withAppRoute("media.upload", async (request) => {
     });
 
     return NextResponse.json(jsonResponse);
-  } catch {
-    return errorResponse(mediaErrors.UPLOAD_REJECTED());
   }
-});
+);

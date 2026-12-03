@@ -40,10 +40,19 @@ export function errorResponse(error: AppError, headers?: HeadersInit) {
   );
 }
 
+type RouteHandler<T extends Request, Args extends unknown[]> = (
+  request: T,
+  ...args: Args
+) => Promise<Response>;
+
 export function withAppRoute<T extends Request, Args extends unknown[]>(
   operation: string,
-  handler: (request: T, ...args: Args) => Promise<Response>
+  ...options:
+    | [handler: RouteHandler<T, Args>]
+    | [failure: () => AppError, handler: RouteHandler<T, Args>]
 ) {
+  const [failure, handler] =
+    options.length === 2 ? options : [commonErrors.INTERNAL_ERROR, options[0]];
   const run = withEvlog(
     async (_metadata: Request, request: T, ...args: Args) => {
       const log = getRequestLogger();
@@ -53,7 +62,7 @@ export function withAppRoute<T extends Request, Args extends unknown[]>(
         log.set({ httpStatus: response.status });
         return response;
       } catch (error) {
-        return errorResponse(appFailure(error, commonErrors.INTERNAL_ERROR));
+        return errorResponse(appFailure(error, failure));
       }
     }
   );

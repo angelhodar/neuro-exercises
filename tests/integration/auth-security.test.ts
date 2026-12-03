@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { generateKeyPairSync, sign } from "node:crypto";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -619,6 +620,51 @@ test("media upload delegation requires authentication and uses OIDC for one path
   });
 });
 
+test("media upload completion verifies the original event without a session", async (t) => {
+  const { POST } = await import("@/app/api/media/upload/route");
+  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  t.mock.property(process, "env", {
+    ...process.env,
+    BLOB_WEBHOOK_PUBLIC_KEY: publicKey.export({ format: "pem", type: "spki" }),
+  });
+
+  const event = {
+    payload: { blob: { pathname: "library/audit.png" }, tokenPayload: null },
+    type: "blob.upload-completed",
+  };
+  const signedBody = JSON.stringify(event);
+  const signature = sign(null, Buffer.from(signedBody), privateKey).toString(
+    "hex"
+  );
+  const callbackRequest = (body: string) =>
+    new Request("http://localhost:3000/api/media/upload", {
+      body,
+      headers: {
+        "content-type": "application/json",
+        "x-vercel-signature": signature,
+      },
+      method: "POST",
+    });
+
+  const response = await POST(callbackRequest(signedBody));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    response: "ok",
+    type: "blob.upload-completed",
+  });
+
+  const tampered = await POST(
+    callbackRequest(
+      JSON.stringify({
+        ...event,
+        payload: { ...event.payload, tokenPayload: "changed" },
+      })
+    )
+  );
+  assert.equal(tampered.status, 400);
+  assert.match(await tampered.text(), /media\.UPLOAD_REJECTED/u);
+});
+
 test("generation requests enforce authentication, validation, and exercise ownership", async (t) => {
   // The Pi runtime is ESM-only; this suite runs through tsx's CommonJS loader.
   // Substitute the agent before loading the route, also preventing paid calls.
@@ -645,24 +691,36 @@ test("generation requests enforce authentication, validation, and exercise owner
   });
   const { NextRequest } = await import("next/server");
   const { POST } = await import("@/app/api/chat/route");
-  function post(body: unknown) {
+  function postRaw(body: string) {
     const request = new NextRequest("http://localhost:3000/api/chat", {
-      body: JSON.stringify(body),
+      body,
       headers: requestHeaders,
       method: "POST",
     });
     return POST(request);
   }
+  const post = (body: unknown) => postRaw(JSON.stringify(body));
   const messages = [
     { id: "user", parts: [{ text: "Refine", type: "text" }], role: "user" },
   ];
   setRequestCookie();
-  const anonymous = await post({ messages, slug: "private-generation" });
+  const anonymous = await postRaw("{");
   assert.equal(anonymous.status, 401);
   assert.match(await anonymous.text(), /auth\.SESSION_REQUIRED/u);
 
   setRequestCookie(ownerCookie);
-  assert.equal((await post({ messages, slug: 123 })).status, 400);
+  await Promise.all(
+    [postRaw("{"), post({ messages, slug: 123 })].map(async (result) => {
+      const response = await result;
+      assert.equal(response.status, 400);
+      z.strictObject({
+        error: z.strictObject({
+          code: z.literal("exercise.INVALID_GENERATION_REQUEST"),
+          requestId: z.uuid(),
+        }),
+      }).parse(await response.json());
+    })
+  );
   assert.equal((await post({ messages, slug: "missing" })).status, 404);
   const [exercise] = await database
     .insert(schema.exercises)
@@ -1223,9 +1281,13 @@ test("requirements API rejects anonymous requests, foreign drafts, and stale rev
   const draft = await findRequirementDraft(id, ownerId);
   assert.ok(draft);
   const { NextRequest } = await import("next/server");
-  const request = (cookie: string, revision: number) =>
+  const request = (
+    cookie: string,
+    revision: number,
+    messages = draft.messages
+  ) =>
     new NextRequest("http://localhost:3000/api/exercise-refinement", {
-      body: JSON.stringify({ draftId: id, messages: draft.messages, revision }),
+      body: JSON.stringify({ draftId: id, messages, revision }),
       headers: { "content-type": "application/json", cookie },
       method: "POST",
     });
@@ -1240,13 +1302,20 @@ test("requirements API rejects anonymous requests, foreign drafts, and stale rev
     {
       code: "exercise.DRAFT_CONFLICT",
       cookie: ownerCookie,
+      messages: [
+        {
+          id: "long-prompt",
+          parts: [{ text: "x".repeat(250_001), type: "text" }],
+          role: "user",
+        },
+      ] satisfies ExerciseRefinementMessage[],
       revision: 99,
       status: 409,
     },
   ];
   await Promise.all(
-    cases.map(async ({ code, cookie, revision, status }) => {
-      const response = await POST(request(cookie, revision));
+    cases.map(async ({ code, cookie, messages, revision, status }) => {
+      const response = await POST(request(cookie, revision, messages));
       assert.equal(response.status, status);
       z.strictObject({
         error: z.strictObject({ code: z.literal(code), requestId: z.uuid() }),

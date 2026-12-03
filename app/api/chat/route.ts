@@ -22,7 +22,7 @@ import { createExerciseCheckpoint } from "@/lib/ai/agents/implementator/exercise
 import { createGenerationLifecycle } from "@/lib/ai/agents/implementator/generation-lifecycle";
 import { createGenerationSummaryStream } from "@/lib/ai/agents/implementator/generation-summary-stream";
 import { canEditExercise } from "@/lib/auth/can-edit-exercise";
-import { getAuthSession } from "@/lib/auth/require-auth";
+import { requireAuth } from "@/lib/auth/require-auth";
 import { authErrors, exerciseErrors } from "@/lib/errors/catalog";
 import { getExerciseBySlug } from "@/lib/exercises/catalog";
 import {
@@ -34,6 +34,7 @@ import { toErrorCause } from "@/lib/logs/error-details";
 import { useLogger as getRequestLogger } from "@/lib/logs/evlog";
 import { recordFailure } from "@/lib/logs/failures";
 import { errorResponse, withAppRoute } from "@/lib/logs/request";
+import { parseJsonBody } from "@/lib/utils/http";
 
 function messageText(message: UIMessage) {
   return message.parts
@@ -49,16 +50,14 @@ const chatRequestSchema = z.object({
 
 async function generateExercise(req: Request) {
   const log = getRequestLogger();
-  const session = await getAuthSession(req.headers);
-  if (!session?.user) {
-    return errorResponse(authErrors.SESSION_REQUIRED());
-  }
-  const body = chatRequestSchema.safeParse(await req.json().catch(() => null));
-  if (!body.success) {
-    return errorResponse(exerciseErrors.INVALID_GENERATION_REQUEST());
-  }
+  const user = await requireAuth(req.headers);
+  const { messages: rawMessages, slug } = await parseJsonBody({
+    request: req,
+    schema: chatRequestSchema,
+    validationError: exerciseErrors.INVALID_GENERATION_REQUEST,
+  });
   const validated = await safeValidateUIMessages({
-    messages: body.data.messages,
+    messages: rawMessages,
   });
   if (!validated.success) {
     return errorResponse(exerciseErrors.INVALID_GENERATION_REQUEST());
@@ -68,11 +67,11 @@ async function generateExercise(req: Request) {
   if (lastMessage?.role !== "user") {
     return errorResponse(exerciseErrors.INVALID_GENERATION_REQUEST());
   }
-  const exercise = await getExerciseBySlug(body.data.slug);
+  const exercise = await getExerciseBySlug(slug);
   if (!exercise) {
     return errorResponse(exerciseErrors.NOT_FOUND());
   }
-  if (!canEditExercise(exercise, session.user)) {
+  if (!canEditExercise(exercise, user)) {
     return errorResponse(authErrors.FORBIDDEN());
   }
   log.set({ exerciseId: exercise.id, stage: "load_generations" });

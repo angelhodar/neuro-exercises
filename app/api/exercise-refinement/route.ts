@@ -13,8 +13,8 @@ import {
   exerciseRefinementTools,
 } from "@/lib/ai/agents/refiner/agent";
 import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
-import { getAuthSession } from "@/lib/auth/require-auth";
-import { authErrors, exerciseErrors } from "@/lib/errors/catalog";
+import { requireAuth } from "@/lib/auth/require-auth";
+import { exerciseErrors } from "@/lib/errors/catalog";
 import {
   findRequirementDraft,
   saveRequirementDraftResponse,
@@ -24,9 +24,8 @@ import { toErrorCause } from "@/lib/logs/error-details";
 import { useLogger as getRequestLogger } from "@/lib/logs/evlog";
 import { recordFailure } from "@/lib/logs/failures";
 import { errorResponse, withAppRoute } from "@/lib/logs/request";
+import { parseJsonBody } from "@/lib/utils/http";
 
-const MAX_REFINEMENT_PAYLOAD_LENGTH = 250_000;
-const MAX_TEXT_PART_LENGTH = 5000;
 const requestSchema = z.object({
   draftId: z.uuid(),
   messages: z.array(z.unknown()),
@@ -35,23 +34,18 @@ const requestSchema = z.object({
 
 async function refineExercise(request: Request) {
   const log = getRequestLogger();
-  const session = await getAuthSession(request.headers);
-  if (!session?.user) {
-    return errorResponse(authErrors.SESSION_REQUIRED());
-  }
-  const { user } = session;
-  const body = requestSchema.safeParse(await request.json().catch(() => null));
-  if (!body.success) {
-    return errorResponse(exerciseErrors.INVALID_REFINEMENT_REQUEST());
-  }
-  const { draftId, revision } = body.data;
-  if (
-    JSON.stringify(body.data.messages).length > MAX_REFINEMENT_PAYLOAD_LENGTH
-  ) {
-    return errorResponse(exerciseErrors.REFINEMENT_TOO_LARGE());
-  }
+  const user = await requireAuth(request.headers);
+  const {
+    draftId,
+    messages: rawMessages,
+    revision,
+  } = await parseJsonBody({
+    request,
+    schema: requestSchema,
+    validationError: exerciseErrors.INVALID_REFINEMENT_REQUEST,
+  });
   const validated = await safeValidateUIMessages<ExerciseRefinementMessage>({
-    messages: body.data.messages,
+    messages: rawMessages,
     tools: exerciseRefinementTools,
   });
   if (!validated.success) {
@@ -59,14 +53,10 @@ async function refineExercise(request: Request) {
   }
   const { data: messages } = validated;
 
-  const hasInvalidContent = messages.some((message) =>
-    message.parts.some(
-      (part) =>
-        part.type === "file" ||
-        (part.type === "text" && part.text.length > MAX_TEXT_PART_LENGTH)
-    )
+  const hasFileParts = messages.some((message) =>
+    message.parts.some((part) => part.type === "file")
   );
-  if (hasInvalidContent) {
+  if (hasFileParts) {
     return errorResponse(exerciseErrors.INVALID_REFINEMENT_REQUEST());
   }
 

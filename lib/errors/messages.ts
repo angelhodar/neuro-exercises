@@ -35,7 +35,6 @@ const errorMessages = {
   "exercise.UPDATE_FAILED": "No se pudo actualizar el ejercicio.",
   "exercise.REFINEMENT_FAILED":
     "No se pudo completar la revisión. Inténtalo de nuevo.",
-  "exercise.REFINEMENT_TOO_LARGE": "La solicitud es demasiado grande.",
   "exercise.WORKSPACE_UNAVAILABLE":
     "El espacio de trabajo no está disponible. Si el problema continúa, contacta con el administrador.",
   "fixture.SETUP_FAILED": "No se pudieron preparar los datos de prueba.",

@@ -32,7 +32,7 @@ export function buildSystemPrompt(slug: string) {
   USEFUL PROJECT DIRECTORIES:
    - "components/exercises/" — Shared reusable exercise UI components.
    - "lib/schemas/base-schemas.ts" — Base exercise config schema and type that every exercise MUST extend via .merge().
-   - "lib/utils.ts" — Common utility helpers.
+   - "lib/utils/index.ts" — Shared utilities available through "@/lib/utils".
 
   At the end, briefly summarize the actions performed for non technical users. Dont mention the files you created or modified, code strategy, etc. Just a short summary of the changes you made.
 

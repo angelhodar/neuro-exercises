@@ -55,3 +55,29 @@ export const exerciseRevisionSchema = z.object({
 });
 
 export type ExerciseBrief = z.infer<typeof exerciseBriefSchema>;
+
+export const draftVersionSchema = z.strictObject({
+  draftId: z.uuid(),
+  revision: z.number().int().nonnegative(),
+});
+export type DraftVersion = z.infer<typeof draftVersionSchema>;
+
+export const askUserQuestionOutputSchema = z.object({
+  freeText: z.string().trim().max(1000).optional(),
+  selected: z.array(z.string().trim().min(1).max(80)).max(4),
+});
+
+export const refinementRequestSchema = draftVersionSchema.extend({
+  action: z.discriminatedUnion("type", [
+    z.strictObject({ type: z.literal("continue") }),
+    z.strictObject({
+      type: z.literal("answer"),
+      toolCallId: z.string().min(1),
+      answer: askUserQuestionOutputSchema,
+    }),
+    exerciseRevisionSchema.extend({ type: z.literal("revise") }).strict(),
+  ]),
+});
+export type RefinementAction = z.infer<
+  typeof refinementRequestSchema
+>["action"];

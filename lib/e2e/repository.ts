@@ -1,8 +1,35 @@
 import { hashPassword } from "better-auth/crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
+import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
 import { db } from "@/lib/db";
 import { medias, users } from "@/lib/db/schema";
 import { e2eIdentities } from "@/lib/e2e/fixtures";
+import type { E2ESetupOptions } from "@/lib/e2e/fixtures";
+
+// Two pending questions let the browser save the first answer without inference.
+const idea = "Practicar atención visual";
+const draftMessages: ExerciseRefinementMessage[] = [
+  { id: "idea", role: "user", parts: [{ type: "text", text: idea }] },
+  {
+    id: "questions",
+    role: "assistant",
+    parts: [
+      { type: "step-start" },
+      {
+        type: "tool-askUserQuestion",
+        toolCallId: "trials",
+        state: "input-available",
+        input: { question: "¿Cuántos intentos?" },
+      },
+      {
+        type: "tool-askUserQuestion",
+        toolCallId: "time",
+        state: "input-available",
+        input: { question: "¿Con límite de tiempo?" },
+      },
+    ],
+  },
+];
 
 // Never upload assets or accept names, URLs, tags or IDs from the caller.
 function fixtureImages(runId: string) {
@@ -69,7 +96,7 @@ export async function setupE2ERun(
   runId: string,
   namespace: string,
   token: string,
-  withMedia = false
+  { withMedia, withDraft }: E2ESetupOptions
 ) {
   const identities = e2eIdentities(runId, namespace, token);
   const { professional, stranger } = identities;
@@ -84,6 +111,10 @@ export async function setupE2ERun(
         (${professional.id}, ${professional.email}, ${professional.name}, 'user'),
         (${stranger.id}, ${stranger.email}, ${stranger.name}, 'user')
       ON CONFLICT (id) DO NOTHING RETURNING id
+    ), seeded_draft AS (
+      INSERT INTO exercise_requirement_drafts (id, creator_id, title, messages)
+      SELECT gen_random_uuid()::text, id, ${idea}, ${JSON.stringify(draftMessages)}::jsonb
+      FROM inserted WHERE id = ${professional.id} AND ${withDraft ?? false}
     )
     INSERT INTO accounts (id, account_id, provider_id, user_id, password)
       SELECT id, id, 'credential', id,

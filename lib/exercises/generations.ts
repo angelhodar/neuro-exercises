@@ -38,24 +38,6 @@ export async function getExerciseGenerations(
   }
 }
 
-export async function createInitialGeneration(
-  exerciseId: number,
-  prompt: string
-): Promise<ExerciseChatGeneration | null> {
-  try {
-    const user = await authorizeExercise(exerciseId);
-
-    const [generation] = await db
-      .insert(exerciseChatGeneration)
-      .values({ exerciseId, prompt, status: "PENDING", userId: user.id })
-      .returning();
-
-    return generation;
-  } catch {
-    return null;
-  }
-}
-
 export async function saveGenerationPreview(
   id: number,
   sandboxId: string

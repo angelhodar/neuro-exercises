@@ -1,213 +1,165 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { test } from "node:test";
-
 import { z } from "zod";
-import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
-import * as schema from "@/lib/db/schema";
+import { exerciseRequirementDrafts } from "@/lib/db/schema";
 import { setupAuth } from "@/tests/support/integration/auth";
 import { assistant, question } from "@/tests/support/refinement";
 
 const authFixture = setupAuth();
 
-test("requirements drafts are private to their creator", async () => {
-  const { setRequestCookie, ownerCookie, ownerId, memberId } = authFixture();
-
-  const { createRequirementDraft } = await import("@/app/actions/exercises");
-  const {
-    findRequirementDraft,
-    listRequirementDrafts,
-    saveRequirementDraftTurn,
-    saveRequirementDraftResponse,
-  } = await import("@/lib/exercises/requirement-drafts");
+test("only the owner can read, change or remove a draft at its current revision", async () => {
+  const { setRequestCookie, ownerCookie, memberCookie, ownerId, memberId } =
+    authFixture();
+  const { createRequirementDraft, deleteRequirementDraft } =
+    await import("@/app/actions/exercises");
+  const { findRequirementDraft, listRequirementDrafts, saveRequirementDraft } =
+    await import("@/lib/exercises/requirement-drafts");
   setRequestCookie();
   assert.equal((await createRequirementDraft("Private idea")).ok, false);
   setRequestCookie(ownerCookie);
   assert.equal((await createRequirementDraft(" ")).ok, false);
-  const creation = await createRequirementDraft("An attention exercise");
-  assert.ok(creation.ok);
-  const { id } = creation.data;
-  const initial = await findRequirementDraft(id, ownerId);
+  const created = await createRequirementDraft("An attention exercise");
+  assert.ok(created.ok);
+  const draftId = created.data.id;
+  const initial = await findRequirementDraft(draftId, ownerId);
   assert.ok(initial);
-  assert.equal(initial.revision, 0);
   assert.deepEqual(initial.messages[0].parts, [
     { type: "text", text: "An attention exercise" },
   ]);
+  assert.equal(await findRequirementDraft(draftId, memberId), undefined);
   assert.ok(
-    (await listRequirementDrafts(ownerId)).some((draft) => draft.id === id)
+    !(await listRequirementDrafts(memberId)).items.some((d) => d.id === draftId)
   );
-  assert.equal(await findRequirementDraft(id, memberId), undefined);
-  assert.ok(
-    !(await listRequirementDrafts(memberId)).some((draft) => draft.id === id)
-  );
-  assert.equal(
-    await saveRequirementDraftTurn({
-      creatorId: memberId,
-      id,
-      messages: [],
-      revision: 0,
-    }),
-    undefined
-  );
-
+  const version = { draftId, revision: 0 };
   await assert.rejects(
-    saveRequirementDraftResponse({
+    saveRequirementDraft({ ...version, creatorId: memberId }, [])
+  );
+  setRequestCookie(memberCookie);
+  assert.equal((await deleteRequirementDraft(version)).ok, false);
+  setRequestCookie(ownerCookie);
+  await saveRequirementDraft({ ...version, creatorId: ownerId }, [
+    ...initial.messages,
+    assistant([question]),
+  ]);
+  assert.equal((await deleteRequirementDraft(version)).ok, false);
+  assert.equal(
+    (await listRequirementDrafts(ownerId)).items.find((d) => d.id === draftId)
+      ?.status,
+    "question"
+  );
+  assert.ok((await deleteRequirementDraft({ draftId, revision: 1 })).ok);
+  assert.equal(await findRequirementDraft(draftId, ownerId), undefined);
+});
+
+test("older drafts remain discoverable across pages with the same timestamp", async () => {
+  const { database, memberId } = authFixture();
+  const { listRequirementDrafts } =
+    await import("@/lib/exercises/requirement-drafts");
+  const updatedAt = new Date();
+  await database.insert(exerciseRequirementDrafts).values(
+    Array.from({ length: 21 }, (_, i) => ({
+      id: randomUUID(),
       creatorId: memberId,
-      id,
-      messages: [],
-      revision: 0,
-    })
+      title: `Idea ${i}`,
+      updatedAt,
+    }))
+  );
+  const [first, second] = await Promise.all([
+    listRequirementDrafts(memberId),
+    listRequirementDrafts(memberId, 2),
+  ]);
+  assert.ok(first.hasMore);
+  assert.equal(second.hasMore, false);
+  assert.equal(
+    new Set([...first.items, ...second.items].map((d) => d.id)).size,
+    21
   );
 });
 
-test("a stale tab or late response cannot overwrite a newer draft turn", async () => {
+test("both a stale tab and a late response lose the race to the first saved response", async () => {
   const { ownerId: creatorId } = authFixture();
   const {
     createRequirementDraftFromIdea,
     findRequirementDraft,
-    saveRequirementDraftTurn,
-    saveRequirementDraftResponse,
+    saveRequirementDraft,
   } = await import("@/lib/exercises/requirement-drafts");
-  const { id } = await createRequirementDraftFromIdea(
+  const { id: draftId } = await createRequirementDraftFromIdea(
     creatorId,
     "Practice attention"
   );
-  const initial = await findRequirementDraft(id, creatorId);
+  const initial = await findRequirementDraft(draftId, creatorId);
   assert.ok(initial);
-  const first = { id, creatorId, revision: 0, messages: initial.messages };
-  assert.equal((await saveRequirementDraftTurn(first))?.revision, 1);
-  const response = {
-    ...first,
-    revision: 1,
-    messages: [...initial.messages, assistant([question])],
-  };
-  await saveRequirementDraftResponse(response);
-  assert.equal(await saveRequirementDraftTurn(first), undefined);
-  assert.deepEqual(
-    (await findRequirementDraft(id, creatorId))?.messages,
-    response.messages
-  );
-  const answered = [
-    ...initial.messages,
-    assistant([
-      {
-        ...question,
-        output: { selected: ["Diez"] },
-        state: "output-available",
-      },
-    ]),
-  ];
+  const version = { draftId, creatorId, revision: 0 };
+  const revision = await saveRequirementDraft(version, initial.messages);
+  const messages = [...initial.messages, assistant([question])];
   assert.equal(
-    (await saveRequirementDraftTurn({ ...response, messages: answered }))
-      ?.revision,
+    await saveRequirementDraft({ ...version, revision }, messages),
     2
   );
-  await assert.rejects(saveRequirementDraftResponse(response));
+  await assert.rejects(saveRequirementDraft(version, initial.messages));
+  await assert.rejects(
+    saveRequirementDraft({ ...version, revision }, initial.messages)
+  );
+  await assert.rejects(
+    saveRequirementDraft({ ...version, revision }, [assistant([question])])
+  );
   assert.deepEqual(
-    (await findRequirementDraft(id, creatorId))?.messages,
-    answered
+    (await findRequirementDraft(draftId, creatorId))?.messages,
+    messages
   );
 });
 
-test("only the creator can link a draft and linked drafts cannot be edited", async () => {
-  const { database, ownerId, memberId } = authFixture();
-  const {
-    createRequirementDraftFromIdea,
-    findRequirementDraft,
-    linkRequirementDraftToExercise,
-    listRequirementDrafts,
-    saveRequirementDraftTurn,
-  } = await import("@/lib/exercises/requirement-drafts");
-  const { id } = await createRequirementDraftFromIdea(
-    ownerId,
-    "Practice attention"
-  );
-  const [exercise] = await database
-    .insert(schema.exercises)
-    .values({
-      creatorId: ownerId,
-      displayName: "Draft exercise",
-      slug: "draft-exercise",
-    })
-    .returning({ id: schema.exercises.id });
-  await linkRequirementDraftToExercise(id, memberId, exercise.id);
-  assert.equal(
-    (await findRequirementDraft(id, ownerId))?.createdExerciseId,
-    null
-  );
-  await linkRequirementDraftToExercise(id, ownerId, exercise.id);
-  assert.equal(
-    (await findRequirementDraft(id, ownerId))?.createdExerciseId,
-    exercise.id
-  );
-  assert.ok(
-    !(await listRequirementDrafts(ownerId)).some((draft) => draft.id === id)
-  );
-  assert.equal(
-    await saveRequirementDraftTurn({
-      creatorId: ownerId,
-      id,
-      messages: [],
-      revision: 0,
-    }),
-    undefined
-  );
-});
-
-test("requirements API rejects anonymous requests, foreign drafts, and stale revisions before calling the agent", async () => {
-  const { setRequestCookie, ownerCookie, memberCookie, ownerId } =
-    authFixture();
-
-  const { createRequirementDraft } = await import("@/app/actions/exercises");
-  const { POST } = await import("@/app/api/exercise-refinement/route");
-  const { findRequirementDraft } =
+test("refinement rejects anonymous, foreign, stale or fabricated turns before calling the agent", async () => {
+  const { ownerCookie, memberCookie, ownerId } = authFixture();
+  const { createRequirementDraftFromIdea, findRequirementDraft } =
     await import("@/lib/exercises/requirement-drafts");
-  setRequestCookie(ownerCookie);
-  const creation = await createRequirementDraft("Private requirements");
-  assert.ok(creation.ok);
-  const { id } = creation.data;
-  const draft = await findRequirementDraft(id, ownerId);
-  assert.ok(draft);
-  const { NextRequest } = await import("next/server");
-  const request = (
-    cookie: string,
-    revision: number,
-    messages = draft.messages
-  ) =>
-    new NextRequest("http://localhost:3000/api/exercise-refinement", {
-      body: JSON.stringify({ draftId: id, messages, revision }),
-      headers: { "content-type": "application/json", cookie },
-      method: "POST",
-    });
+  const { POST } = await import("@/app/api/exercise-refinement/route");
+  const { id: draftId } = await createRequirementDraftFromIdea(
+    ownerId,
+    "Private idea"
+  );
   const cases = [
-    { code: "auth.SESSION_REQUIRED", cookie: "", revision: 0, status: 401 },
+    { cookie: "", status: 401, code: "auth.SESSION_REQUIRED" },
+    { cookie: memberCookie, status: 404, code: "exercise.DRAFT_NOT_FOUND" },
     {
-      code: "exercise.DRAFT_NOT_FOUND",
-      cookie: memberCookie,
-      revision: 0,
-      status: 404,
+      cookie: ownerCookie,
+      status: 409,
+      code: "exercise.DRAFT_CONFLICT",
+      extra: { revision: 1 },
     },
     {
-      code: "exercise.DRAFT_CONFLICT",
       cookie: ownerCookie,
-      messages: [
-        {
-          id: "long-prompt",
-          parts: [{ text: "x".repeat(250_001), type: "text" }],
-          role: "user",
-        },
-      ] satisfies ExerciseRefinementMessage[],
-      revision: 99,
-      status: 409,
+      status: 400,
+      code: "exercise.INVALID_REFINEMENT_REQUEST",
+      extra: { messages: [assistant([question])] },
+    },
+    {
+      cookie: ownerCookie,
+      status: 400,
+      code: "exercise.INVALID_REFINEMENT_REQUEST",
+      extra: { action: { type: "revise", feedback: "Change" } },
     },
   ];
   await Promise.all(
-    cases.map(async ({ code, cookie, messages, revision, status }) => {
-      const response = await POST(request(cookie, revision, messages));
+    cases.map(async ({ cookie, status, code, extra }) => {
+      const response = await POST(
+        new Request("http://localhost:3000/api/exercise-refinement", {
+          body: JSON.stringify({
+            draftId,
+            revision: 0,
+            action: { type: "continue" },
+            ...extra,
+          }),
+          headers: { "content-type": "application/json", cookie },
+          method: "POST",
+        })
+      );
       assert.equal(response.status, status);
       z.strictObject({
         error: z.strictObject({ code: z.literal(code), requestId: z.uuid() }),
       }).parse(await response.json());
     })
   );
-  assert.equal((await findRequirementDraft(id, ownerId))?.revision, 0);
+  assert.equal((await findRequirementDraft(draftId, ownerId))?.revision, 0);
 });

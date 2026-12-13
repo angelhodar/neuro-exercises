@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { exerciseBriefSchema } from "@/lib/schemas/exercise-refinement";
 
 export const exerciseIdeaSchema = z.object({
   prompt: z
@@ -7,12 +6,6 @@ export const exerciseIdeaSchema = z.object({
     .trim()
     .min(1, "El prompt es obligatorio")
     .max(5000, "La descripción es demasiado larga"),
-});
-
-export const createExerciseSchema = z.object({
-  brief: exerciseBriefSchema,
-  draftId: z.uuid().optional(),
-  draftRevision: z.number().int().min(0).optional(),
 });
 
 // Schema para editar ejercicios existentes
@@ -60,7 +53,6 @@ export const generatedExerciseSchema = z.object({
     ),
 });
 
-export type CreateExerciseSchema = z.infer<typeof createExerciseSchema>;
 export type ExerciseIdeaSchema = z.infer<typeof exerciseIdeaSchema>;
 export type UpdateExerciseSchema = z.infer<typeof updateExerciseSchema>;
 export type GeneratedExerciseSchema = z.infer<typeof generatedExerciseSchema>;

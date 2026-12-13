@@ -6,6 +6,12 @@ An exercise has three main responsibilities: define its configuration and valida
 
 The author describes an idea, clarifies requirements, and approves a brief. An implementation agent builds the exercise, then the author tries it in a preview and requests improvements through conversation.
 
+**Mis borradores** lists the author's private drafts, most recently updated first. Open one to answer a pending question, revise a proposal or continue an interrupted review. Older drafts are available on subsequent pages. Deleting a draft permanently removes its conversation.
+
+The app saves each submitted answer before asking for the next step. If a response fails or provides no question or proposal, retry from the saved turn. If another tab changed the draft, reload the saved version before continuing. Unsubmitted edits are not saved.
+
+Approval uses the stored proposal. While the exercise is being prepared, the draft cannot be changed or deleted. Once created, its draft link opens the exercise. Deleting the exercise also removes the linked draft.
+
 Saved checkpoints preserve completed versions. A generated preview does not automatically become a deployed catalog exercise; publication and approval need a separate workflow.
 
 ## Configuration and execution

@@ -4,36 +4,21 @@ import type { ChatStatus } from "ai";
 import { createContext, use } from "react";
 import type { getRefinementState } from "@/app/dashboard/exercises/create/refinement-view-state";
 import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
-import type { ProposeBriefPart } from "@/lib/ai/agents/refiner/brief-approval";
 import type { AskUserQuestionOutput } from "@/lib/ai/agents/refiner/tools/ask-user-question";
-import type { ExerciseIdeaSchema } from "@/lib/schemas/exercises";
 
-export interface ExerciseCreationState {
-  busy: boolean;
-  canUseBrief: boolean;
+export type ExerciseCreationState = ReturnType<typeof getRefinementState> & {
   creating: boolean;
   creationError: string | null;
-  displayBrief: ReturnType<typeof getRefinementState>["displayBrief"];
-  draftError: string | null;
-  error: Error | undefined;
+  error?: string;
   messages: ExerciseRefinementMessage[];
-  needsContinuation: boolean;
-  requirementsStatus: string | undefined;
-  started: boolean;
   status: ChatStatus;
-}
+};
 
 export interface ExerciseCreationActions {
-  answerQuestion: (
-    toolCallId: string,
-    answer: AskUserQuestionOutput,
-    siblingBriefs: ProposeBriefPart[]
-  ) => void;
+  answerQuestion: (toolCallId: string, answer: AskUserQuestionOutput) => void;
   handleCreate: () => Promise<void>;
   retryRefinement: () => Promise<void>;
   reviseBrief: (feedback: string) => Promise<void>;
-  showDrafts: () => void;
-  startRefinement: (values: ExerciseIdeaSchema) => Promise<void>;
   stop: () => Promise<void>;
 }
 

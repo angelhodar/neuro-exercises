@@ -1,17 +1,48 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
 import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
+import { getDraftStep } from "@/lib/ai/agents/refiner/brief-approval";
 import { db } from "@/lib/db";
-import { exerciseRequirementDrafts } from "@/lib/db/schema";
+import {
+  exerciseChatGeneration,
+  exerciseRequirementDrafts as drafts,
+  exercises,
+} from "@/lib/db/schema";
 import { exerciseErrors } from "@/lib/errors/catalog";
+import type { DraftVersion } from "@/lib/schemas/exercise-refinement";
 
-interface SaveRequirementDraftInput {
-  id: string;
+interface OwnedDraft extends DraftVersion {
   creatorId: string;
-  revision: number;
-  messages: ExerciseRefinementMessage[];
+}
+
+function currentDraft({ draftId, creatorId, revision }: OwnedDraft) {
+  return and(
+    eq(drafts.id, draftId),
+    eq(drafts.creatorId, creatorId),
+    eq(drafts.revision, revision),
+    isNull(drafts.createdExerciseId)
+  );
+}
+
+// No transaction stays open across AI calls. A crashed request's lease
+// expires, and its unique claim can never finalize a replacement's work.
+const available = or(
+  isNull(drafts.approvalId),
+  sql`${drafts.updatedAt} < now() - interval '10 minutes'`
+);
+const approvalActive = sql<boolean>`not (${available})`;
+
+function draftTitle(text: string) {
+  const firstLine =
+    text
+      .trim()
+      .split(/[\n.!?]/u, 1)[0]
+      ?.trim() || text.trim();
+  return firstLine.length > 95
+    ? `${firstLine.slice(0, 92).trimEnd()}…`
+    : firstLine;
 }
 
 export async function createRequirementDraftFromIdea(
@@ -19,7 +50,7 @@ export async function createRequirementDraftFromIdea(
   prompt: string
 ) {
   const [draft] = await db
-    .insert(exerciseRequirementDrafts)
+    .insert(drafts)
     .values({
       creatorId,
       id: randomUUID(),
@@ -30,9 +61,9 @@ export async function createRequirementDraftFromIdea(
           role: "user",
         },
       ],
-      title: prompt.slice(0, 160),
+      title: draftTitle(prompt),
     })
-    .returning({ id: exerciseRequirementDrafts.id });
+    .returning({ id: drafts.id });
   if (!draft) {
     throw new Error("No se pudo guardar el borrador. Inténtalo de nuevo.");
   }
@@ -41,87 +72,116 @@ export async function createRequirementDraftFromIdea(
 
 export function findRequirementDraft(id: string, creatorId: string) {
   return db.query.exerciseRequirementDrafts.findFirst({
-    where: and(
-      eq(exerciseRequirementDrafts.id, id),
-      eq(exerciseRequirementDrafts.creatorId, creatorId)
-    ),
+    extras: { approving: approvalActive.as("approving") },
+    where: and(eq(drafts.id, id), eq(drafts.creatorId, creatorId)),
   });
 }
 
-export function listRequirementDrafts(creatorId: string) {
-  return db
+export async function listRequirementDrafts(creatorId: string, page = 1) {
+  const size = 20;
+  const rows = await db
     .select({
-      id: exerciseRequirementDrafts.id,
-      title: exerciseRequirementDrafts.title,
-      updatedAt: exerciseRequirementDrafts.updatedAt,
+      id: drafts.id,
+      title: drafts.title,
+      updatedAt: drafts.updatedAt,
+      revision: drafts.revision,
+      messages: drafts.messages,
+      approving: approvalActive,
     })
-    .from(exerciseRequirementDrafts)
+    .from(drafts)
     .where(
-      and(
-        eq(exerciseRequirementDrafts.creatorId, creatorId),
-        isNull(exerciseRequirementDrafts.createdExerciseId)
-      )
+      and(eq(drafts.creatorId, creatorId), isNull(drafts.createdExerciseId))
     )
-    .orderBy(desc(exerciseRequirementDrafts.updatedAt))
-    .limit(20);
+    .orderBy(desc(drafts.updatedAt), desc(drafts.id))
+    .limit(size + 1)
+    .offset((page - 1) * size);
+  return {
+    hasMore: rows.length > size,
+    items: rows
+      .slice(0, size)
+      .map(({ messages, approving, title, ...summary }) => {
+        const step = getDraftStep(messages);
+        return {
+          ...summary,
+          title: draftTitle(
+            step.type === "proposal" ? step.brief.input.brief.summary : title
+          ),
+          status: approving ? ("approving" as const) : step.type,
+        };
+      }),
+  };
 }
 
-export async function saveRequirementDraftTurn({
-  id,
-  creatorId,
-  revision,
-  messages,
-}: SaveRequirementDraftInput) {
+export async function saveRequirementDraft(
+  version: OwnedDraft,
+  messages: ExerciseRefinementMessage[]
+) {
   const [draft] = await db
-    .update(exerciseRequirementDrafts)
-    .set({ messages, revision: sql`${exerciseRequirementDrafts.revision} + 1` })
-    .where(
-      and(
-        eq(exerciseRequirementDrafts.id, id),
-        eq(exerciseRequirementDrafts.creatorId, creatorId),
-        eq(exerciseRequirementDrafts.revision, revision),
-        isNull(exerciseRequirementDrafts.createdExerciseId)
-      )
-    )
-    .returning({ revision: exerciseRequirementDrafts.revision });
-  return draft;
+    .update(drafts)
+    .set({ messages, approvalId: null, revision: sql`${drafts.revision} + 1` })
+    .where(and(currentDraft(version), available))
+    .returning({ revision: drafts.revision });
+  if (!draft) {
+    throw exerciseErrors.DRAFT_CONFLICT();
+  }
+  return draft.revision;
 }
 
-export async function saveRequirementDraftResponse({
-  id,
-  creatorId,
-  revision,
-  messages,
-}: SaveRequirementDraftInput) {
-  const [saved] = await db
-    .update(exerciseRequirementDrafts)
-    .set({ messages })
-    .where(
-      and(
-        eq(exerciseRequirementDrafts.id, id),
-        eq(exerciseRequirementDrafts.creatorId, creatorId),
-        eq(exerciseRequirementDrafts.revision, revision),
-        isNull(exerciseRequirementDrafts.createdExerciseId)
-      )
-    )
-    .returning({ id: exerciseRequirementDrafts.id });
-  if (!saved) {
+export async function removeRequirementDraft(version: OwnedDraft) {
+  const [removed] = await db
+    .delete(drafts)
+    .where(and(currentDraft(version), available))
+    .returning({ id: drafts.id });
+  if (!removed) {
     throw exerciseErrors.DRAFT_CONFLICT();
   }
 }
 
-export async function linkRequirementDraftToExercise(
-  id: string,
-  creatorId: string,
-  exerciseId: number
+export async function createFromDraft(
+  version: OwnedDraft,
+  prompt: string,
+  prepare: () => Promise<
+    Omit<typeof exercises.$inferInsert, "creatorId" | "id">
+  >
 ) {
-  await db
-    .update(exerciseRequirementDrafts)
-    .set({ createdExerciseId: exerciseId })
-    .where(
-      and(
-        eq(exerciseRequirementDrafts.id, id),
-        eq(exerciseRequirementDrafts.creatorId, creatorId)
-      )
-    );
+  const approvalId = randomUUID();
+  const [claim] = await db
+    .update(drafts)
+    .set({ approvalId, updatedAt: sql`now()` })
+    .where(and(currentDraft(version), available))
+    .returning({ id: drafts.id });
+  if (!claim) {
+    throw exerciseErrors.DRAFT_CONFLICT();
+  }
+  const ownedClaim = and(
+    currentDraft(version),
+    eq(drafts.approvalId, approvalId)
+  );
+  try {
+    const values = await prepare();
+    return await db.transaction(async (tx) => {
+      const [exercise] = await tx
+        .insert(exercises)
+        .values({ ...values, creatorId: version.creatorId })
+        .returning({ id: exercises.id, slug: exercises.slug });
+      await tx.insert(exerciseChatGeneration).values({
+        exerciseId: exercise.id,
+        prompt,
+        status: "PENDING",
+        userId: version.creatorId,
+      });
+      const [linked] = await tx
+        .update(drafts)
+        .set({ createdExerciseId: exercise.id, approvalId: null })
+        .where(ownedClaim)
+        .returning({ id: drafts.id });
+      if (!linked) {
+        throw exerciseErrors.DRAFT_CONFLICT();
+      }
+      return exercise;
+    });
+  } catch (error) {
+    await db.update(drafts).set({ approvalId: null }).where(ownedClaim);
+    throw error;
+  }
 }

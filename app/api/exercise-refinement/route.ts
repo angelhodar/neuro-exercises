@@ -3,79 +3,54 @@ import {
   createAgentUIStream,
   createUIMessageStream,
   createUIMessageStreamResponse,
-  safeValidateUIMessages,
   validateUIMessages,
 } from "ai";
-import { unstable_rethrow } from "next/navigation";
-import { z } from "zod";
 import {
   createExerciseRefinementAgent,
   exerciseRefinementTools,
 } from "@/lib/ai/agents/refiner/agent";
 import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
+import {
+  applyRefinementAction,
+  getDraftStep,
+} from "@/lib/ai/agents/refiner/brief-approval";
 import { requireAuth } from "@/lib/auth/require-auth";
 import { exerciseErrors } from "@/lib/errors/catalog";
 import {
   findRequirementDraft,
-  saveRequirementDraftResponse,
-  saveRequirementDraftTurn,
+  saveRequirementDraft,
 } from "@/lib/exercises/requirement-drafts";
 import { toErrorCause } from "@/lib/logs/error-details";
 import { useLogger as getRequestLogger } from "@/lib/logs/evlog";
 import { recordFailure } from "@/lib/logs/failures";
 import { errorResponse, withAppRoute } from "@/lib/logs/request";
+import { refinementRequestSchema } from "@/lib/schemas/exercise-refinement";
 import { parseJsonBody } from "@/lib/utils/http";
-
-const requestSchema = z.object({
-  draftId: z.uuid(),
-  messages: z.array(z.unknown()),
-  revision: z.number().int().min(0),
-});
 
 async function refineExercise(request: Request) {
   const log = getRequestLogger();
   const user = await requireAuth(request.headers);
-  const {
-    draftId,
-    messages: rawMessages,
-    revision,
-  } = await parseJsonBody({
+  const { draftId, action, revision } = await parseJsonBody({
     request,
-    schema: requestSchema,
+    schema: refinementRequestSchema,
     validationError: exerciseErrors.INVALID_REFINEMENT_REQUEST,
   });
-  const validated = await safeValidateUIMessages<ExerciseRefinementMessage>({
-    messages: rawMessages,
-    tools: exerciseRefinementTools,
-  });
-  if (!validated.success) {
-    return errorResponse(exerciseErrors.INVALID_REFINEMENT_REQUEST());
-  }
-  const { data: messages } = validated;
-
-  const hasFileParts = messages.some((message) =>
-    message.parts.some((part) => part.type === "file")
-  );
-  if (hasFileParts) {
-    return errorResponse(exerciseErrors.INVALID_REFINEMENT_REQUEST());
-  }
-
   const draft = await findRequirementDraft(draftId, user.id);
   if (!draft) {
     return errorResponse(exerciseErrors.DRAFT_NOT_FOUND());
   }
-  log.set({ draft: { id: draft.id }, stage: "save_turn" });
-  const saved = await saveRequirementDraftTurn({
-    creatorId: user.id,
-    id: draftId,
-    messages,
-    revision,
-  });
-  if (!saved) {
+  if (draft.revision !== revision || draft.createdExerciseId) {
     return errorResponse(exerciseErrors.DRAFT_CONFLICT());
   }
-  const headers = { "x-draft-revision": String(saved.revision) };
-  log.set({ draft: { revision: saved.revision }, stage: "generate" });
+  const messages = applyRefinementAction(draft.messages, action);
+  if (!messages) {
+    return errorResponse(exerciseErrors.INVALID_REFINEMENT_REQUEST());
+  }
+  log.set({ draft: { id: draft.id }, stage: "save_turn" });
+  const version = { creatorId: user.id, draftId, revision };
+  const saved = await saveRequirementDraft(version, messages);
+  const headers = { "x-draft-revision": String(saved) };
+  log.set({ draft: { revision: saved }, stage: "generate" });
   let streamFailed = false;
 
   function onStreamError(error: unknown) {
@@ -89,64 +64,78 @@ async function refineExercise(request: Request) {
     return recordFailure(failure, log).error.code;
   }
 
-  try {
-    const stream = await createAgentUIStream({
-      abortSignal: request.signal,
-      agent: createExerciseRefinementAgent(),
-      messageMetadata: ({ part }) => {
-        if (part.type === "error") {
-          streamFailed = true;
-        }
-      },
-      onError: () => exerciseErrors.REFINEMENT_FAILED.code,
-      onEnd: async ({
-        messages: completedMessages,
-        isAborted,
-        isCancelled,
-        outcome,
-      }) => {
-        if (isAborted || isCancelled || request.signal.aborted) {
-          log.set({ outcome: "cancelled" });
-          return;
-        }
-        // The SDK can send an error chunk followed by a finish chunk.
-        if (streamFailed || outcome.status !== "completed") {
-          onStreamError(
-            outcome.status === "failed" ? outcome.error : undefined
-          );
-          return;
-        }
-        log.set({ stage: "save_response" });
-        await saveRequirementDraftResponse({
-          creatorId: user.id,
-          id: draftId,
-          messages: await validateUIMessages<ExerciseRefinementMessage>({
-            messages: completedMessages,
-            tools: exerciseRefinementTools,
-          }),
-          revision: saved.revision,
+  const stream = createUIMessageStream({
+    onError: onStreamError,
+    execute: async ({ writer }) => {
+      function acknowledge(value: number) {
+        writer.write({
+          type: "data-draft-revision",
+          data: value,
+          transient: true,
         });
         log.set({ outcome: "completed" });
-      },
-      uiMessages: messages,
-    });
-    return createUIMessageStreamResponse({
-      consumeSseStream: consumeStream,
-      headers,
-      // Converts a failure in the inner stream's persistence callback to an SSE error.
-      stream: createUIMessageStream({
-        execute: ({ writer }) => writer.merge(stream),
-        onError: onStreamError,
-      }),
-    });
-  } catch (error) {
-    unstable_rethrow(error);
-    // The turn was saved before stream setup, so even this error needs the revision.
-    return errorResponse(
-      exerciseErrors.REFINEMENT_FAILED({ cause: toErrorCause(error) }),
-      headers
-    );
-  }
+      }
+      if (getDraftStep(messages).type === "question") {
+        // Save answers individually even if a model asked multiple questions.
+        acknowledge(saved);
+        return;
+      }
+      const response = await createAgentUIStream({
+        abortSignal: request.signal,
+        agent: createExerciseRefinementAgent(),
+        generateMessageId: crypto.randomUUID.bind(crypto),
+        messageMetadata: ({ part }) => {
+          if (part.type === "error") {
+            streamFailed = true;
+          }
+        },
+        onError: () => exerciseErrors.REFINEMENT_FAILED.code,
+        onEnd: async ({
+          messages: completedMessages,
+          isAborted,
+          isCancelled,
+          outcome,
+        }) => {
+          if (isAborted || isCancelled || request.signal.aborted) {
+            log.set({ outcome: "cancelled" });
+            return;
+          }
+          // The SDK can send an error chunk followed by a finish chunk.
+          if (streamFailed || outcome.status !== "completed") {
+            onStreamError(
+              outcome.status === "failed" ? outcome.error : undefined
+            );
+            return;
+          }
+          log.set({ stage: "save_response" });
+          const completed = await validateUIMessages<ExerciseRefinementMessage>(
+            {
+              messages: completedMessages,
+              tools: exerciseRefinementTools,
+            }
+          );
+          if (getDraftStep(completed).type === "interrupted") {
+            // A text-only answer gives the author nothing to act on. Keep the
+            // submitted turn as the retry point instead of saving a dead end.
+            throw exerciseErrors.REFINEMENT_FAILED();
+          }
+          acknowledge(
+            await saveRequirementDraft(
+              { ...version, revision: saved },
+              completed
+            )
+          );
+        },
+        uiMessages: messages,
+      });
+      writer.merge(response);
+    },
+  });
+  return createUIMessageStreamResponse({
+    consumeSseStream: consumeStream,
+    headers,
+    stream,
+  });
 }
 
 export const POST = withAppRoute("exercise.refine", refineExercise);

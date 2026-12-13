@@ -3,7 +3,7 @@
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { formatExerciseBrief } from "@/lib/ai/agents/common/exercise-brief";
-import { getBriefApproval } from "@/lib/ai/agents/refiner/brief-approval";
+import { getDraftStep } from "@/lib/ai/agents/refiner/brief-approval";
 import {
   generateAudioInstructions,
   generateExerciseData,
@@ -16,24 +16,22 @@ import type { Exercise } from "@/lib/db/schema";
 import { exercises } from "@/lib/db/schema";
 import { exerciseErrors } from "@/lib/errors/catalog";
 import { getExerciseById } from "@/lib/exercises/catalog";
-import { createInitialGeneration } from "@/lib/exercises/generations";
 import {
+  createFromDraft,
   createRequirementDraftFromIdea,
   findRequirementDraft,
-  linkRequirementDraftToExercise,
+  removeRequirementDraft,
 } from "@/lib/exercises/requirement-drafts";
 import { useLogger as getRequestLogger } from "@/lib/logs/evlog";
 import { recordFailure } from "@/lib/logs/failures";
 import { withEvlogServerAction } from "@/lib/logs/server-action";
+import { draftVersionSchema } from "@/lib/schemas/exercise-refinement";
+import type { DraftVersion } from "@/lib/schemas/exercise-refinement";
 import {
-  createExerciseSchema,
   exerciseIdeaSchema,
   updateExerciseSchema,
 } from "@/lib/schemas/exercises";
-import type {
-  CreateExerciseSchema,
-  UpdateExerciseSchema,
-} from "@/lib/schemas/exercises";
+import type { UpdateExerciseSchema } from "@/lib/schemas/exercises";
 import { uploadBlobPathname } from "@/lib/storage/server";
 
 // Función para subir thumbnail manualmente
@@ -61,65 +59,56 @@ export const createRequirementDraft = withEvlogServerAction(
   }
 );
 
-export const createExercise = withEvlogServerAction(
+export const deleteRequirementDraft = withEvlogServerAction(
+  "exercise.draft_delete",
+  exerciseErrors.DRAFT_DELETE_FAILED,
+  async (data: DraftVersion) => {
+    const user = await requireAuth();
+    await removeRequirementDraft({
+      ...draftVersionSchema.parse(data),
+      creatorId: user.id,
+    });
+    revalidatePath("/dashboard/exercises/create");
+    return { ok: true as const };
+  }
+);
+
+export const approveRequirementDraft = withEvlogServerAction(
   "exercise.create",
   exerciseErrors.CREATE_FAILED,
-  async (data: CreateExerciseSchema) => {
-    const parsed = createExerciseSchema.parse(data);
+  async (data: DraftVersion) => {
     const user = await requireAuth();
-    let { brief } = parsed;
-    if (parsed.draftId) {
-      const draft = await findRequirementDraft(parsed.draftId, user.id);
-      if (!draft || draft.revision !== parsed.draftRevision) {
-        return recordFailure(exerciseErrors.DRAFT_CONFLICT());
-      }
-      if (draft.createdExerciseId) {
-        const existing = await getExerciseById(draft.createdExerciseId);
-        return existing
-          ? { data: existing, ok: true as const }
-          : recordFailure(exerciseErrors.NOT_FOUND());
-      }
-      const { approvableBrief } = getBriefApproval(draft.messages);
-      if (!approvableBrief) {
-        return recordFailure(exerciseErrors.DRAFT_NOT_READY());
-      }
-      ({ brief } = approvableBrief.input);
+    const version = { ...draftVersionSchema.parse(data), creatorId: user.id };
+    const draft = await findRequirementDraft(version.draftId, user.id);
+    if (!draft || draft.revision !== version.revision) {
+      throw exerciseErrors.DRAFT_CONFLICT();
     }
-    const prompt = formatExerciseBrief(brief);
-
-    const generatedData = await generateExerciseData(prompt);
-
-    const [thumbnail, audioInstructions] = await Promise.all([
-      generateThumbnail(generatedData.thumbnailPrompt, generatedData.slug),
-      generateAudioInstructions(generatedData.audioPrompt, generatedData.slug),
-    ]);
-
-    const [created] = await db
-      .insert(exercises)
-      .values({
-        ...generatedData,
-        audioInstructions,
-        creatorId: user.id,
-        thumbnailUrl: thumbnail,
-      })
-      .returning();
-
-    // The first Harness turn starts from the specification approved by the user.
-    if (created) {
-      await createInitialGeneration(created.id, prompt);
-      if (parsed.draftId) {
-        await linkRequirementDraftToExercise(
-          parsed.draftId,
-          user.id,
-          created.id
-        );
+    if (draft.createdExerciseId) {
+      const existing = await getExerciseById(draft.createdExerciseId);
+      if (!existing) {
+        throw exerciseErrors.NOT_FOUND();
       }
+      return {
+        data: { id: existing.id, slug: existing.slug },
+        ok: true as const,
+      };
     }
-
+    const step = getDraftStep(draft.messages);
+    if (step.type !== "proposal") {
+      throw exerciseErrors.DRAFT_NOT_READY();
+    }
+    const prompt = formatExerciseBrief(step.brief.input.brief);
+    const created = await createFromDraft(version, prompt, async () => {
+      const { thumbnailPrompt, audioPrompt, ...metadata } =
+        await generateExerciseData(prompt);
+      const [thumbnailUrl, audioInstructions] = await Promise.all([
+        generateThumbnail(thumbnailPrompt, metadata.slug),
+        generateAudioInstructions(audioPrompt, metadata.slug),
+      ]);
+      return { ...metadata, thumbnailUrl, audioInstructions };
+    });
     revalidatePath("/dashboard");
-    return created
-      ? { data: created, ok: true as const }
-      : recordFailure(exerciseErrors.CREATE_FAILED());
+    return { data: created, ok: true as const };
   }
 );
 

@@ -57,11 +57,9 @@ export function QuestionAnswer({ answer }: { answer: AskUserQuestionOutput }) {
 }
 
 export function QuestionCard({
-  disabled,
   input,
   onAnswer,
 }: {
-  disabled: boolean;
   input: AskUserQuestionInput;
   onAnswer: (answer: AskUserQuestionOutput) => void;
 }) {
@@ -103,7 +101,6 @@ export function QuestionCard({
             items={[
               {
                 choices: input.options?.map((option) => ({
-                  disabled,
                   value: option.label,
                 })),
                 name: "answer",
@@ -125,7 +122,6 @@ export function QuestionCard({
                 {input.options?.map((option) => (
                   <QuestionnaireChoice
                     checked={selected.includes(option.label)}
-                    disabled={disabled}
                     key={option.label}
                     onChange={(event) =>
                       toggleSelection(option.label, event.currentTarget.checked)
@@ -147,7 +143,6 @@ export function QuestionCard({
                     <QuestionnaireInput
                       {...field}
                       aria-label="Añadir una respuesta personalizada"
-                      disabled={disabled}
                       placeholder={
                         input.options
                           ? "Añade un matiz o escribe otra respuesta..."
@@ -162,9 +157,7 @@ export function QuestionCard({
             <QuestionnaireActions>
               <Button
                 className="col-start-3 justify-self-end"
-                disabled={
-                  disabled || (selected.length === 0 && freeText.trim() === "")
-                }
+                disabled={selected.length === 0 && freeText.trim() === ""}
                 onClick={form.handleSubmit(submitAnswer)}
                 type="button"
               >

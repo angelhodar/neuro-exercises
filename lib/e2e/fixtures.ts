@@ -4,8 +4,13 @@ import { selectableMediaSchema } from "@/lib/schemas/medias";
 
 export const e2eRunSchema = z.object({ runId: z.uuid() }).strict();
 export const e2eSetupRequestSchema = e2eRunSchema.extend({
+  withDraft: z.boolean().optional(),
   withMedia: z.boolean().optional(),
 });
+export type E2ESetupOptions = Omit<
+  z.infer<typeof e2eSetupRequestSchema>,
+  "runId"
+>;
 
 const identitySchema = z.object({
   email: z.email(),

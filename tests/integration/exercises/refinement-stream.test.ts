@@ -7,24 +7,99 @@ import {
   enableDiagnosticsChannel,
   subscribeToWideEvents,
 } from "evlog/diagnostics";
+import type { RefinementAction } from "@/lib/schemas/exercise-refinement";
 import { setupAuth } from "@/tests/support/integration/auth";
+import { question, proposal } from "@/tests/support/refinement";
 
 const authFixture = setupAuth();
 
-function refinementRequest(draftId: string, cookie: string, prompt: string) {
+test("a text-only response leaves a retry point and the next answer uses the persisted question", async (t) => {
+  const { ownerId, ownerCookie } = authFixture();
+  const { POST } = await import("@/app/api/exercise-refinement/route");
+  const { createRequirementDraftFromIdea, findRequirementDraft } =
+    await import("@/lib/exercises/requirement-drafts");
+  const { id } = await createRequirementDraftFromIdea(ownerId, "Original idea");
+  const turns: string[] = [];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (...[input, init]: Parameters<typeof fetch>) => {
+      turns.push(await new Request(input, init).text());
+      const part = turns.length === 2 ? question : proposal;
+      const chunks: LanguageModelV4StreamPart[] =
+        turns.length === 1
+          ? [
+              { id: "text", type: "text-start" },
+              { id: "text", type: "text-delta", delta: "No tool" },
+              { id: "text", type: "text-end" },
+            ]
+          : [
+              {
+                type: "tool-call",
+                toolName: part.type.slice(5),
+                toolCallId: part.toolCallId,
+                input: JSON.stringify(part.input),
+              },
+            ];
+      chunks.push({
+        type: "finish",
+        finishReason: {
+          unified: turns.length === 1 ? "stop" : "tool-calls",
+          raw: undefined,
+        },
+        usage: {
+          inputTokens: {
+            total: 3,
+            cacheRead: undefined,
+            cacheWrite: undefined,
+            noCache: 3,
+          },
+          outputTokens: { total: 1, text: 1, reasoning: undefined },
+        },
+      });
+      return new Response(
+        chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join(""),
+        { headers: { "content-type": "text/event-stream" } }
+      );
+    }
+  );
+  const first = await POST(refinementRequest(id, ownerCookie));
+  assert.equal(first.headers.get("x-draft-revision"), "1");
+  assert.match(await first.text(), /exercise\.REFINEMENT_FAILED/u);
+  assert.equal((await findRequirementDraft(id, ownerId))?.messages.length, 1);
+  const second = await POST(refinementRequest(id, ownerCookie, 1));
+  assert.match(await second.text(), /"type":"data-draft-revision","data":3/u);
+  assert.equal((await POST(refinementRequest(id, ownerCookie, 2))).status, 409);
+  const answered = await POST(
+    refinementRequest(id, ownerCookie, 3, {
+      type: "answer",
+      toolCallId: question.toolCallId,
+      answer: { freeText: "Ten trials", selected: [] },
+    })
+  );
+  assert.match(await answered.text(), /"type":"data-draft-revision","data":5/u);
+  assert.equal(turns.length, 3);
+  assert.match(turns[2], /Original idea/u);
+  assert.match(turns[2], /Ten trials/u);
+  assert.doesNotMatch(turns[2], /No tool/u);
+  const saved = await findRequirementDraft(id, ownerId);
+  assert.equal(saved?.revision, 5);
+  assert.equal(saved?.messages.at(-1)?.parts.at(-1)?.type, proposal.type);
+});
+
+function refinementRequest(
+  draftId: string,
+  cookie: string,
+  revision = 0,
+  action?: RefinementAction
+) {
   return new Request(
     "http://localhost:3000/api/exercise-refinement?private=query-secret",
     {
       body: JSON.stringify({
         draftId,
-        messages: [
-          {
-            id: "prompt",
-            parts: [{ text: prompt, type: "text" }],
-            role: "user",
-          },
-        ],
-        revision: 0,
+        action: action ?? { type: "continue" },
+        revision,
       }),
       headers: { cookie, "x-request-id": "untrusted-client-id" },
       method: "POST",
@@ -46,9 +121,9 @@ test(
       await import("@/lib/exercises/requirement-drafts");
 
     setRequestCookie(ownerCookie);
-    const first = await createRequirementDraft("First synthetic draft");
+    const first = await createRequirementDraft("Complete this turn");
     setRequestCookie(memberCookie);
-    const second = await createRequirementDraft("Second synthetic draft");
+    const second = await createRequirementDraft("Fail this turn");
     assert.ok(first.ok && second.ok);
 
     const gatewayFetch = t.mock.method(
@@ -77,6 +152,12 @@ test(
               { id: "answer", type: "text-start" },
               { delta: "Synthetic answer", id: "answer", type: "text-delta" },
               { id: "answer", type: "text-end" },
+              {
+                type: "tool-call",
+                toolName: "askUserQuestion",
+                toolCallId: question.toolCallId,
+                input: JSON.stringify(question.input),
+              },
               {
                 finishReason: { raw: undefined, unified: "stop" },
                 type: "finish",
@@ -118,14 +199,15 @@ test(
       })
     );
     const [success, failure] = await Promise.all([
-      POST(refinementRequest(first.data.id, ownerCookie, "Complete this turn")),
-      POST(refinementRequest(second.data.id, memberCookie, "Fail this turn")),
+      POST(refinementRequest(first.data.id, ownerCookie)),
+      POST(refinementRequest(second.data.id, memberCookie)),
     ]);
     assert.equal(success.status, 200);
     assert.equal(failure.status, 200);
     assert.equal(failure.headers.get("x-draft-revision"), "1");
     const [answer, error] = await Promise.all([success.text(), failure.text()]);
     assert.match(answer, /Synthetic answer/u);
+    assert.match(answer, /"type":"data-draft-revision","data":2/u);
     assert.equal(gatewayFetch.mock.callCount(), 2);
     assert.match(error, /exercise\.REFINEMENT_FAILED/u);
     assert.doesNotMatch(error, /synthetic provider body/u);

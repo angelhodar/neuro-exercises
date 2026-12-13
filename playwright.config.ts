@@ -24,6 +24,8 @@ export default defineConfig({
     ["html", { open: "never" }],
   ],
   retries: process.env.CI ? 1 : 0,
+  // Preview logins from the same runner share the server's IP rate limit.
+  workers: process.env.CI ? 1 : undefined,
   use: {
     ...devices["Desktop Chrome"],
     baseURL: previewBaseUrl(),

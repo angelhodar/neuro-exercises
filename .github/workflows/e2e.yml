@@ -2,6 +2,14 @@ name: E2E Tests
 
 on:
   workflow_dispatch:
+    inputs:
+      suite:
+        description: Preview tests to run
+        type: choice
+        default: full
+        options: [full, smoke, general, exercises]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -10,9 +18,17 @@ permissions:
 
 jobs:
   e2e:
-    name: Deployed preview smoke
+    name: Deployed preview (${{ inputs.suite || 'smoke' }})
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (!github.event.pull_request.draft &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 25
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      HEAD_BRANCH: ${{ github.head_ref || github.ref_name }}
     steps:
       - name: Find the Vercel preview for the selected PR
         id: preview
@@ -20,19 +36,23 @@ jobs:
         with:
           script: |
             const repository = `${context.repo.owner}/${context.repo.repo}`;
+            const { HEAD_SHA, HEAD_BRANCH } = process.env;
+            if (context.eventName === 'workflow_dispatch' && !context.ref.startsWith('refs/heads/')) {
+              throw new Error('Select a branch, not a tag');
+            }
             const pulls = await github.paginate(github.rest.repos.listPullRequestsAssociatedWithCommit, {
-              ...context.repo, commit_sha: context.sha,
+              ...context.repo, commit_sha: HEAD_SHA,
             });
             if (!pulls.some(pr => pr.state === 'open' &&
-              pr.head.sha === context.sha && pr.head.repo?.full_name === repository &&
-              context.ref === `refs/heads/${pr.head.ref}`)) {
+              pr.head.sha === HEAD_SHA && pr.head.repo?.full_name === repository &&
+              HEAD_BRANCH === pr.head.ref)) {
               throw new Error('Select the current head branch of an open, same-repository PR when running this workflow');
             }
 
             const deadline = Date.now() + 10 * 60 * 1000;
             while (Date.now() < deadline) {
               const { data: deployments } = await github.rest.repos.listDeployments({
-                ...context.repo, sha: context.sha, environment: 'Preview',
+                ...context.repo, sha: HEAD_SHA, environment: 'Preview',
               });
               const deployment = deployments.find(item => item.creator?.login === 'vercel[bot]');
               if (deployment) {
@@ -41,10 +61,11 @@ jobs:
                 });
                 if (status?.state === 'success') {
                   const url = URL.parse(status.target_url ?? '');
-                  if (!url || url.protocol !== 'https:' || !url.hostname.endsWith('.vercel.app') || url.port) {
+                  if (!url || url.protocol !== 'https:' || !url.hostname.endsWith('.vercel.app') || url.port ||
+                      url.username || url.password || url.search || url.hash || url.pathname !== '/') {
                     throw new Error('Expected a Vercel preview origin');
                   }
-                  core.setOutput('url', status.target_url);
+                  core.setOutput('url', url.origin);
                   return;
                 }
               }
@@ -55,7 +76,7 @@ jobs:
 
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ env.HEAD_SHA }}
           persist-credentials: false
 
       - uses: pnpm/setup@v3
@@ -68,8 +89,15 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
 
       - name: Test deployed preview
-        run: pnpm test:e2e --project=general
+        run: |
+          case "$SUITE" in
+            smoke) pnpm test:e2e --grep @smoke ;;
+            full) pnpm test:e2e ;;
+            general|exercises) pnpm test:e2e --project="$SUITE" ;;
+            *) exit 1 ;;
+          esac
         env:
+          SUITE: ${{ inputs.suite || 'smoke' }}
           E2E_BASE_URL: ${{ steps.preview.outputs.url }}
           E2E_TOKEN: ${{ secrets.E2E_TOKEN }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
@@ -77,7 +105,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: preview-smoke-report
+          name: preview-${{ inputs.suite || 'smoke' }}-report
           path: |
             playwright-report/
             test-results/

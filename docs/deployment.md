@@ -44,27 +44,27 @@ For a fresh database, set its unique namespace before generation. A copied datab
 
 Verify database isolation, namespace, authentication settings, and service access. Run the project's checks and regression tests, review exercise behavior manually, and confirm media/privacy expectations. Consult [known gaps](known-gaps.md) before expanding access or using real patient data.
 
-## Manual PR preview smoke tests
+## PR preview tests
 
-The deployed smoke suite checks authentication, organization membership, shared exercise configuration and runtime, presets, templates, and synthetic patient records. It runs the `general` Playwright project against the deployed application. Automatic PR checks run lint, type checks, unit tests, and integration tests. Select the `exercises` project when you want to test exercise-specific gameplay and results against a preview.
+The **E2E Tests** workflow runs smoke tests when a non-draft PR is opened, updated, reopened, or marked ready. Automatic runs require a same-repository branch and an author who is an owner, member, or collaborator. The smoke suite checks login, synthetic patient records and privacy, presets, templates, and a complete Color Sequence exercise. Other PR checks cover lint, types, unit tests, and integration tests.
 
 Before running preview tests:
 
 1. Verify that each PR preview uses its own database branch, containing synthetic data rather than real patient records. Enable Vercel's system environment variables for [preview authentication](environment-variables.md#application-and-database) and leave Preview `SANDBOX_NAMESPACE` unset for automatic project/branch isolation, or supply an explicit unique `preview-` namespace.
-2. Make sure the preview database already contains a catalog entry for Color Sequence for the shared exercise smoke flows. If you run the `exercises` project, it also needs entries for the built-in exercises covered by the specs you select. Fixture setup does not create these entries.
+2. Provide a Color Sequence catalog entry for smoke tests and the `general` project. The full suite needs entries for all built-in exercises and the [synthetic image catalog](../tests/README.md#browser-tests). Account setup does not create these entries.
 3. Generate `E2E_TOKEN` with `openssl rand -hex 32`. Set the same value in Vercel's **Preview** environment scope and GitHub Actions secrets. Do not configure it in Production.
 4. If Deployment Protection is enabled, provide its automation bypass secret to GitHub Actions as `VERCEL_AUTOMATION_BYPASS_SECRET`.
-5. Enable the Vercel GitHub deployment integration and make the **E2E Tests** workflow available on the default branch. In GitHub Actions, choose **Run workflow** and select the current head branch of an open, same-repository PR. The workflow waits for that exact commit's successful Vercel `Preview` deployment, then tests its URL. It rejects forks and non-PR targets before accessing test secrets. Only trusted repository contributors should have access to this secret-bearing workflow.
+5. Enable the Vercel GitHub deployment integration and make **E2E Tests** available on the default branch. Only trusted contributors should have write access to branches that run with test secrets.
 
-Preview lookup expects deployments recorded by Vercel's GitHub bot, the `Preview` environment label, and a default `*.vercel.app` origin. If your integration uses different labels or custom domains, deliberately adapt those checks. The workflow is not triggered by PR commits or deployment events and does not publish a `preview-smoke` commit status. Remove any previously required `preview-smoke` status from branch protection so it does not block merging.
+For a manual run, choose **Run workflow**, select the head branch of an open same-repository PR and choose `full` (default), `smoke`, `general`, or `exercises`. Both automatic and manual runs wait for a successful Vercel `Preview` deployment for the exact PR head commit. Lookup requires Vercel's GitHub bot and an HTTPS `*.vercel.app` origin. Forks and non-PR targets are rejected before the test step receives secrets.
 
-For an explicitly authorized preview, set `E2E_BASE_URL` and `E2E_TOKEN` in the test runner's environment, then run `pnpm test:e2e --project=general`. Playwright connects to the deployed preview without starting Docker or migrating a database.
+For an explicitly authorized preview, set `E2E_BASE_URL` and `E2E_TOKEN` in the test runner's environment, then run `pnpm test:e2e --grep @smoke` or `pnpm test:e2e` for the full suite. Playwright connects to the deployed preview without starting Docker or migrating a database.
 
 ### Synthetic setup and cleanup
 
 `POST /api/e2e/setup` and `DELETE /api/e2e/cleanup` require `Authorization: Bearer <E2E_TOKEN>` and a JSON body containing only `{ "runId": "<UUID>" }`. They are unavailable in production and when not configured. Setup creates exactly two ordinary, unverified synthetic accounts; it cannot provision administrators, choose arbitrary account identities, promote existing users, or reset passwords. This is not public sign-up or account recovery.
 
-Each test uses a separate run ID. Account identities are bound to the run, environment namespace, and token. Cleanup is idempotent and deletes those exact synthetic accounts, exercises and organizations they created, and dependent database records. Membership alone does not make an organization eligible for deletion. Cleanup never performs a global reset, deletes another run's data, or removes remote media, blobs, or sandboxes. A changed/promoted account is not deleted as an ordinary fixture.
+Only tests that need accounts provision them, each with a separate run ID. Account identities are bound to the run, environment namespace, and token. Cleanup is idempotent and deletes those exact synthetic accounts, exercises and organizations they created, and dependent database records. Membership alone does not make an organization eligible for deletion. Cleanup never performs a global reset, deletes another run's data, or removes remote media, blobs, or sandboxes. A changed/promoted account is not deleted as an ordinary fixture.
 
 Normal test teardown cleans its run even when an assertion fails. A forcibly terminated runner may leave fixtures; recover its run ID from the test report's `e2e-run` annotation and invoke the protected cleanup endpoint against the same preview. Clean old runs before rotating the token or changing the namespace, since their identities cannot be recovered with different settings.
 

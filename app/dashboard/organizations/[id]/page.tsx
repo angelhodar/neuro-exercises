@@ -22,7 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { requireAuth } from "@/lib/auth/require-auth";
+import { AuthError, requireAuth } from "@/lib/auth/require-auth";
 import { hasRole } from "@/lib/auth/roles";
 import { formatDate } from "@/lib/utils";
 
@@ -37,7 +37,12 @@ export default async function OrganizationPage({
   const [organization, members] = await Promise.all([
     getOrganizationById(resolvedParams.id),
     getOrgMembers(resolvedParams.id),
-  ]);
+  ]).catch((error: unknown) => {
+    if (error instanceof AuthError && error.status === 403) {
+      notFound();
+    }
+    throw error;
+  });
 
   if (!organization) {
     notFound();

@@ -108,3 +108,81 @@ test("fixture authorization accepts an automatically derived preview namespace",
   assert.ok(!(access instanceof Response));
   assert.equal(access.namespace, identity.getSandboxNamespace());
 });
+
+const WRONG_WORKSPACE = /legacy or different/;
+test("namespace is mandatory, validated without lossy normalization and bounded", (t) => {
+  const { getPreviewSandboxName, getSandboxNamespace } = identity;
+  for (const value of [
+    "",
+    "Production",
+    " preview ",
+    "../prod",
+    "-prod",
+    "prod-",
+    "a".repeat(25),
+  ]) {
+    assert.throws(() => getSandboxNamespace(value), INVALID_NAMESPACE);
+  }
+  assert.equal(getSandboxNamespace("preview-pr-31"), "preview-pr-31");
+  assert.equal(getSandboxNamespace("a"), "a");
+  t.mock.property(configModule, "config", {
+    ...configModule.config,
+    SANDBOX_NAMESPACE: "a".repeat(24),
+  });
+  assert.ok(getPreviewSandboxName(2_147_483_647).length <= 63);
+});
+
+test("same IDs get distinct identities; preview matching is exact", (t) => {
+  const {
+    assertWorkspaceIdentity,
+    canReusePreviewSandbox,
+    getPreviewSandboxName,
+    getWorkspaceIdentity,
+  } = identity;
+  t.mock.property(configModule, "config", {
+    ...configModule.config,
+    SANDBOX_NAMESPACE: "production",
+  });
+  const production = getWorkspaceIdentity(1);
+  const preview = getPreviewSandboxName(1);
+  configModule.config = {
+    ...configModule.config,
+    SANDBOX_NAMESPACE: "local-test",
+  };
+  const local = getWorkspaceIdentity(1);
+  assert.notEqual(production.sandboxName, local.sandboxName);
+  assert.notEqual(production.harnessSessionId, local.harnessSessionId);
+  assert.equal(canReusePreviewSandbox(preview, 1), false);
+  assert.equal(
+    canReusePreviewSandbox("local-test-exercise-preview-11-1234abcd", 1),
+    false
+  );
+  assert.equal(
+    canReusePreviewSandbox("local-test-exercise-preview-1-1234abcd-extra", 1),
+    false
+  );
+  assert.equal(canReusePreviewSandbox("exercise-preview-1-1234abcd", 1), false);
+  assert.equal(
+    canReusePreviewSandbox("local-test-exercise-preview-1-1234abcd", 1),
+    true
+  );
+  assert.throws(
+    () =>
+      assertWorkspaceIdentity(
+        { harnessSessionId: "exercise-1", sandboxName: null },
+        1
+      ),
+    WRONG_WORKSPACE
+  );
+  assert.throws(
+    () =>
+      assertWorkspaceIdentity(
+        {
+          harnessSessionId: local.harnessSessionId,
+          sandboxName: production.sandboxName,
+        },
+        1
+      ),
+    WRONG_WORKSPACE
+  );
+});

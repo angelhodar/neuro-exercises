@@ -97,7 +97,10 @@ export default function EditPatientButton({ patient }: EditPatientButtonProps) {
 
   return (
     <Dialog onOpenChange={setOpen} open={open}>
-      <DialogTrigger render={<Button size="sm" variant="outline" />}>
+      <DialogTrigger
+        aria-label="Editar paciente"
+        render={<Button size="sm" variant="outline" />}
+      >
         <Edit className="h-4 w-4" />
       </DialogTrigger>
       <DialogContent className="max-w-2xl">

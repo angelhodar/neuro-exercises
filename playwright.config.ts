@@ -11,11 +11,13 @@ export default defineConfig({
       name: "general",
       testDir: "./tests/e2e",
       testMatch: "**/*.spec.ts",
+      workers: 2,
     },
     {
       name: "exercises",
       testDir: "./app/exercises",
       testMatch: "**/app/exercises/*/*.spec.ts",
+      workers: 2,
     },
   ],
   reporter: [
@@ -24,6 +26,7 @@ export default defineConfig({
     ["html", { open: "never" }],
   ],
   retries: process.env.CI ? 1 : 0,
+  workers: process.env.CI ? 4 : undefined,
   use: {
     ...devices["Desktop Chrome"],
     baseURL: previewBaseUrl(),

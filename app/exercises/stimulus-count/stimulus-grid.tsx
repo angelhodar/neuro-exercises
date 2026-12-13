@@ -115,6 +115,7 @@ export function StimulusGrid({ stimuli, allowOverlap }: StimulusGridProps) {
         return (
           <div
             className="absolute flex items-center justify-center"
+            data-testid="stimulus"
             key={`${stimulus.shape}-${stimulus.color}-${index}`}
             style={{
               height: STIMULUS_SIZE,

@@ -46,7 +46,10 @@ export default function DeletePatientButton({
 
   return (
     <Dialog onOpenChange={setOpen} open={open}>
-      <DialogTrigger render={<Button size="sm" variant="outline" />}>
+      <DialogTrigger
+        aria-label="Eliminar paciente"
+        render={<Button size="sm" variant="outline" />}
+      >
         <Trash2 className="h-4 w-4" />
       </DialogTrigger>
       <DialogContent>

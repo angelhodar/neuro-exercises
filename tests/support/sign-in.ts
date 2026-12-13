@@ -20,7 +20,7 @@ export async function signInUser(
   for (let attempt = 0; attempt < 3; attempt += 1) {
     // oxlint-disable-next-line no-await-in-loop -- Retry only after the server's rate-limit response.
     const response = await client.post("/api/auth/sign-in/email", {
-      data: credentials,
+      data: { email: credentials.email, password: credentials.password },
     });
     const status = response.status();
     if (status === 200) {

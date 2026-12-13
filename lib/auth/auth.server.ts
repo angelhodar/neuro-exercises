@@ -7,6 +7,7 @@ import { organization } from "better-auth/plugins/organization";
 import { config } from "@/lib/config";
 import { db } from "@/lib/db/index";
 import * as schema from "@/lib/db/schema";
+import { getE2ERateLimitRules } from "@/lib/e2e/access";
 
 function getAuthBaseURL(): BetterAuthOptions["baseURL"] {
   const configuredURL = config.BETTER_AUTH_URL ?? config.BETTER_AUTH_BASE_URL;
@@ -71,6 +72,7 @@ export const auth = betterAuth({
     nextCookies(),
   ],
   rateLimit: {
+    customRules: getE2ERateLimitRules(),
     storage: "database",
   },
   session: {

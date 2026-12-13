@@ -1,14 +1,11 @@
 import { expect } from "@playwright/test";
 import { test } from "@/tests/support/fixtures";
-import { deploymentHeaders } from "@/tests/support/preview-environment";
-import { signInUser } from "@/tests/support/sign-in";
 
 const ORGANIZATIONS_PATH = "/dashboard/organizations";
 
-test("a created organization persists and is hidden from a non-member", async ({
-  baseURL,
-  browser,
+test("an organization stays private until the owner adds the second user", async ({
   page,
+  openAsStranger,
   testRun,
 }) => {
   const name = `Organización sintética ${testRun.runId}`;
@@ -30,19 +27,33 @@ test("a created organization persists and is hidden from a non-member", async ({
   await organization.locator(`a[href^="${ORGANIZATIONS_PATH}/"]`).click();
   await expect(page.getByRole("heading", { exact: true, name })).toBeVisible();
 
-  const strangerContext = await browser.newContext({
-    baseURL,
-    extraHTTPHeaders: deploymentHeaders(),
-  });
-  try {
-    await signInUser(strangerContext.request, testRun.stranger);
-    const strangerPage = await strangerContext.newPage();
-    await strangerPage.goto(ORGANIZATIONS_PATH);
+  const url = page.url();
+  const strangerPage =
+    await test.step("Deny list and direct access to a non-member", async () => {
+      const other = await openAsStranger(ORGANIZATIONS_PATH);
+      await expect(
+        other.getByRole("heading", { exact: true, name: "Organizaciones" })
+      ).toBeVisible();
+      await expect(other.getByText(name, { exact: true })).toHaveCount(0);
+      await other.goto(url);
+      await expect(
+        other.getByRole("heading", { name: "404", exact: true })
+      ).toBeVisible();
+      await expect(other.getByText(name, { exact: true })).toHaveCount(0);
+      return other;
+    });
+
+  await test.step("Grant member access without management privileges", async () => {
+    await page.getByRole("button", { name: "Añadir usuario" }).click();
+    await dialog.getByLabel("Email del usuario").fill(testRun.stranger.email);
+    await dialog.getByRole("button", { name: "Añadir", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await strangerPage.reload();
     await expect(
-      strangerPage.getByRole("heading", { exact: true, name: "Organizaciones" })
+      strangerPage.getByRole("heading", { name, exact: true })
     ).toBeVisible();
-    await expect(strangerPage.getByText(name, { exact: true })).toHaveCount(0);
-  } finally {
-    await strangerContext.close();
-  }
+    await expect(
+      strangerPage.getByRole("button", { name: "Añadir usuario" })
+    ).toHaveCount(0);
+  });
 });

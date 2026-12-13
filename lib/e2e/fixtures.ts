@@ -1,7 +1,11 @@
 import { createHmac } from "node:crypto";
 import { z } from "zod";
+import { selectableMediaSchema } from "@/lib/schemas/medias";
 
 export const e2eRunSchema = z.object({ runId: z.uuid() }).strict();
+export const e2eSetupRequestSchema = e2eRunSchema.extend({
+  withMedia: z.boolean().optional(),
+});
 
 const identitySchema = z.object({
   email: z.email(),
@@ -10,6 +14,7 @@ const identitySchema = z.object({
   password: z.string(),
 });
 export const e2eSetupSchema = z.object({
+  media: z.array(selectableMediaSchema).length(3).optional(),
   professional: identitySchema,
   runId: z.uuid(),
   stranger: identitySchema,

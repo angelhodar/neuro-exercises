@@ -63,7 +63,12 @@ const MediaFile = ({
 
 const AddMediaButton = ({ onClick }: { onClick: () => void }) => (
   <div className="relative flex aspect-square items-center justify-center rounded-md border-2 border-dashed border-muted-foreground/25 bg-transparent">
-    <Button onClick={onClick} type="button" variant="outline">
+    <Button
+      aria-label="Añadir archivo"
+      onClick={onClick}
+      type="button"
+      variant="outline"
+    >
       <PlusIcon />
     </Button>
   </div>

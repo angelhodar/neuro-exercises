@@ -61,7 +61,7 @@ pnpm test:unit
 pnpm test:integration
 ```
 
-Unit and integration tests run without a development database. `pnpm test:e2e` runs Playwright against a [configured Vercel preview](deployment.md#manual-pr-preview-smoke-tests) using synthetic data. It does not need Docker or a local app server.
+Unit and integration tests run without a development database. `pnpm test:e2e` runs Playwright against a [configured Vercel preview](deployment.md#pr-preview-tests) using synthetic data. It does not need Docker or a local app server.
 
 Contributor testing conventions are in [the test guide](../tests/README.md).
 

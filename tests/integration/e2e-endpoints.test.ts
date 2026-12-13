@@ -1,20 +1,18 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
-import { after, before, mock, test } from "node:test";
-import { PGlite } from "@electric-sql/pglite";
+import { before, test } from "node:test";
+import { betterAuth } from "better-auth";
 import { verifyPassword } from "better-auth/crypto";
-import { drizzle } from "drizzle-orm/pglite";
-import { e2eIdentities } from "@/lib/e2e/fixtures";
+import { e2eIdentities, e2eSetupSchema } from "@/lib/e2e/fixtures";
+import { setupDatabase } from "@/tests/support/integration/database";
 import { mockServerConfig } from "@/tests/support/mock-server-config";
 
 const token = "isolated-e2e-endpoint-token-at-least-32-characters";
 const namespace = "preview-endpoint-tests";
-const postgres = new PGlite();
-const database = drizzle(postgres);
+const { postgres } = setupDatabase();
 let DELETE: typeof import("@/app/api/e2e/cleanup/route").DELETE;
 let POST: typeof import("@/app/api/e2e/setup/route").POST;
-let authorizeE2E: typeof import("@/lib/e2e/access").authorizeE2E;
+let access: typeof import("@/lib/e2e/access");
 let configModule: Awaited<ReturnType<typeof mockServerConfig>>;
 
 function request(runId: string, body?: unknown) {
@@ -29,37 +27,17 @@ function request(runId: string, body?: unknown) {
 }
 
 function authorizeFixture() {
-  return authorizeE2E(request(randomUUID()));
+  return access.authorizeE2E(request(randomUUID()));
 }
 
 before(async () => {
-  process.env.DATABASE_URL = "postgresql://audit:audit@localhost:5432/audit";
   process.env.E2E_TOKEN = token;
   process.env.SANDBOX_NAMESPACE = namespace;
   process.env.VERCEL_ENV = "preview";
   configModule = await mockServerConfig();
   ({ DELETE } = await import("@/app/api/e2e/cleanup/route"));
   ({ POST } = await import("@/app/api/e2e/setup/route"));
-  ({ authorizeE2E } = await import("@/lib/e2e/access"));
-  const files = (await readdir("drizzle"))
-    .filter((file) => file.endsWith(".sql") && !file.startsWith("0003_"))
-    .toSorted();
-  for (const file of files) {
-    // oxlint-disable-next-line no-await-in-loop -- Apply migrations in order to isolated PostgreSQL.
-    await postgres.exec(await readFile(`drizzle/${file}`, "utf-8"));
-  }
-  const { db } = await import("@/lib/db");
-  mock.method(
-    db,
-    "execute",
-    database.execute.bind(database) as unknown as typeof db.execute
-  );
-  mock.method(db, "select", database.select.bind(database));
-});
-
-after(async () => {
-  mock.restoreAll();
-  await postgres.close();
+  access = await import("@/lib/e2e/access");
 });
 
 test("fixture endpoints are disabled by default and in production, including with a valid token", (t) => {
@@ -75,6 +53,7 @@ test("fixture endpoints are disabled by default and in production, including wit
     { DATABASE_URL: undefined },
   ]) {
     configModule.config = { ...previewConfig, ...overrides };
+    assert.equal(access.getE2ERateLimitRules(), undefined);
     assert.throws(authorizeFixture, {
       code: "fixture.NOT_AVAILABLE",
       status: 404,
@@ -86,6 +65,37 @@ test("fixture endpoints are disabled by default and in production, including wit
     authorizeFixture,
     "a deployed preview uses production-mode Next.js"
   );
+});
+
+test("an E2E preview admits a parallel sign-in burst but still limits it", async () => {
+  process.env.BETTER_AUTH_SECRET = "isolated-preview-rate-limit-test-secret";
+  const { auth } = await import("@/lib/auth/auth.server");
+  const origin = "http://localhost:3000";
+  const preview = betterAuth({
+    ...auth.options,
+    baseURL: origin,
+    logger: { disabled: true },
+    plugins: [],
+    rateLimit: { ...auth.options.rateLimit, enabled: true },
+  });
+  // Invalid bodies reach the limiter without hashing passwords or creating sessions.
+  const responses = await Promise.all(
+    Array.from({ length: 21 }, () =>
+      preview.handler(
+        new Request(`${origin}/api/auth/sign-in/email`, {
+          body: "{}",
+          headers: {
+            "content-type": "application/json",
+            origin,
+            "x-forwarded-for": "192.0.2.12",
+          },
+          method: "POST",
+        })
+      )
+    )
+  );
+  assert.equal(responses.filter(({ status }) => status === 400).length, 20);
+  assert.equal(responses.filter(({ status }) => status === 429).length, 1);
 });
 
 test("authentication and strict run validation happen before fixture writes", async () => {
@@ -111,7 +121,50 @@ test("authentication and strict run validation happen before fixture writes", as
   );
   assert.equal((await DELETE(request(runId, { all: true }))).status, 400);
   assert.equal((await POST(request("invalid"))).status, 400);
+  assert.equal(
+    (await POST(request(runId, { runId, withMedia: [{ id: 1 }] }))).status,
+    400
+  );
   assert.equal((await postgres.query("SELECT id FROM users")).rows.length, 0);
+});
+
+async function storedImageIds() {
+  const { rows } = await postgres.query<{ id: number }>(
+    "SELECT id FROM medias ORDER BY id"
+  );
+  return rows.map((row) => row.id);
+}
+
+test("exercise images are opt-in, stable across setup retries and isolated by run", async () => {
+  const first = randomUUID();
+  const second = randomUUID();
+  async function setup(runId: string) {
+    const response = await POST(request(runId, { runId, withMedia: true }));
+    assert.equal(response.status, 200);
+    const { media } = e2eSetupSchema.parse(await response.json());
+    assert.ok(media);
+    return media.toSorted((a, b) => a.id - b.id);
+  }
+  const images = await setup(first);
+  assert.deepEqual(await setup(first), images);
+  const others = await setup(second);
+  const tags = new Set(images.flatMap((image) => image.tags));
+  assert.equal(tags.size, 2);
+  assert.ok(
+    others.every((image) => image.tags?.every((tag) => !tags.has(tag)))
+  );
+  assert.deepEqual(
+    await storedImageIds(),
+    [...images, ...others].map((image) => image.id)
+  );
+  assert.equal((await DELETE(request(first))).status, 200);
+  assert.deepEqual(
+    await storedImageIds(),
+    others.map((image) => image.id)
+  );
+  assert.equal((await DELETE(request(first))).status, 200);
+  assert.equal((await DELETE(request(second))).status, 200);
+  assert.deepEqual(await storedImageIds(), []);
 });
 
 test("setup works with an empty catalog and retries never overwrite synthetic credentials", async () => {

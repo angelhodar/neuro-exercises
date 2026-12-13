@@ -4,7 +4,7 @@
 - `integration/`: authentication, persistence, stream contracts, setup, sandbox isolation, and browser/server import boundaries. These use isolated in-memory databases or fakes, not your configured database.
 - `e2e/`: Playwright application workflows using real authentication and server actions against a deployed Vercel preview.
 - `app/exercises/<exercise-name>/<exercise-name>.spec.ts` (from the repository root): Playwright workflows specific to a built-in exercise.
-- `support/`: browser fixtures, preview configuration, and authentication helpers.
+- `support/`: shared test data, browser fixtures, preview configuration, and isolated integration fixtures.
 
 Operational scripts belong in `scripts/`, not here.
 
@@ -20,11 +20,12 @@ pnpm test:integration
 
 ### Browser tests
 
-Set `E2E_BASE_URL` to the HTTPS Vercel preview origin and provide its `E2E_TOKEN`. Add `VERCEL_AUTOMATION_BYPASS_SECRET` if Deployment Protection requires it. The preview must have its own database with synthetic data and catalog entries for the exercises under test. See [preview setup](../docs/deployment.md#manual-pr-preview-smoke-tests).
+Set `E2E_BASE_URL` to the HTTPS Vercel preview origin and provide its `E2E_TOKEN`. Add `VERCEL_AUTOMATION_BYPASS_SECRET` if Deployment Protection requires it. The preview must have its own database with synthetic data and catalog entries for the exercises under test. See [preview setup](../docs/deployment.md#pr-preview-tests).
 
 `pnpm test:e2e` runs both Chromium projects. Use Playwright's options to select a project or a file:
 
 ```bash
+pnpm test:e2e --grep @smoke
 pnpm test:e2e --project=general
 pnpm test:e2e --project=exercises
 pnpm test:e2e app/exercises/color-sequence/color-sequence.spec.ts
@@ -32,11 +33,17 @@ pnpm test:e2e app/exercises/color-sequence/color-sequence.spec.ts
 
 On Linux, install browser system dependencies with `pnpm exec playwright install --with-deps chromium`.
 
-Every browser test provisions two ordinary synthetic accounts through the protected setup endpoint and cleans its run through the cleanup endpoint in fixture teardown. Setup and cleanup use Node fetch: `E2E_TOKEN` is never attached to browser requests or Playwright request traces. Run IDs are recorded as `e2e-run` annotations for recovery after forced termination. Browser contexts and accounts are isolated between tests.
+Use `publicTest` for anonymous workflows. It provisions accounts only if the test requests `testRun`, for example to exercise the login form. Use `test` to start signed in as a professional. Call `await openAsStranger(url)` when ready to check another user's access in a separate browser context.
 
-The `general` project covers authentication, organizations, patients, and shared exercise flows. It uses Color Sequence to check configuration, runtime startup and redirects, and reuse without playing the activity. The `exercises` project covers exercise-specific behavior, gameplay, and results. Authoring and service failure cases are covered by unit and integration tests.
+CI runs up to four workers, two per project. E2E-enabled previews allow 20 email sign-in attempts per IP per 10 seconds because parallel tests share the runner's IP address.
 
-PR CI runs lint, type checks, unit tests, and integration tests. The manual **E2E Tests** workflow runs only the `general` project. Select an open, same-repository PR's current head branch; the workflow waits for that commit's preview before running Playwright.
+Each provisioned run gets two ordinary synthetic accounts and cleans them up in fixture teardown. Setup and cleanup use Node fetch: `E2E_TOKEN` is never attached to browser requests or Playwright request traces. Run IDs are recorded as `e2e-run` annotations for recovery after forced termination.
+
+The `general` project covers authentication, organization membership, patient records, exercise reuse, shared runtime behavior and authoring. Authoring saves a real private draft and intercepts the refinement stream for retry, questions and revisions. The approval integration test checks the saved brief and initial generation with fake asset generators.
+
+The `exercises` project covers gameplay and results for all eight built-ins. Odd-One-Out and Visual Recognition use `mediaTest` to request three temporary image records owned by the run's synthetic professional. The browser stays anonymous. Playwright serves the images and intercepts semantic search and tag lookup, so the tests need neither paid embeddings nor a global tag index refresh. Gameplay reads the real records by database ID or run-specific tag.
+
+Trusted, non-draft same-repository PRs run `@smoke` against the exact head commit's preview. For manual runs, select the current head branch of an open same-repository PR in **E2E Tests** and choose `full` (default), `smoke`, `general`, or `exercises`.
 
 Selectors should use roles, labels, and visible text. Wait for observable state rather than sleeps. Playwright saves failure screenshots in `test-results/` and the HTML report in `playwright-report/`. Traces are disabled and privileged values are redacted from error reports to protect deployment bypass credentials.
 

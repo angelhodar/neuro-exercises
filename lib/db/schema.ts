@@ -242,6 +242,7 @@ export const exercises = pgTable(
 export const exerciseRequirementDrafts = pgTable(
   "exercise_requirement_drafts",
   {
+    approvalId: uuid("approval_id"),
     createdExerciseId: integer("created_exercise_id"),
     creatorId: text("creator_id").notNull(),
     id: text().primaryKey(),
@@ -264,7 +265,7 @@ export const exerciseRequirementDrafts = pgTable(
       columns: [table.createdExerciseId],
       foreignColumns: [exercises.id],
       name: "exercise_requirement_drafts_exercise_fk",
-    }).onDelete("set null"),
+    }).onDelete("cascade"),
   ]
 );
 

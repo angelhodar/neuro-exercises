@@ -1,5 +1,6 @@
 import { tool } from "ai";
 import { z } from "zod";
+import { askUserQuestionOutputSchema } from "@/lib/schemas/exercise-refinement";
 
 const askUserQuestionOptionSchema = z.object({
   description: z
@@ -49,19 +50,6 @@ const askUserQuestionInputSchema = z
       });
     }
   });
-
-const askUserQuestionOutputSchema = z.object({
-  freeText: z
-    .string()
-    .trim()
-    .max(1000)
-    .optional()
-    .describe("Free-text detail supplied alongside or instead of a choice"),
-  selected: z
-    .array(z.string().trim().min(1).max(80))
-    .max(4)
-    .describe("Labels of the selected options"),
-});
 
 export type AskUserQuestionInput = z.infer<typeof askUserQuestionInputSchema>;
 export type AskUserQuestionOutput = z.infer<typeof askUserQuestionOutputSchema>;

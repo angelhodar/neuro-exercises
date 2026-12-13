@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import {
-  getRefinementState,
-  getRequirementsStatus,
-} from "@/app/dashboard/exercises/create/refinement-view-state";
+import { getRefinementState } from "@/app/dashboard/exercises/create/refinement-view-state";
 import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
-import { getBriefApproval } from "@/lib/ai/agents/refiner/brief-approval";
+import {
+  applyRefinementAction,
+  getDraftStep,
+} from "@/lib/ai/agents/refiner/brief-approval";
 import { proposeExerciseBriefOutputSchema } from "@/lib/ai/agents/refiner/tools/propose-exercise-brief";
 import {
   exerciseRevisionSchema,
@@ -30,30 +30,72 @@ function state(messages: ExerciseRefinementMessage[]) {
   });
 }
 
-test("requirements status preserves priority and has no warning for ready briefs", () => {
-  const ready = {
-    busy: false,
-    canUseBrief: true,
-    creating: false,
-    hasPendingQuestion: false,
-  };
-  assert.equal(getRequirementsStatus(ready), undefined);
+test("legacy text-only or failed steps can continue but cannot approve an earlier brief", () => {
+  for (const part of [
+    { type: "text", text: "Hola" },
+    { ...question, state: "output-error", errorText: "failed" },
+  ] satisfies Part[]) {
+    const messages = [assistant([proposal, { type: "step-start" }, part])];
+    assert.equal(state(messages).type, "interrupted");
+    const continued = applyRefinementAction(messages, { type: "continue" });
+    assert.ok(continued);
+    assert.equal(state(continued).displayBrief, undefined);
+    assert.equal(state(messages).displayBrief, proposal);
+  }
+});
+
+test("answers must match the pending question and its selection rules", () => {
+  const messages = [
+    assistant([
+      {
+        ...question,
+        input: { ...question.input, options: [{ label: "A" }, { label: "B" }] },
+      },
+    ]),
+  ];
+  const answer = (selected: string[], toolCallId = question.toolCallId) =>
+    applyRefinementAction(messages, {
+      type: "answer",
+      answer: { selected },
+      toolCallId,
+    });
+  for (const invalid of [[], ["A", "B"], ["C"], ["A", "A"]]) {
+    assert.equal(answer(invalid), undefined);
+  }
+  assert.equal(answer(["A"], "unrelated"), undefined);
   assert.equal(
-    getRequirementsStatus({ ...ready, canUseBrief: false }),
-    "Reintenta la revisión para completar la propuesta."
+    applyRefinementAction(messages, { type: "continue" }),
+    undefined
   );
   assert.equal(
-    getRequirementsStatus({ ...ready, hasPendingQuestion: true }),
-    "Responde a las preguntas pendientes antes de crear el ejercicio."
+    applyRefinementAction(messages, { type: "revise", feedback: "change" }),
+    undefined
   );
-  assert.equal(
-    getRequirementsStatus({ ...ready, busy: true, hasPendingQuestion: true }),
-    "Actualizando los requisitos..."
-  );
-  assert.equal(
-    getRequirementsStatus({ ...ready, busy: true, creating: true }),
-    "Creando el ejercicio con esta especificación."
-  );
+  const updated = answer(["A"]);
+  assert.ok(updated);
+  assert.equal(state(updated).type, "interrupted");
+  assert.equal(state(messages).type, "question");
+});
+
+test("multiple questions are answered in sequence and supersede a simultaneous proposal", () => {
+  const messages = [
+    assistant([question, { ...question, toolCallId: "second" }, proposal]),
+  ];
+  const first = applyRefinementAction(messages, {
+    type: "answer",
+    toolCallId: question.toolCallId,
+    answer: { freeText: "one", selected: [] },
+  });
+  assert.ok(first);
+  assert.equal(state(first).questionId, "second");
+  const last = applyRefinementAction(first, {
+    type: "answer",
+    toolCallId: "second",
+    answer: { freeText: "two", selected: [] },
+  });
+  assert.ok(last);
+  assert.equal(state(last).type, "interrupted");
+  assert.equal(state(last).displayBrief, undefined);
 });
 
 test("valid revision feedback fits the tool output schema and is trimmed", () => {
@@ -86,14 +128,14 @@ test("empty or oversized feedback is rejected before the proposed brief changes"
     }).success,
     false
   );
-  assert.equal(state(messages).approvableBrief, proposal);
+  assert.equal(state(messages).displayBrief, proposal);
   assert.equal(state(messages).canUseBrief, true);
 });
 
 test("a brief is actionable only when no sibling question is pending", () => {
   const pending = state([assistant([question, proposal])]);
   assert.equal(pending.displayBrief, proposal);
-  assert.equal(pending.hasPendingQuestion, true);
+  assert.equal(pending.type, "question");
   assert.equal(pending.canUseBrief, false);
 
   const answered: Part = {
@@ -130,7 +172,7 @@ test("a rejected proposal stays visible during clarification and revision", () =
     assistant([rejected, { type: "step-start" }, question]),
   ]);
   assert.equal(clarifying.displayBrief, rejected);
-  assert.equal(clarifying.hasPendingQuestion, true);
+  assert.equal(clarifying.type, "question");
   assert.equal(clarifying.canUseBrief, false);
 
   const answered: Part = {
@@ -153,7 +195,7 @@ test("a rejected proposal stays visible during clarification and revision", () =
     status: "streaming",
   });
   assert.equal(result.displayBrief, rejected);
-  assert.equal(result.approvableBrief, undefined);
+  assert.equal(result.type, "generating");
   assert.equal(result.canUseBrief, false);
 
   const replacement: Part = {
@@ -183,6 +225,7 @@ for (const flags of [
   { status: "error" },
   { creating: true },
   { hasError: true },
+  { conflict: true },
 ] as const) {
   test(`brief actions are locked with ${JSON.stringify(flags)}`, () => {
     const result = getRefinementState({
@@ -202,7 +245,7 @@ test("an older brief is not actionable after a newer assistant response", () => 
     assistant([{ text: "Revisando...", type: "text" }], "assistant-2"),
   ]);
   assert.equal(result.displayBrief, proposal);
-  assert.equal(result.approvableBrief, undefined);
+  assert.equal(result.type, "interrupted");
   assert.equal(result.canUseBrief, false);
 });
 
@@ -227,6 +270,6 @@ test("a resolved proposal in the latest message supersedes an earlier pending pr
     toolCallId: "brief-2",
   };
   const messages = [assistant([proposal, { type: "step-start" }, resolved])];
-  assert.equal(getBriefApproval(messages).approvableBrief, undefined);
+  assert.equal(getDraftStep(messages).type, "interrupted");
   assert.equal(state(messages).displayBrief, resolved);
 });

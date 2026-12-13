@@ -1,19 +1,13 @@
 import { expect } from "@playwright/test";
 import type { Page, Route } from "@playwright/test";
-import { z } from "zod";
+import { refinementRequestSchema } from "@/lib/schemas/exercise-refinement";
+import type { RefinementAction } from "@/lib/schemas/exercise-refinement";
 import { test } from "@/tests/support/fixtures";
 import { brief, proposal, question } from "@/tests/support/refinement";
 
 const idea = "Reconocer imágenes de animales";
 const refinement = "**/api/exercise-refinement*";
-const draftUrl = /\/dashboard\/exercises\/create\?draft=[\da-f-]+$/;
-const turnSchema = z.object({
-  draftId: z.uuid(),
-  revision: z.number(),
-  messages: z.array(
-    z.object({ parts: z.array(z.object({ output: z.unknown().optional() })) })
-  ),
-});
+const draftUrl = /\/dashboard\/exercises\/create\/[\da-f-]+$/;
 
 test("an interrupted idea can be reopened only by its author", async ({
   page,
@@ -35,31 +29,50 @@ test("an interrupted idea can be reopened only by its author", async ({
   await expect(
     page.getByRole("button", { name: "Continuar borrador" })
   ).toBeEnabled();
+  await page.getByRole("link", { name: "Mis borradores" }).click();
+  await page
+    .getByRole("button", { name: `Eliminar borrador: ${idea}` })
+    .click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Eliminar", exact: true })
+    .click();
+  await expect(page.getByRole("alertdialog")).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole("link", { name: idea })).toHaveCount(0);
+  await page.goto(draft);
+  await expect(
+    page.getByRole("heading", { name: "404", exact: true })
+  ).toBeVisible();
 });
 
 test("retry refinement, answer a question and revise the proposed brief", async ({
   page,
 }) => {
-  const requests: z.infer<typeof turnSchema>[] = [];
+  const requests: {
+    draftId: string;
+    revision: number;
+    action: RefinementAction;
+  }[] = [];
   const feedback = "Reducir a cinco intentos";
   await startDraft(page);
-  // Reload the persisted idea before exercising retry. The initial creation
-  // can remount the conversation and replace a transient error with Resume.
   await page.reload();
   await page.route(refinement, (route) => {
-    requests.push(turnSchema.parse(route.request().postDataJSON()));
+    requests.push(
+      refinementRequestSchema.parse(route.request().postDataJSON())
+    );
     switch (requests.length) {
       case 1: {
-        return route.fulfill({ status: 503, json: {} });
+        return respond(route, 1);
       }
       case 2: {
-        return respond(route, 1, question);
+        return respond(route, 2, question);
       }
       case 3: {
-        return respond(route, 2, proposal);
+        return respond(route, 4, proposal);
       }
       case 4: {
-        return respond(route, 3, {
+        return respond(route, 6, {
           ...proposal,
           toolCallId: "brief-2",
           input: { brief: { ...brief, completionCriteria: "Cinco intentos" } },
@@ -78,8 +91,7 @@ test("retry refinement, answer a question and revise the proposed brief", async 
     exact: true,
   });
   await expect(create).toBeHidden();
-  await page.getByLabel("Añadir una respuesta personalizada").fill("Diez");
-  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  await answer(page, "Diez");
   await expect(
     page.getByText(brief.completionCriteria, { exact: true })
   ).toBeVisible();
@@ -92,15 +104,47 @@ test("retry refinement, answer a question and revise the proposed brief", async 
     page.getByText(brief.completionCriteria, { exact: true })
   ).toBeHidden();
   await expect(create).toBeEnabled();
-  const draftId = new URL(page.url()).searchParams.get("draft");
+  const draftId = new URL(page.url()).pathname.split("/").at(-1);
   expect(requests).toMatchObject(
-    [0, 0, 1, 2].map((revision) => ({ draftId, revision }))
+    [0, 1, 3, 5].map((revision) => ({ draftId, revision }))
   );
-  const lastOutput = (turn: z.infer<typeof turnSchema>) =>
-    turn.messages.at(-1)?.parts.at(-1)?.output;
-  expect(lastOutput(requests[2])).toMatchObject({ freeText: "Diez" });
-  expect(lastOutput(requests[3])).toEqual({ accepted: false, feedback });
+  expect(requests[2].action).toMatchObject({
+    type: "answer",
+    answer: { freeText: "Diez" },
+  });
+  expect(requests[3].action).toEqual({ type: "revise", feedback });
 });
+
+const draftTest = test.extend({ withDraft: true });
+draftTest(
+  "a stale tab reloads the saved draft instead of retrying a conflicting turn",
+  async ({ page }) => {
+    await page.goto("/dashboard/exercises/create");
+    await page.getByRole("link", { name: /Practicar atención visual/ }).click();
+    await expect(page).toHaveURL(draftUrl);
+    const other = await page.context().newPage();
+    await other.goto(page.url());
+    await expect(other.getByText("¿Cuántos intentos?")).toBeVisible();
+    await answer(page, "Diez");
+    await expect(page.getByText("¿Con límite de tiempo?")).toBeVisible();
+    await answer(other, "Cinco");
+    await expect(
+      other.getByRole("button", { name: "Recargar borrador" })
+    ).toBeVisible();
+    await expect(other.getByRole("button", { name: "Reintentar" })).toHaveCount(
+      0
+    );
+    await other.getByRole("button", { name: "Recargar borrador" }).click();
+    await expect(other.getByText("¿Con límite de tiempo?")).toBeVisible();
+    await expect(other.getByText("Diez", { exact: true })).toBeVisible();
+    await expect(other.getByText("Cinco", { exact: true })).toHaveCount(0);
+  }
+);
+
+async function answer(tab: Page, value: string) {
+  await tab.getByLabel("Añadir una respuesta personalizada").fill(value);
+  await tab.getByRole("button", { name: "Continuar", exact: true }).click();
+}
 
 async function startDraft(page: Page) {
   await page.route(refinement, (route) =>
@@ -111,6 +155,7 @@ async function startDraft(page: Page) {
   await page.getByRole("button", { name: "Afinar idea" }).click();
   await expect(page).toHaveURL(draftUrl);
   await expect(page.getByText(idea, { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reintentar" })).toBeEnabled();
 }
 
 // Only the initial draft is persisted here. Approval is tested with a real
@@ -118,19 +163,30 @@ async function startDraft(page: Page) {
 function respond(
   route: Route,
   revision: number,
-  part: typeof question | typeof proposal
+  part?: typeof question | typeof proposal
 ) {
   const chunks = [
-    { type: "start", messageId: `response-${revision}` },
+    { type: "start", messageId: "assistant-1" },
     { type: "start-step" },
-    {
-      type: "tool-input-available",
-      toolName: part.type.slice("tool-".length),
-      toolCallId: part.toolCallId,
-      input: part.input,
-    },
+    ...(part
+      ? [
+          {
+            type: "tool-input-available",
+            toolName: part.type.slice("tool-".length),
+            toolCallId: part.toolCallId,
+            input: part.input,
+          },
+        ]
+      : [
+          { type: "text-start", id: "text" },
+          { type: "text-delta", id: "text", delta: "No tool" },
+          { type: "text-end", id: "text" },
+        ]),
     { type: "finish-step" },
     { type: "finish" },
+    part
+      ? { type: "data-draft-revision", data: revision + 1, transient: true }
+      : { type: "error", errorText: "exercise.REFINEMENT_FAILED" },
   ];
   return route.fulfill({
     contentType: "text/event-stream",

@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { APICallError } from "ai";
 import { Brain, ChevronRight, Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
@@ -9,11 +8,6 @@ import {
   useExerciseCreationActions,
   useExerciseCreationState,
 } from "@/app/dashboard/exercises/create/exercise-creation-context";
-import { getLatestStepStartIndex } from "@/app/dashboard/exercises/create/refinement-chat";
-import type {
-  AskQuestionPart,
-  RefinementTextPart,
-} from "@/app/dashboard/exercises/create/refinement-chat";
 import {
   PromptInput,
   PromptInputBody,
@@ -40,8 +34,10 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from "@/components/ui/message-scroller";
-import type { ProposeBriefPart } from "@/lib/ai/agents/refiner/brief-approval";
-import { getErrorMessage, readResponseErrorCode } from "@/lib/errors/messages";
+import type {
+  AskQuestionPart,
+  ProposeBriefPart,
+} from "@/lib/ai/agents/refiner/brief-approval";
 import {
   exerciseRevisionSchema,
   MAX_BRIEF_FEEDBACK_LENGTH,
@@ -49,15 +45,11 @@ import {
 import { QuestionAnswer, QuestionCard } from "./refinement-question";
 
 function AssistantPart({
-  hasPendingQuestion,
   part,
-  pendingSiblingBriefs,
 }: {
-  hasPendingQuestion: boolean;
-  part: AskQuestionPart | ProposeBriefPart | RefinementTextPart;
-  pendingSiblingBriefs: ProposeBriefPart[];
+  part: AskQuestionPart | ProposeBriefPart | { type: "text"; text: string };
 }) {
-  const { busy, creating } = useExerciseCreationState();
+  const { questionId } = useExerciseCreationState();
   const { answerQuestion } = useExerciseCreationActions();
   if (part.type === "text") {
     return part.text.trim() ? (
@@ -67,13 +59,12 @@ function AssistantPart({
     ) : null;
   }
   if (part.type === "tool-askUserQuestion") {
-    if (part.state === "input-available") {
+    if (part.state === "input-available" && part.toolCallId === questionId) {
       return (
         <QuestionCard
-          disabled={busy || creating}
           input={part.input}
           onAnswer={(output) => {
-            answerQuestion(part.toolCallId, output, pendingSiblingBriefs);
+            answerQuestion(part.toolCallId, output);
           }}
         />
       );
@@ -94,7 +85,7 @@ function AssistantPart({
   if (
     part.type === "tool-proposeExerciseBrief" &&
     part.state === "output-available" &&
-    !hasPendingQuestion
+    part.output.feedback
   ) {
     return (
       <Message align="end">
@@ -191,91 +182,73 @@ export function RefinementConversation() {
         <MessageScroller className="min-h-0 flex-1">
           <MessageScrollerViewport>
             <MessageScrollerContent className="gap-5 p-5">
-              {messages.map((message) => {
-                const latestStepStart = getLatestStepStartIndex(message.parts);
-                const latestStepParts = message.parts.slice(
-                  latestStepStart + 1
-                );
-                const hasPendingQuestion = latestStepParts.some(
-                  (part) =>
-                    part.type === "tool-askUserQuestion" &&
-                    part.state === "input-available"
-                );
-                const pendingBriefs = latestStepParts.filter(
-                  (part) =>
-                    part.type === "tool-proposeExerciseBrief" &&
-                    part.state === "input-available"
-                );
-                return (
-                  <MessageScrollerItem
-                    className="flex flex-col gap-5"
-                    key={message.id}
-                    messageId={message.id}
-                  >
-                    {message.role === "user" ? (
-                      <Message align="end">
-                        <MessageContent>
-                          <Bubble align="end" variant="default">
-                            <BubbleContent>
-                              {message.parts
-                                .filter((part) => part.type === "text")
-                                .map((part) => part.text)
-                                .join("")}
-                            </BubbleContent>
-                          </Bubble>
-                        </MessageContent>
-                      </Message>
-                    ) : null}
-                    {message.role === "assistant"
-                      ? message.parts.map((part, index) => {
-                          if (part.type === "reasoning" && part.text.trim()) {
-                            return (
-                              // The SDK appends parts in order and does not expose reasoning IDs.
-                              <details
-                                className="group rounded-lg border px-3 py-2 text-sm text-muted-foreground"
-                                key={`reasoning-${index}`}
-                              >
-                                <summary className="flex cursor-pointer list-none items-center gap-2 font-medium [&::-webkit-details-marker]:hidden">
-                                  <Brain
-                                    aria-hidden="true"
-                                    className="size-4 shrink-0"
-                                  />
-                                  Razonamiento
-                                  <ChevronRight
-                                    aria-hidden="true"
-                                    className="ml-auto size-4 shrink-0 group-open:rotate-90"
-                                  />
-                                </summary>
-                                <p className="mt-2 whitespace-pre-wrap">
-                                  {part.text.trim()}
-                                </p>
-                              </details>
-                            );
-                          }
-                          if (
-                            part.type === "text" ||
-                            part.type === "tool-askUserQuestion" ||
-                            part.type === "tool-proposeExerciseBrief"
-                          ) {
-                            return (
-                              <AssistantPart
-                                hasPendingQuestion={hasPendingQuestion}
-                                key={
-                                  part.type === "text"
-                                    ? part.text
-                                    : part.toolCallId
-                                }
-                                part={part}
-                                pendingSiblingBriefs={pendingBriefs}
-                              />
-                            );
-                          }
-                          return null;
-                        })
-                      : null}
-                  </MessageScrollerItem>
-                );
-              })}
+              {messages.map((message) => (
+                <MessageScrollerItem
+                  className="flex flex-col gap-5"
+                  key={message.id}
+                  messageId={message.id}
+                >
+                  {message.role === "user" ? (
+                    <Message align="end">
+                      <MessageContent>
+                        <Bubble align="end" variant="default">
+                          <BubbleContent>
+                            {message.parts
+                              .filter((part) => part.type === "text")
+                              .map((part) => part.text)
+                              .join("")}
+                          </BubbleContent>
+                        </Bubble>
+                      </MessageContent>
+                    </Message>
+                  ) : null}
+                  {message.role === "assistant"
+                    ? message.parts.map((part, index) => {
+                        if (part.type === "reasoning" && part.text.trim()) {
+                          return (
+                            // The SDK appends parts in order and does not expose reasoning IDs.
+                            <details
+                              className="group rounded-lg border px-3 py-2 text-sm text-muted-foreground"
+                              key={`reasoning-${index}`}
+                            >
+                              <summary className="flex cursor-pointer list-none items-center gap-2 font-medium [&::-webkit-details-marker]:hidden">
+                                <Brain
+                                  aria-hidden="true"
+                                  className="size-4 shrink-0"
+                                />
+                                Razonamiento
+                                <ChevronRight
+                                  aria-hidden="true"
+                                  className="ml-auto size-4 shrink-0 group-open:rotate-90"
+                                />
+                              </summary>
+                              <p className="mt-2 whitespace-pre-wrap">
+                                {part.text.trim()}
+                              </p>
+                            </details>
+                          );
+                        }
+                        if (
+                          part.type === "text" ||
+                          part.type === "tool-askUserQuestion" ||
+                          part.type === "tool-proposeExerciseBrief"
+                        ) {
+                          return (
+                            <AssistantPart
+                              key={
+                                part.type === "text"
+                                  ? part.text
+                                  : part.toolCallId
+                              }
+                              part={part}
+                            />
+                          );
+                        }
+                        return null;
+                      })
+                    : null}
+                </MessageScrollerItem>
+              ))}
               {busy ? (
                 <MessageScrollerItem messageId="streaming-status">
                   <div className="flex items-center gap-3 rounded-xl border border-blue-100 bg-blue-50/60 p-4 text-sm text-blue-800">
@@ -290,14 +263,7 @@ export function RefinementConversation() {
                     className="flex items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
                     role="alert"
                   >
-                    <span>
-                      {getErrorMessage(
-                        APICallError.isInstance(error)
-                          ? readResponseErrorCode(error.responseBody)
-                          : error.message,
-                        "exercise.REFINEMENT_FAILED"
-                      )}
-                    </span>
+                    <span>{error}</span>
                     <Button
                       disabled={busy || creating}
                       onClick={retryRefinement}

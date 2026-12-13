@@ -80,23 +80,25 @@ test("generation requests enforce authentication, validation, and exercise owner
   assert.equal(noGeneration.status, 400);
   assert.match(await noGeneration.text(), /exercise\.GENERATION_MISSING/u);
 
-  const {
-    createInitialGeneration,
-    getExerciseGenerations,
-    saveGenerationPreview,
-  } = await import("@/lib/exercises/generations");
-  const generation = await createInitialGeneration(
-    exercise.id,
-    "Private prompt"
-  );
+  const { getExerciseGenerations, saveGenerationPreview } =
+    await import("@/lib/exercises/generations");
+  const [generation] = await database
+    .insert(schema.exerciseChatGeneration)
+    .values({
+      exerciseId: exercise.id,
+      userId: ownerId,
+      prompt: "Private prompt",
+      status: "PENDING",
+    })
+    .returning();
   assert.ok(generation);
   const previewName = `auth-integration-exercise-preview-${generation.id}-12345678`;
   assert.equal(await saveGenerationPreview(generation.id, previewName), null);
   setRequestCookie(memberCookie);
   assert.deepEqual(await getExerciseGenerations(exercise.id), []);
   assert.equal(
-    await createInitialGeneration(exercise.id, "Foreign prompt"),
-    null
+    (await post({ messages, slug: "private-generation" })).status,
+    403
   );
   setRequestCookie(ownerCookie);
   const [saved] = await getExerciseGenerations(exercise.id);

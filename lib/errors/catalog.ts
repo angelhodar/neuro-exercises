@@ -37,6 +37,7 @@ export const exerciseErrors = defineErrorCatalog("exercise", {
   },
   CREATE_FAILED: { message: "Could not create exercise", status: 500 },
   DRAFT_CONFLICT: { message: "Draft revision conflict", status: 409 },
+  DRAFT_DELETE_FAILED: { message: "Could not delete draft", status: 500 },
   DRAFT_NOT_FOUND: { message: "Draft unavailable to this user", status: 404 },
   DRAFT_NOT_READY: { message: "Draft has no approved brief", status: 409 },
   GENERATION_BUSY: {

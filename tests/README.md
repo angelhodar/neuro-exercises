@@ -39,7 +39,7 @@ CI runs up to four workers, two per project. E2E-enabled previews allow 20 email
 
 Each provisioned run gets two ordinary synthetic accounts and cleans them up in fixture teardown. Setup and cleanup use Node fetch: `E2E_TOKEN` is never attached to browser requests or Playwright request traces. Run IDs are recorded as `e2e-run` annotations for recovery after forced termination.
 
-The `general` project covers authentication, organization membership, patient records, exercise reuse, shared runtime behavior and authoring. Authoring saves a real private draft and intercepts the refinement stream for retry, questions and revisions. The approval integration test checks the saved brief and initial generation with fake asset generators.
+The `general` project covers authentication, organization membership, patient records, exercise reuse, shared runtime behavior and authoring. Authoring creates, reopens and deletes real private drafts. Two tabs submit competing answers to a synthetic draft with two pending questions, so the first answer is saved without calling a model. Other browser tests intercept refinement requests for retry, question and revision flows. Integration tests exercise persistence with simulated model responses and check concurrent approval and rollback with synthetic assets.
 
 The `exercises` project covers gameplay and results for all eight built-ins. Odd-One-Out and Visual Recognition use `mediaTest` to request three temporary image records owned by the run's synthetic professional. The browser stays anonymous. Playwright serves the images and intercepts semantic search and tag lookup, so the tests need neither paid embeddings nor a global tag index refresh. Gameplay reads the real records by database ID or run-specific tag.
 

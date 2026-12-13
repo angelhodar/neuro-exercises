@@ -1,239 +1,181 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport } from "ai";
-import type { ChatAddToolOutputFunction } from "ai";
+import { APICallError, DefaultChatTransport } from "ai";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import {
-  createExercise,
-  createRequirementDraft,
-} from "@/app/actions/exercises";
+import { approveRequirementDraft } from "@/app/actions/exercises";
+import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
+import { applyRefinementAction } from "@/lib/ai/agents/refiner/brief-approval";
+import { getErrorMessage, readResponseErrorCode } from "@/lib/errors/messages";
+import type { RefinementAction } from "@/lib/schemas/exercise-refinement";
 import {
   ExerciseCreationActionsContext,
   ExerciseCreationStateContext,
-} from "@/app/dashboard/exercises/create/exercise-creation-context";
-import type {
-  ExerciseCreationActions,
-  ExerciseCreationState,
-} from "@/app/dashboard/exercises/create/exercise-creation-context";
-import {
-  shouldContinueRefinement,
-  withoutUnfinishedStep,
-} from "@/app/dashboard/exercises/create/refinement-chat";
-import {
-  getRefinementState,
-  getRequirementsStatus,
-} from "@/app/dashboard/exercises/create/refinement-view-state";
-import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
-import type { ProposeBriefPart } from "@/lib/ai/agents/refiner/brief-approval";
-import type { AskUserQuestionOutput } from "@/lib/ai/agents/refiner/tools/ask-user-question";
-import { getErrorMessage } from "@/lib/errors/messages";
-import { exerciseRevisionSchema } from "@/lib/schemas/exercise-refinement";
-import type { ExerciseIdeaSchema } from "@/lib/schemas/exercises";
+} from "./exercise-creation-context";
+import type { ExerciseCreationActions } from "./exercise-creation-context";
+import { getRefinementState } from "./refinement-view-state";
 
-export interface RequirementDraft {
+interface RequirementDraft {
   id: string;
   messages: ExerciseRefinementMessage[];
   revision: number;
 }
 
 export function ExerciseCreationProvider({
-  initialDraft,
+  draft,
   children,
 }: {
-  initialDraft?: RequirementDraft;
+  draft: RequirementDraft;
   children: ReactNode;
 }) {
   const router = useRouter();
-  const [started, setStarted] = useState(Boolean(initialDraft));
-  const draftId = useRef(initialDraft?.id);
-  const draftRevision = useRef(initialDraft?.revision ?? 0);
-  const [draftError, setDraftError] = useState<string | null>(null);
+  const revision = useRef(draft.revision);
+  const pending = useRef(false);
+  const retry = useRef<RefinementAction>({ type: "continue" });
+  const acknowledged = useRef(false);
   const [creating, setCreating] = useState(false);
-  const [creationError, setCreationError] = useState<string | null>(null);
-  // This synchronous guard prevents a second action before React renders.
-  const creationInProgress = useRef<boolean>(false);
-
-  const {
-    addToolOutput,
-    error,
-    messages,
-    sendMessage,
-    setMessages,
-    status,
-    stop,
-  } = useChat<ExerciseRefinementMessage>({
-    messages: initialDraft?.messages,
-    sendAutomaticallyWhen: shouldContinueRefinement,
-    // oxlint-disable-next-line react/refs -- The transport invokes these callbacks on requests, not during construction.
-    transport: new DefaultChatTransport({
-      api: "/api/exercise-refinement",
-      body: () => ({
-        draftId: draftId.current,
-        revision: draftRevision.current,
+  const [creationError, setCreationError] = useState<string>();
+  const [interrupted, setInterrupted] = useState(false);
+  const { error, messages, sendMessage, setMessages, status, stop } =
+    useChat<ExerciseRefinementMessage>({
+      id: draft.id,
+      messages: draft.messages,
+      // oxlint-disable-next-line react/refs -- The transport reads the response only when a request runs.
+      transport: new DefaultChatTransport({
+        api: "/api/exercise-refinement",
+        prepareSendMessagesRequest: ({ body }) => ({ body: body ?? {} }),
+        fetch: async (input, init) => {
+          const response = await fetch(input, init);
+          const saved = response.headers.get("x-draft-revision");
+          if (saved !== null) {
+            // The answer is durable even if generation stops or fails.
+            revision.current = Number(saved);
+            retry.current = { type: "continue" };
+          }
+          return response;
+        },
       }),
-      credentials: "include",
-      fetch: async (input, init) => {
-        const response = await fetch(input, init);
-        const revision = response.headers.get("x-draft-revision");
-        if (revision !== null) {
-          draftRevision.current = Number(revision);
+      onData: (part) => {
+        if (
+          part.type === "data-draft-revision" &&
+          typeof part.data === "number"
+        ) {
+          revision.current = part.data;
+          acknowledged.current = true;
         }
-        return response;
       },
-    }),
-  });
-
-  const busy = status === "submitted" || status === "streaming";
-  const { approvableBrief, displayBrief, hasPendingQuestion, canUseBrief } =
-    getRefinementState({
-      creating,
-      hasError: Boolean(error),
-      messages,
-      status,
     });
-  const requirementsStatus = getRequirementsStatus({
-    busy,
-    canUseBrief,
+  const code = APICallError.isInstance(error)
+    ? readResponseErrorCode(error.responseBody)
+    : error?.message;
+  const view = getRefinementState({
+    messages,
+    status,
     creating,
-    hasPendingQuestion,
+    hasError: Boolean(error) || interrupted,
+    conflict:
+      code === "exercise.DRAFT_CONFLICT" ||
+      creationError === "exercise.DRAFT_CONFLICT",
+    missing: code === "exercise.DRAFT_NOT_FOUND",
   });
 
-  const addRefinementToolOutput: ChatAddToolOutputFunction<
-    ExerciseRefinementMessage
-  > = async (options) => {
-    if (creationInProgress.current) {
+  async function submit(action: RefinementAction) {
+    if (pending.current) {
       return;
     }
-    await addToolOutput(options);
-  };
-
-  function answerQuestion(
-    toolCallId: string,
-    output: AskUserQuestionOutput,
-    siblingBriefs: ProposeBriefPart[]
-  ) {
-    addRefinementToolOutput({ output, tool: "askUserQuestion", toolCallId });
-    // Submit sibling outputs without awaiting automatic continuation between them.
-    for (const brief of siblingBriefs) {
-      addRefinementToolOutput({
-        output: {
-          accepted: false,
-          feedback:
-            "Reformula la propuesta incorporando las respuestas pendientes.",
-        },
-        tool: "proposeExerciseBrief",
-        toolCallId: brief.toolCallId,
+    const submitted = applyRefinementAction(messages, action);
+    if (!submitted) {
+      return;
+    }
+    pending.current = true;
+    acknowledged.current = false;
+    retry.current = action;
+    setInterrupted(false);
+    setCreationError(undefined);
+    const before = revision.current;
+    setMessages(submitted);
+    try {
+      await sendMessage(undefined, {
+        body: { draftId: draft.id, revision: before, action },
       });
+    } finally {
+      // Discard any partial assistant output. Only a committed response can
+      // offer a question or enable approval, including after a dropped stream.
+      if (!acknowledged.current) {
+        setMessages(revision.current === before ? messages : submitted);
+        setInterrupted(true);
+      }
+      pending.current = false;
     }
   }
 
-  async function startRefinement(values: ExerciseIdeaSchema) {
-    setDraftError(null);
+  const start = useEffectEvent(() => submit({ type: "continue" }));
+  useEffect(() => {
+    // Only the tab that just submitted the idea starts the paid request.
+    // Visiting or reloading a draft always waits for an explicit action.
     try {
-      const result = await createRequirementDraft(values.prompt);
-      if (!result.ok) {
-        setDraftError(getErrorMessage(result.error.code));
+      if (sessionStorage.getItem("start-refinement") !== draft.id) {
         return;
       }
-      const draft = result.data;
-      draftId.current = draft.id;
-      draftRevision.current = 0;
-      const url = new URL(window.location.href);
-      url.searchParams.set("draft", draft.id);
-      window.history.replaceState(null, "", url);
-      setStarted(true);
+      sessionStorage.removeItem("start-refinement");
     } catch {
-      setDraftError("No se pudo guardar el borrador. Inténtalo de nuevo.");
       return;
     }
-    await sendMessage({ text: values.prompt });
-  }
+    if (draft.revision === 0) {
+      // oxlint-disable-next-line react/set-state-in-effect -- Consume the one-shot handoff from the idea form.
+      void start();
+    }
+  }, [draft.id, draft.revision]);
 
   async function handleCreate() {
-    if (!(canUseBrief && approvableBrief) || creationInProgress.current) {
+    if (!view.canUseBrief || pending.current) {
       return;
     }
-    const { brief } = approvableBrief.input;
-    creationInProgress.current = true;
+    pending.current = true;
     setCreating(true);
-    setCreationError(null);
+    setCreationError(undefined);
     try {
-      const result = await createExercise({
-        brief,
-        draftId: draftId.current,
-        draftRevision: draftRevision.current,
+      const result = await approveRequirementDraft({
+        draftId: draft.id,
+        revision: revision.current,
       });
-      if (!result.ok) {
-        creationInProgress.current = false;
-        setCreationError(getErrorMessage(result.error.code));
-        setCreating(false);
+      if (result.ok) {
+        router.replace(`/dashboard/exercises/${result.data.slug}`);
         return;
       }
-      router.push(`/dashboard/exercises/${result.data.slug}`);
+      setCreationError(result.error.code);
     } catch {
-      creationInProgress.current = false;
-      setCreationError(getErrorMessage("exercise.CREATE_FAILED"));
-      setCreating(false);
+      setCreationError("exercise.CREATE_FAILED");
     }
+    pending.current = false;
+    setCreating(false);
   }
 
-  function retryRefinement() {
-    if (creationInProgress.current) {
-      return Promise.resolve();
-    }
-    setMessages(withoutUnfinishedStep);
-    return sendMessage();
-  }
-
-  async function reviseBrief(feedback: string) {
-    if (!(canUseBrief && approvableBrief) || creationInProgress.current) {
-      throw new Error("La propuesta todavía no está lista para editarse");
-    }
-    const input = exerciseRevisionSchema.parse({ feedback });
-    setCreationError(null);
-    await addRefinementToolOutput({
-      output: { accepted: false, feedback: input.feedback },
-      tool: "proposeExerciseBrief",
-      toolCallId: approvableBrief.toolCallId,
-    });
-  }
-
-  function showDrafts() {
-    setStarted(false);
-    setMessages([]);
-    router.refresh();
-  }
-
-  const state: ExerciseCreationState = {
-    busy,
-    canUseBrief,
-    creating,
-    creationError,
-    displayBrief,
-    draftError,
-    error,
-    messages,
-    needsContinuation:
-      !(busy || error || creating) &&
-      (messages.at(-1)?.role === "user" ||
-        shouldContinueRefinement({ messages })),
-    requirementsStatus,
-    started,
-    status,
-  };
   const actions: ExerciseCreationActions = {
-    answerQuestion,
+    answerQuestion: (toolCallId, answer) => {
+      void submit({ type: "answer", toolCallId, answer });
+    },
     handleCreate,
-    retryRefinement,
-    reviseBrief,
-    showDrafts,
-    startRefinement,
+    retryRefinement: () => submit(retry.current),
+    reviseBrief: (feedback) => submit({ type: "revise", feedback }),
     stop,
   };
-
+  const state = {
+    ...view,
+    creating,
+    messages,
+    status,
+    creationError:
+      creationError && view.type !== "conflict"
+        ? getErrorMessage(creationError)
+        : null,
+    error:
+      view.type === "error"
+        ? getErrorMessage(code, "exercise.REFINEMENT_FAILED")
+        : undefined,
+  };
   return (
     <ExerciseCreationStateContext value={state}>
       <ExerciseCreationActionsContext value={actions}>

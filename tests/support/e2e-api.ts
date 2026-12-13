@@ -1,4 +1,5 @@
 import { e2eSetupSchema } from "@/lib/e2e/fixtures";
+import type { E2ESetupOptions } from "@/lib/e2e/fixtures";
 import { deploymentHeaders } from "@/tests/support/preview-environment";
 
 async function request(
@@ -6,7 +7,7 @@ async function request(
   path: string,
   runId: string,
   method: string,
-  withMedia?: boolean
+  options?: E2ESetupOptions
 ) {
   const token = process.env.E2E_TOKEN;
   if (!token) {
@@ -17,7 +18,7 @@ async function request(
   let response: Response;
   try {
     response = await fetch(new URL(path, baseURL), {
-      body: JSON.stringify({ runId, withMedia }),
+      body: JSON.stringify({ runId, ...options }),
       headers: {
         ...deploymentHeaders(),
         authorization: `Bearer ${token}`,
@@ -42,14 +43,14 @@ async function request(
 export async function setupRun(
   baseURL: string,
   runId: string,
-  withMedia: boolean
+  options: E2ESetupOptions
 ) {
   const response = await request(
     baseURL,
     "/api/e2e/setup",
     runId,
     "POST",
-    withMedia || undefined
+    options
   );
   const data = e2eSetupSchema.parse(await response.json());
   if (data.runId !== runId) {

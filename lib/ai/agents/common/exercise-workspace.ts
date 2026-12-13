@@ -1,11 +1,12 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { Sandbox } from "@vercel/sandbox";
+import { APIError, Sandbox } from "@vercel/sandbox";
 import type { NetworkPolicy } from "@vercel/sandbox";
 import { getLatestSnapshot } from "@/app/actions/snapshots";
 import {
-  getOrCreateExerciseWorkspace,
-  updateExerciseWorkspace,
-} from "@/lib/ai/agents/common/workspace-repository";
+  exerciseDirectory,
+  restoreCheckpoint,
+} from "@/lib/ai/agents/common/checkpoint-files";
+import type { WorkspaceClaim } from "@/lib/ai/agents/common/workspace-repository";
 import { config } from "@/lib/config";
 import { config as publicConfig } from "@/lib/config.client";
 import type { Exercise } from "@/lib/db/schema";
@@ -16,13 +17,10 @@ import {
   getSandboxNamespace,
 } from "@/lib/sandbox/identity";
 import { createSnapshot } from "@/lib/sandbox/snapshot";
-import { createBlobUrl } from "@/lib/utils";
-import { extractFiles } from "@/lib/zip";
 
 const DEV_SERVER_PORT = 3000;
 const SANDBOX_TIMEOUT_MS = 30 * 60 * 1000;
 const SNAPSHOT_EXPIRATION_MS = 30 * 24 * 60 * 60 * 1000;
-const CHECKPOINT_FILE = /^generations\/[a-z0-9_-]+\.zip$/i;
 
 function createSandboxEnv(exercise: Exercise) {
   const serializedExercise = JSON.stringify(exercise);
@@ -51,68 +49,6 @@ async function writeSandboxEnv(
       },
     ],
     { signal }
-  );
-}
-
-async function restoreCheckpoint(
-  sandbox: Sandbox,
-  codeBlobKey: string | null,
-  review?: { signal: AbortSignal; slug: string }
-) {
-  if (!codeBlobKey) {
-    return;
-  }
-
-  if (review && !CHECKPOINT_FILE.test(codeBlobKey)) {
-    throw new Error("Invalid saved exercise checkpoint reference");
-  }
-  const response = await fetch(
-    createBlobUrl(codeBlobKey),
-    review ? { redirect: "error", signal: review.signal } : {}
-  );
-  if (!response.ok) {
-    throw new Error(`No se pudo recuperar el código: ${response.statusText}`);
-  }
-
-  const files = extractFiles(Buffer.from(await response.arrayBuffer()));
-  if (review) {
-    const directory = `app/exercises/${review.slug}`;
-    const paths = new Set(files.map(({ path }) => path));
-    if (
-      !["config.tsx", "exercise.tsx", "results.tsx", "schema.ts"].every(
-        (suffix) => paths.has(`${directory}/${review.slug}.${suffix}`)
-      ) ||
-      files.some(
-        ({ path }) =>
-          !path.startsWith(`${directory}/`) ||
-          path.split("/").includes("..") ||
-          path.includes("\\")
-      )
-    ) {
-      throw new Error("Invalid files in saved exercise checkpoint");
-    }
-    // A newer base snapshot may already include this slug. Keep only the files
-    // in the checkpoint, including when it predates publication.
-    const moved = await sandbox.runCommand({
-      args: [
-        "-e",
-        'const fs = require("node:fs"); try { fs.renameSync(process.argv[1], process.argv[2]); } catch (error) { if (error.code !== "ENOENT") throw error; }',
-        `${config.SANDBOX_PROJECT_DIR}/${directory}`,
-        `/vercel/sandbox/review-base-${crypto.randomUUID()}`,
-      ],
-      cmd: "node",
-      signal: review.signal,
-    });
-    if (moved.exitCode !== 0) {
-      throw new Error("Could not isolate the saved exercise files");
-    }
-  }
-  await sandbox.writeFiles(
-    files.map((file) => ({
-      content: file.content,
-      path: `${config.SANDBOX_PROJECT_DIR}/${file.path}`,
-    })),
-    { signal: review?.signal }
   );
 }
 
@@ -169,43 +105,77 @@ async function getOrCreateBaseSnapshot() {
   return snapshot ?? (await createSnapshot());
 }
 
-export async function getExerciseWorkspaceSandbox({
-  checkpointBlobKey,
-  exercise,
-}: {
-  checkpointBlobKey: string | null;
-  exercise: Exercise;
-}) {
-  const workspace = await getOrCreateExerciseWorkspace(exercise.id);
-  const identity = assertWorkspaceIdentity(workspace, exercise.id);
+export async function getExerciseWorkspaceSandbox(
+  workspace: WorkspaceClaim,
+  slug: string,
+  signal?: AbortSignal
+) {
+  const { exerciseId, checkpointBlobKey, recover } = workspace;
+  const identity = assertWorkspaceIdentity(workspace, exerciseId);
+  exerciseDirectory(slug);
   const snapshot = await getOrCreateBaseSnapshot();
-
-  const sandbox = await Sandbox.getOrCreate({
+  signal?.throwIfAborted();
+  const options = {
     keepLastSnapshots: { count: 1 },
     name: identity.sandboxName,
-    onCreate: async (createdSandbox) => {
-      await restoreCheckpoint(createdSandbox, checkpointBlobKey);
-    },
     persistent: true,
-    resume: true,
+    signal,
     snapshotExpiration: SNAPSHOT_EXPIRATION_MS,
-    source: { snapshotId: snapshot.snapshotId, type: "snapshot" },
+    source: { snapshotId: snapshot.snapshotId, type: "snapshot" as const },
     tags: {
-      exerciseId: String(exercise.id),
+      exerciseId: String(exerciseId),
       namespace: identity.namespace,
       purpose: "exercise-workspace",
     },
     timeout: SANDBOX_TIMEOUT_MS,
-  });
+  };
 
-  await updateExerciseWorkspace(exercise.id, {
-    baseCommitSha: config.VERCEL_GIT_COMMIT_SHA ?? null,
-    lastActiveAt: new Date(),
-    lastError: null,
-    sandboxName: sandbox.name,
-  });
+  if (recover) {
+    // Overlaying a zip would leave files introduced by the failed turn.
+    // Only retire the matching editing VM, never a preview or a foreign VM.
+    const previous = await Sandbox.get({ name: options.name, signal }).catch(
+      (error: unknown) => {
+        if (error instanceof APIError && error.response.status === 404) {
+          return null;
+        }
+        throw error;
+      }
+    );
+    if (previous) {
+      if (
+        previous.name !== options.name ||
+        Object.entries(options.tags).some(
+          ([key, value]) => previous.tags?.[key] !== value
+        )
+      ) {
+        throw new Error(
+          "Cannot replace a sandbox with a different workspace identity"
+        );
+      }
+      await previous.delete({ signal });
+    }
+    const sandbox = await Sandbox.create(options);
+    await restoreCheckpoint(sandbox, slug, checkpointBlobKey, signal);
+    return { mode: "recovered" as const, sandbox };
+  }
 
-  return sandbox;
+  let created = false;
+  const sandbox = await Sandbox.getOrCreate({
+    ...options,
+    onCreate: async (fresh) => {
+      created = true;
+      await restoreCheckpoint(fresh, slug, checkpointBlobKey, signal);
+    },
+    resume: true,
+  });
+  assertWorkspaceIdentity(
+    { ...workspace, sandboxName: sandbox.name },
+    exerciseId
+  );
+  return {
+    mode: created ? ("created" as const) : ("reused" as const),
+    sandbox,
+  };
 }
 
 export async function getGenerationPreviewSandbox({
@@ -220,18 +190,22 @@ export async function getGenerationPreviewSandbox({
   sandboxName: string | null;
 }) {
   const namespace = getSandboxNamespace();
+  exerciseDirectory(exercise.slug);
+  async function preparePreview(sandbox: Sandbox) {
+    await restoreCheckpoint(sandbox, exercise.slug, checkpointBlobKey);
+    await writeSandboxEnv(sandbox, exercise);
+    await ensureDevServer(sandbox);
+    await waitForUrl(
+      `${sandbox.domain(DEV_SERVER_PORT)}/exercises/${exercise.slug}`,
+      "La versión del ejercicio no se pudo compilar"
+    );
+    return sandbox;
+  }
   if (sandboxName && canReusePreviewSandbox(sandboxName, generationId)) {
     try {
       const existingSandbox = await Sandbox.get({ name: sandboxName });
       await existingSandbox.extendTimeout(15 * 60 * 1000);
-      await restoreCheckpoint(existingSandbox, checkpointBlobKey);
-      await writeSandboxEnv(existingSandbox, exercise);
-      await ensureDevServer(existingSandbox);
-      await waitForUrl(
-        `${existingSandbox.domain(DEV_SERVER_PORT)}/exercises/${exercise.slug}`,
-        "La versión del ejercicio no se pudo compilar"
-      );
-      return existingSandbox;
+      return await preparePreview(existingSandbox);
     } catch {
       // Prepare a fresh preview if the previous instance no longer works.
     }
@@ -252,14 +226,7 @@ export async function getGenerationPreviewSandbox({
     timeout: 15 * 60 * 1000,
   });
 
-  await restoreCheckpoint(sandbox, checkpointBlobKey);
-  await writeSandboxEnv(sandbox, exercise);
-  await ensureDevServer(sandbox);
-  await waitForUrl(
-    `${sandbox.domain(DEV_SERVER_PORT)}/exercises/${exercise.slug}`,
-    "La versión del ejercicio no se pudo compilar"
-  );
-  return sandbox;
+  return await preparePreview(sandbox);
 }
 
 function getReviewMediaHost() {
@@ -280,15 +247,7 @@ export async function createReviewPreviewSandbox({
   reviewId: string;
   signal: AbortSignal;
 }) {
-  if (
-    !exercise.slug ||
-    exercise.slug.startsWith(".") ||
-    exercise.slug.includes("/") ||
-    exercise.slug.includes("\\") ||
-    exercise.slug === "[slug]"
-  ) {
-    throw new Error("Invalid exercise slug");
-  }
+  exerciseDirectory(exercise.slug);
   // A review cannot provision a new base snapshot or borrow an author's VM.
   const snapshot = await getLatestSnapshot();
   if (!snapshot) {
@@ -329,10 +288,7 @@ export async function createReviewPreviewSandbox({
     timeout: 5 * 60 * 1000,
   });
   try {
-    await restoreCheckpoint(sandbox, checkpointBlobKey, {
-      signal,
-      slug: exercise.slug,
-    });
+    await restoreCheckpoint(sandbox, exercise.slug, checkpointBlobKey, signal);
     await writeSandboxEnv(sandbox, exercise, signal);
     await sandbox.runCommand({
       args: [

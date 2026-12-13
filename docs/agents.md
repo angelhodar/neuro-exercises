@@ -16,6 +16,8 @@ This agent builds and refines the exercise from the approved brief. It follows t
 
 An editing workspace preserves continuity between iterations. Completed work is checked and saved as a checkpoint before being offered for preview. These checks catch structural and code problems; they do not establish functional or clinical correctness.
 
+Only one edit can run per exercise at a time. If the agent loses its workspace lock, it stops editing. After a failed or cancelled edit, the next attempt starts with a fresh agent session and restores the last successful checkpoint. If there is no checkpoint yet, it starts from the prepared base environment. Partial edits are discarded.
+
 Other AI features support media, descriptions, search, and speech. Model choices and tooling are implementation details and may change without changing these responsibilities.
 
 ## Preview lifecycle
@@ -23,6 +25,8 @@ Other AI features support media, descriptions, search, and speech. Model choices
 - A **base snapshot** provides a prepared starting environment.
 - An **implementation workspace** supports ongoing edits.
 - A **preview** lets the author try a saved version separately from editing.
+
+Restoring a checkpoint for editing, preview, or functional review replaces the exercise folder with the saved files. Files from a different version are not carried over.
 
 When no usable base snapshot exists, authoring can prepare a new one. If the snapshot lookup fails, the operation reports the failure and can be retried.
 

@@ -8,7 +8,7 @@ import { getExerciseById } from "@/lib/exercises/catalog";
 import {
   getGenerationById,
   getLastCompletedGeneration,
-  updateExerciseGeneration,
+  saveGenerationPreview,
 } from "@/lib/exercises/generations";
 import { useLogger } from "@/lib/logs/evlog";
 import { recordFailure } from "@/lib/logs/failures";
@@ -18,10 +18,12 @@ export const initializeExercisePreview = withEvlogServerAction(
   "exercise.preview",
   exerciseErrors.PREVIEW_FAILED,
   async (exerciseId: number, generationId?: number | null) => {
-    const [user, exercise, latestGeneration] = await Promise.all([
+    const [user, exercise, selectedGeneration] = await Promise.all([
       requireAuth(),
       getExerciseById(exerciseId),
-      getLastCompletedGeneration(exerciseId),
+      typeof generationId === "number"
+        ? getGenerationById(generationId)
+        : getLastCompletedGeneration(exerciseId),
     ]);
 
     if (!exercise) {
@@ -31,12 +33,9 @@ export const initializeExercisePreview = withEvlogServerAction(
       return recordFailure(authErrors.FORBIDDEN());
     }
 
-    const selectedGeneration =
-      generationId !== null && generationId !== undefined
-        ? await getGenerationById(generationId)
-        : latestGeneration;
     if (
       !selectedGeneration?.codeBlobKey ||
+      selectedGeneration.status !== "COMPLETED" ||
       selectedGeneration.exerciseId !== exercise.id
     ) {
       return recordFailure(exerciseErrors.CHECKPOINT_NOT_FOUND());
@@ -50,9 +49,7 @@ export const initializeExercisePreview = withEvlogServerAction(
       sandboxName: selectedGeneration.sandboxId,
     });
     if (sandbox.name !== selectedGeneration.sandboxId) {
-      await updateExerciseGeneration(selectedGeneration.id, {
-        sandboxId: sandbox.name,
-      });
+      await saveGenerationPreview(selectedGeneration.id, sandbox.name);
     }
 
     return {

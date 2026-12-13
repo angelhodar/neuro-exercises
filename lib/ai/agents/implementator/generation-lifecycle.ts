@@ -3,26 +3,26 @@ import type { Sandbox } from "@vercel/sandbox";
 import type { UIMessage } from "ai";
 import type { RequestLogger } from "evlog";
 import { z } from "zod";
-import type { releaseExerciseWorkspace } from "@/lib/ai/agents/common/workspace-repository";
+import type { GenerationResult } from "@/lib/ai/agents/common/workspace-repository";
 import { exerciseErrors } from "@/lib/errors/catalog";
-import type { ExerciseGenerationUpdates } from "@/lib/exercises/generations";
 
 interface GenerationDependencies {
-  createCheckpoint: (sandbox: Sandbox, slug: string) => Promise<string>;
-  refreshLock: (exerciseId: number, generationId: number) => Promise<unknown>;
+  createCheckpoint: (
+    sandbox: Sandbox,
+    slug: string,
+    signal: AbortSignal
+  ) => Promise<string>;
+  refreshLock: (
+    exerciseId: number,
+    generationId: number
+  ) => Promise<{ id: number } | null>;
   releaseWorkspace: (
     exerciseId: number,
     generationId: number,
-    updates: Parameters<typeof releaseExerciseWorkspace>[2]
-  ) => Promise<unknown>;
-  updateGeneration: (
-    id: number,
-    updates: ExerciseGenerationUpdates
+    result: GenerationResult
   ) => Promise<unknown>;
 }
 
-// Only session operations used by this lifecycle are needed. The HTTP route
-// owns agent creation and passes the active handle in after initialization.
 type GenerationSession = Pick<HarnessAgentSession, "detach" | "destroy">;
 
 function serializableResumeState(state: unknown) {
@@ -41,21 +41,32 @@ export function createGenerationLifecycle(
   {
     exerciseId,
     generationId,
+    requestSignal,
     slug,
   }: {
     exerciseId: number;
     generationId: number;
+    requestSignal?: AbortSignal;
     slug: string;
   },
   dependencies: GenerationDependencies,
   log?: RequestLogger
 ) {
   // Keep session and heartbeat ownership local to this generation request.
+  const lease = new AbortController();
+  const signal = requestSignal
+    ? AbortSignal.any([requestSignal, lease.signal])
+    : lease.signal;
   let session: GenerationSession | null = null;
   let stopped = false;
   async function refreshHeartbeat() {
     try {
-      await dependencies.refreshLock(exerciseId, generationId);
+      const owner = await dependencies.refreshLock(exerciseId, generationId);
+      if (!owner && !stopped) {
+        stopHeartbeat();
+        log?.set({ workspace: { lockLost: true } });
+        lease.abort(exerciseErrors.GENERATION_FAILED());
+      }
     } catch {
       if (!stopped) {
         log?.set({ workspace: { heartbeatFailed: true } });
@@ -85,33 +96,28 @@ export function createGenerationLifecycle(
     const failure = cancelled
       ? exerciseErrors.GENERATION_CANCELLED
       : exerciseErrors.GENERATION_FAILED;
-    let resumeState: Record<string, unknown> | undefined;
     if (session) {
+      const activeSession = session;
+      session = null;
       try {
-        resumeState = serializableResumeState(await parkSession());
+        await activeSession.destroy();
       } catch {
-        log?.set({ workspace: { resumeStateUnavailable: true } });
+        log?.set({ workspace: { sessionDestroyFailed: true } });
       }
     }
-    try {
-      const updated = await dependencies.updateGeneration(generationId, {
+    if (lease.signal.aborted) {
+      return;
+    }
+    const released = await dependencies.releaseWorkspace(
+      exerciseId,
+      generationId,
+      {
+        lastError: failure.code,
         status: "ERROR",
-      });
-      if (!updated) {
-        log?.set({ workspace: { generationUpdateFailed: true } });
       }
-    } finally {
-      const released = await dependencies.releaseWorkspace(
-        exerciseId,
-        generationId,
-        {
-          ...(resumeState ? { harnessResumeState: resumeState } : {}),
-          lastError: failure.code,
-        }
-      );
-      if (!released) {
-        log?.set({ workspace: { releaseFailed: true } });
-      }
+    );
+    if (!released) {
+      log?.set({ workspace: { releaseFailed: true } });
     }
     if (cancelled) {
       log?.set({ errorCode: failure.code, outcome: "cancelled" });
@@ -120,27 +126,23 @@ export function createGenerationLifecycle(
 
   async function complete(sandbox: Sandbox, responseMessage: UIMessage) {
     log?.set({ stage: "checkpoint" });
-    const codeBlobKey = await dependencies.createCheckpoint(sandbox, slug);
-    const resumeState = await parkSession();
-    log?.set({ stage: "persist_generation" });
-    const completedGeneration = await dependencies.updateGeneration(
-      generationId,
-      {
-        codeBlobKey,
-        status: "COMPLETED",
-        summary: summaryText(responseMessage),
-      }
+    const codeBlobKey = await dependencies.createCheckpoint(
+      sandbox,
+      slug,
+      signal
     );
-    if (!completedGeneration) {
-      throw exerciseErrors.GENERATION_FAILED();
-    }
-    log?.set({ stage: "release_workspace" });
+    signal.throwIfAborted();
+    const resumeState = await parkSession();
+    signal.throwIfAborted();
+    log?.set({ stage: "persist_generation" });
     const releasedWorkspace = await dependencies.releaseWorkspace(
       exerciseId,
       generationId,
       {
+        codeBlobKey,
         harnessResumeState: serializableResumeState(resumeState),
-        lastError: null,
+        status: "COMPLETED",
+        summary: summaryText(responseMessage),
       }
     );
     if (!releasedWorkspace) {
@@ -158,16 +160,22 @@ export function createGenerationLifecycle(
       responseMessage: UIMessage;
     }
   ) {
-    if (event.isAborted || event.outcome.status !== "completed") {
-      await fail(event.isAborted);
-      throw event.isAborted
+    if (
+      signal.aborted ||
+      event.isAborted ||
+      event.outcome.status !== "completed"
+    ) {
+      const cancelled =
+        !lease.signal.aborted && (event.isAborted || signal.aborted);
+      await fail(cancelled);
+      throw cancelled
         ? exerciseErrors.GENERATION_CANCELLED()
         : exerciseErrors.GENERATION_FAILED();
     }
     try {
       await complete(sandbox, event.responseMessage);
     } catch (error) {
-      await fail();
+      await fail(requestSignal?.aborted);
       throw error;
     }
   }
@@ -176,20 +184,8 @@ export function createGenerationLifecycle(
     attachSession(activeSession: GenerationSession) {
       session = activeSession;
     },
-    async failSetup(cancelled: boolean) {
-      stopHeartbeat();
-      if (session) {
-        const activeSession = session;
-        session = null;
-        try {
-          await activeSession.destroy();
-        } catch {
-          log?.set({ workspace: { sessionDestroyFailed: true } });
-        }
-      }
-      await fail(cancelled);
-    },
     fail,
     onEnd,
+    signal,
   };
 }

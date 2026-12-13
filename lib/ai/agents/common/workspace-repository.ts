@@ -1,7 +1,11 @@
-import { and, eq, isNull, lt, or } from "drizzle-orm";
+import { and, desc, eq, gt, isNotNull, isNull, or } from "drizzle-orm";
+import { config } from "@/lib/config";
 import { db } from "@/lib/db";
-import { exerciseWorkspaces } from "@/lib/db/schema";
-import type { ExerciseWorkspace } from "@/lib/db/schema";
+import {
+  exerciseChatGeneration as generations,
+  exerciseWorkspaces as workspaces,
+} from "@/lib/db/schema";
+import { exerciseErrors } from "@/lib/errors/catalog";
 import {
   assertWorkspaceIdentity,
   getWorkspaceIdentity,
@@ -9,96 +13,118 @@ import {
 
 const WORKSPACE_LOCK_MS = 30 * 60 * 1000;
 
-export async function getOrCreateExerciseWorkspace(exerciseId: number) {
-  const identity = getWorkspaceIdentity(exerciseId);
-  await db
-    .insert(exerciseWorkspaces)
-    .values({
-      exerciseId,
-      harnessSessionId: identity.harnessSessionId,
-    })
-    .onConflictDoNothing({ target: exerciseWorkspaces.exerciseId });
-
-  const workspace = await db.query.exerciseWorkspaces.findFirst({
-    where: eq(exerciseWorkspaces.exerciseId, exerciseId),
-  });
-
-  if (!workspace) {
-    throw new Error("No se pudo crear el espacio de trabajo del ejercicio");
-  }
-
-  assertWorkspaceIdentity(workspace, exerciseId);
-  return workspace;
-}
-
+// Hold the row lock only while choosing the generation and its starting point.
+// The renewable lease owns the workspace during the remote work.
 export async function claimExerciseWorkspace(
   exerciseId: number,
-  generationId: number
+  userId: string,
+  prompt: string
 ) {
-  await getOrCreateExerciseWorkspace(exerciseId);
+  const identity = getWorkspaceIdentity(exerciseId);
+  return await db.transaction(async (tx) => {
+    await tx
+      .insert(workspaces)
+      .values({ exerciseId, harnessSessionId: identity.harnessSessionId })
+      .onConflictDoNothing({ target: workspaces.exerciseId });
+    const [workspace] = await tx
+      .select()
+      .from(workspaces)
+      .where(eq(workspaces.exerciseId, exerciseId))
+      .for("update");
+    assertWorkspaceIdentity(workspace, exerciseId);
+    const now = new Date();
+    if (
+      workspace.activeGenerationId &&
+      workspace.lockExpiresAt &&
+      workspace.lockExpiresAt > now
+    ) {
+      throw exerciseErrors.GENERATION_BUSY();
+    }
 
-  const now = new Date();
-  const [workspace] = await db
-    .update(exerciseWorkspaces)
-    .set({
-      activeGenerationId: generationId,
-      lastActiveAt: now,
-      lastError: null,
-      lockExpiresAt: new Date(now.getTime() + WORKSPACE_LOCK_MS),
-      updatedAt: now,
-    })
-    .where(
-      and(
-        eq(exerciseWorkspaces.exerciseId, exerciseId),
-        eq(
-          exerciseWorkspaces.harnessSessionId,
-          getWorkspaceIdentity(exerciseId).harnessSessionId
-        ),
-        or(
-          isNull(exerciseWorkspaces.activeGenerationId),
-          isNull(exerciseWorkspaces.lockExpiresAt),
-          lt(exerciseWorkspaces.lockExpiresAt, now)
-        )
-      )
-    )
-    .returning();
+    const newestFirst = [desc(generations.createdAt), desc(generations.id)];
+    const latest = await tx.query.exerciseChatGeneration.findFirst({
+      columns: { codeBlobKey: true, id: true, status: true },
+      orderBy: newestFirst,
+      where: eq(generations.exerciseId, exerciseId),
+    });
+    if (!latest) {
+      throw exerciseErrors.GENERATION_MISSING();
+    }
+    const checkpoint =
+      latest.status === "COMPLETED" && latest.codeBlobKey
+        ? latest
+        : await tx.query.exerciseChatGeneration.findFirst({
+            columns: { codeBlobKey: true },
+            orderBy: newestFirst,
+            where: and(
+              eq(generations.exerciseId, exerciseId),
+              eq(generations.status, "COMPLETED"),
+              isNotNull(generations.codeBlobKey)
+            ),
+          });
 
-  return workspace ?? null;
+    // Never give an expired writer's generation ID to its replacement.
+    const interrupted =
+      workspace.activeGenerationId !== null || latest.status === "GENERATING";
+    const recover =
+      interrupted || workspace.lastError !== null || latest.status === "ERROR";
+    if (interrupted) {
+      await tx
+        .update(generations)
+        .set({ status: "ERROR" })
+        .where(
+          and(
+            eq(generations.exerciseId, exerciseId),
+            eq(generations.status, "GENERATING")
+          )
+        );
+    }
+    const [generation] =
+      latest.status === "PENDING"
+        ? await tx
+            .update(generations)
+            .set({ status: "GENERATING" })
+            .where(eq(generations.id, latest.id))
+            .returning({ id: generations.id })
+        : await tx
+            .insert(generations)
+            .values({ exerciseId, prompt, status: "GENERATING", userId })
+            .returning({ id: generations.id });
+    await tx
+      .update(workspaces)
+      .set({
+        activeGenerationId: generation.id,
+        lastActiveAt: now,
+        lockExpiresAt: new Date(now.getTime() + WORKSPACE_LOCK_MS),
+      })
+      .where(eq(workspaces.id, workspace.id));
+
+    return {
+      checkpointBlobKey: checkpoint?.codeBlobKey ?? null,
+      exerciseId,
+      generationId: generation.id,
+      harnessResumeState: recover ? null : workspace.harnessResumeState,
+      harnessSessionId: workspace.harnessSessionId,
+      recover,
+      sandboxName: workspace.sandboxName,
+    };
+  });
 }
 
-interface ReleaseWorkspaceUpdates {
-  harnessResumeState?: Record<string, unknown>;
-  lastError?: string | null;
-}
+export type WorkspaceClaim = Awaited<ReturnType<typeof claimExerciseWorkspace>>;
 
-export async function releaseExerciseWorkspace(
-  exerciseId: number,
-  generationId: number,
-  updates: ReleaseWorkspaceUpdates = {}
-) {
-  const now = new Date();
-  const [workspace] = await db
-    .update(exerciseWorkspaces)
-    .set({
-      ...updates,
-      activeGenerationId: null,
-      lastActiveAt: now,
-      lockExpiresAt: null,
-      updatedAt: now,
-    })
-    .where(
-      and(
-        eq(exerciseWorkspaces.exerciseId, exerciseId),
-        eq(
-          exerciseWorkspaces.harnessSessionId,
-          getWorkspaceIdentity(exerciseId).harnessSessionId
-        ),
-        eq(exerciseWorkspaces.activeGenerationId, generationId)
-      )
-    )
-    .returning();
-
-  return workspace ?? null;
+function ownsWorkspace(exerciseId: number, generationId: number) {
+  const identity = getWorkspaceIdentity(exerciseId);
+  return and(
+    eq(workspaces.exerciseId, exerciseId),
+    gt(workspaces.lockExpiresAt, new Date()),
+    eq(workspaces.harnessSessionId, identity.harnessSessionId),
+    or(
+      isNull(workspaces.sandboxName),
+      eq(workspaces.sandboxName, identity.sandboxName)
+    ),
+    eq(workspaces.activeGenerationId, generationId)
+  );
 }
 
 export async function refreshExerciseWorkspaceLock(
@@ -107,54 +133,77 @@ export async function refreshExerciseWorkspaceLock(
 ) {
   const now = new Date();
   const [workspace] = await db
-    .update(exerciseWorkspaces)
+    .update(workspaces)
     .set({
       lastActiveAt: now,
       lockExpiresAt: new Date(now.getTime() + WORKSPACE_LOCK_MS),
-      updatedAt: now,
     })
-    .where(
-      and(
-        eq(exerciseWorkspaces.exerciseId, exerciseId),
-        eq(
-          exerciseWorkspaces.harnessSessionId,
-          getWorkspaceIdentity(exerciseId).harnessSessionId
-        ),
-        eq(exerciseWorkspaces.activeGenerationId, generationId)
-      )
-    )
-    .returning();
-
+    .where(ownsWorkspace(exerciseId, generationId))
+    .returning({ id: workspaces.id });
   return workspace ?? null;
 }
 
-export async function updateExerciseWorkspace(
-  exerciseId: number,
-  updates: Partial<
-    Pick<
-      ExerciseWorkspace,
-      "baseCommitSha" | "lastActiveAt" | "lastError" | "sandboxName"
-    >
-  >
-) {
-  const identity = getWorkspaceIdentity(exerciseId);
-  if (
-    updates.sandboxName !== undefined &&
-    updates.sandboxName !== null &&
-    updates.sandboxName !== identity.sandboxName
-  ) {
-    throw new Error("Cannot persist a sandbox from a different namespace");
-  }
-  const [workspace] = await db
-    .update(exerciseWorkspaces)
-    .set({ ...updates, updatedAt: new Date() })
-    .where(
-      and(
-        eq(exerciseWorkspaces.exerciseId, exerciseId),
-        eq(exerciseWorkspaces.harnessSessionId, identity.harnessSessionId)
-      )
-    )
-    .returning();
+export type GenerationResult =
+  | { status: "ERROR"; lastError: string }
+  | {
+      status: "COMPLETED";
+      codeBlobKey: string;
+      summary: string;
+      harnessResumeState: Record<string, unknown>;
+    };
 
-  return workspace ?? null;
+// Publish the checkpoint and its matching session together, only for the owner.
+export function releaseExerciseWorkspace(
+  exerciseId: number,
+  generationId: number,
+  result: GenerationResult
+) {
+  return db.transaction(async (tx) => {
+    const [released] = await tx
+      .update(workspaces)
+      .set({
+        activeGenerationId: null,
+        lastActiveAt: new Date(),
+        lockExpiresAt: null,
+        ...(result.status === "ERROR"
+          ? {
+              harnessResumeState: null,
+              lastError: result.lastError,
+            }
+          : {
+              baseCommitSha: config.VERCEL_GIT_COMMIT_SHA ?? null,
+              harnessResumeState: result.harnessResumeState,
+              lastError: null,
+              sandboxName: getWorkspaceIdentity(exerciseId).sandboxName,
+            }),
+      })
+      .where(ownsWorkspace(exerciseId, generationId))
+      .returning({ id: workspaces.id });
+    if (!released) {
+      return null;
+    }
+    const [saved] = await tx
+      .update(generations)
+      .set(
+        result.status === "ERROR"
+          ? { status: "ERROR" }
+          : {
+              codeBlobKey: result.codeBlobKey,
+              status: "COMPLETED",
+              summary: result.summary,
+            }
+      )
+      .where(
+        and(
+          eq(generations.id, generationId),
+          eq(generations.exerciseId, exerciseId),
+          eq(generations.status, "GENERATING")
+        )
+      )
+      .returning({ id: generations.id });
+    if (!saved) {
+      throw exerciseErrors.GENERATION_FAILED();
+    }
+    return released;
+  });
 }

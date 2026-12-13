@@ -2,15 +2,26 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, before, mock, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
-import { Sandbox, Snapshot } from "@vercel/sandbox";
+import { APIError, Sandbox, Snapshot } from "@vercel/sandbox";
 import { drizzle } from "drizzle-orm/pglite";
 import * as schema from "@/lib/db/schema";
+import { exerciseErrors } from "@/lib/errors/catalog";
 import { createZipBuffer } from "@/lib/zip";
 import { mockServerConfig } from "@/tests/support/mock-server-config";
 
 const INVALID_NAMESPACE = /SANDBOX_NAMESPACE/;
 const WRONG_WORKSPACE = /legacy or different/;
-const FOREIGN_SANDBOX = /different namespace/;
+const WRONG_REMOTE = /different workspace identity/;
+const failed = {
+  lastError: "exercise.GENERATION_FAILED",
+  status: "ERROR",
+} as const;
+const completed = {
+  codeBlobKey: "generations/test.zip",
+  harnessResumeState: { session: "saved" },
+  status: "COMPLETED",
+  summary: "Saved version",
+} as const;
 const postgres = new PGlite();
 const database = drizzle(postgres, { schema });
 const calls: {
@@ -20,6 +31,7 @@ const calls: {
   tags?: Record<string, string>;
 }[] = [];
 const commands: { cmd: string; args: string[] }[] = [];
+const writes: { name: string; paths: string[] }[] = [];
 let identity: typeof import("@/lib/sandbox/identity");
 let repository: typeof import("@/lib/ai/agents/common/workspace-repository");
 let sandboxes: typeof import("@/lib/ai/agents/common/exercise-workspace");
@@ -27,14 +39,22 @@ let configModule: Awaited<ReturnType<typeof mockServerConfig>>;
 
 function fakeSandbox(name: string) {
   return {
+    delete: () => {
+      calls.push({ method: "delete", name });
+      return Promise.resolve();
+    },
     domain: () => "https://preview.example.invalid",
     extendTimeout: () => Promise.resolve(),
     name,
+    tags: calls.findLast((call) => call.name === name && call.tags)?.tags,
     runCommand: (command: { cmd: string; args: string[] }) => {
       commands.push(command);
       return Promise.resolve({ exitCode: 0 });
     },
-    writeFiles: () => Promise.resolve(),
+    writeFiles: (files: { path: string }[]) => {
+      writes.push({ name, paths: files.map(({ path }) => path) });
+      return Promise.resolve();
+    },
   };
 }
 
@@ -63,11 +83,16 @@ before(async () => {
   await postgres.exec(`
     INSERT INTO users (id, email, name) VALUES ('author', 'author@example.invalid', 'Author');
     INSERT INTO exercises (id, slug, display_name, creator_id) VALUES (1, 'test', 'Test', 'author');
-    INSERT INTO exercise_chat_generation (id, exercise_id, user_id, prompt, status, code_blob_key, sandbox_id)
-      VALUES (1, 1, 'author', 'Test', 'COMPLETED', 'generations/test.zip', 'production-exercise-preview-1-1234abcd');
+    INSERT INTO exercise_chat_generation (exercise_id, user_id, prompt, status, code_blob_key, sandbox_id)
+      VALUES (1, 'author', 'Test', 'COMPLETED', 'generations/test.zip', 'production-exercise-preview-1-1234abcd');
   `);
   const { db } = await import("@/lib/db");
   Object.assign(db.query, database.query);
+  mock.method(
+    db,
+    "transaction",
+    database.transaction.bind(database) as unknown as typeof db.transaction
+  );
   mock.method(
     db,
     "insert",
@@ -204,49 +229,88 @@ test("same IDs get distinct identities; preview matching is exact", (t) => {
 });
 
 test("workspace uses namespace tags and preserves sessions within that namespace", async () => {
-  const first = await repository.getOrCreateExerciseWorkspace(1);
+  const first = await repository.claimExerciseWorkspace(1, "author", "Edit");
   assert.equal(first.harnessSessionId, "local-test-exercise-1");
-  const exercise = await database.query.exercises.findFirst();
-  assert.ok(exercise);
-  await sandboxes.getExerciseWorkspaceSandbox({
-    checkpointBlobKey: null,
-    exercise,
-  });
+  await sandboxes.getExerciseWorkspaceSandbox(first, "test");
   assert.equal(calls.at(-1)?.name, "local-test-exercise-workspace-1");
   assert.equal(calls.at(-1)?.tags?.namespace, "local-test");
-  assert.equal(
-    (await repository.getOrCreateExerciseWorkspace(1)).harnessSessionId,
-    first.harnessSessionId
+  assert.ok(
+    await repository.refreshExerciseWorkspaceLock(1, first.generationId)
   );
-  assert.ok(await repository.claimExerciseWorkspace(1, 1));
-  assert.equal(await repository.claimExerciseWorkspace(1, 1), null);
-  assert.ok(await repository.refreshExerciseWorkspaceLock(1, 1));
-  assert.ok(await repository.releaseExerciseWorkspace(1, 1));
+  assert.ok(
+    await repository.releaseExerciseWorkspace(1, first.generationId, completed)
+  );
+  const next = await repository.claimExerciseWorkspace(
+    1,
+    "author",
+    "Edit again"
+  );
+  assert.equal(next.harnessSessionId, first.harnessSessionId);
+  assert.deepEqual(next.harnessResumeState, completed.harnessResumeState);
+  assert.equal(next.recover, false);
   await assert.rejects(
-    repository.updateExerciseWorkspace(1, {
-      sandboxName: "production-exercise-workspace-1",
-    }),
-    FOREIGN_SANDBOX
+    sandboxes.getExerciseWorkspaceSandbox(
+      {
+        ...next,
+        sandboxName: "production-exercise-workspace-1",
+      },
+      "test"
+    ),
+    WRONG_WORKSPACE
+  );
+  assert.ok(
+    await repository.releaseExerciseWorkspace(1, next.generationId, completed)
   );
 });
 
 test("cloned workspace is rejected before SDK access or stale resume reuse", async (t) => {
   const count = calls.length;
+  const beforeClaim = await database.query.exerciseChatGeneration.findMany();
   t.mock.property(configModule, "config", {
     ...configModule.config,
     SANDBOX_NAMESPACE: "preview-pr-31",
   });
-  const exercise = await database.query.exercises.findFirst();
-  assert.ok(exercise);
   await assert.rejects(
-    sandboxes.getExerciseWorkspaceSandbox({
-      checkpointBlobKey: null,
-      exercise,
-    }),
+    repository.claimExerciseWorkspace(1, "author", "Foreign"),
     WRONG_WORKSPACE
   );
   assert.equal(calls.length, count);
-  assert.equal(await repository.releaseExerciseWorkspace(1, 1, {}), null);
+  assert.deepEqual(
+    await database.query.exerciseChatGeneration.findMany(),
+    beforeClaim
+  );
+  assert.equal(await repository.releaseExerciseWorkspace(1, 1, failed), null);
+});
+
+test("retry starts a fresh sandbox from the last checkpoint without failed session state", async () => {
+  const edit = await repository.claimExerciseWorkspace(
+    1,
+    "author",
+    "Cancelled edit"
+  );
+  await sandboxes.getExerciseWorkspaceSandbox(edit, "test");
+  await repository.releaseExerciseWorkspace(1, edit.generationId, {
+    lastError: "exercise.GENERATION_CANCELLED",
+    status: "ERROR",
+  });
+  const retry = await repository.claimExerciseWorkspace(1, "author", "Retry");
+  assert.equal(retry.harnessResumeState, null);
+  assert.equal(retry.checkpointBlobKey, completed.codeBlobKey);
+  const start = calls.length;
+  const { mode, sandbox } = await sandboxes.getExerciseWorkspaceSandbox(
+    retry,
+    "test"
+  );
+  assert.equal(mode, "recovered");
+  assert.deepEqual(
+    calls.slice(start).map(({ method }) => method),
+    ["get", "delete", "create"]
+  );
+  assert.equal(writes.at(-1)?.name, sandbox.name);
+  assert.equal(writes.at(-1)?.paths.length, 4);
+  assert.ok(
+    await repository.releaseExerciseWorkspace(1, retry.generationId, completed)
+  );
 });
 
 test("foreign previews are recreated, current previews are reusable", async () => {
@@ -335,7 +399,7 @@ test("missing namespace fails before workspace database writes and preview SDK c
   });
   const count = calls.length;
   await assert.rejects(
-    repository.getOrCreateExerciseWorkspace(2),
+    repository.claimExerciseWorkspace(2, "author", "Missing namespace"),
     INVALID_NAMESPACE
   );
   const exercise = await database.query.exercises.findFirst();
@@ -363,39 +427,123 @@ test("only one competing generation can claim and release a workspace", async ()
       slug: "competing-generations",
     })
     .returning();
-  const [first, second] = await database
+  const [pending] = await database
     .insert(schema.exerciseChatGeneration)
-    .values([
-      {
-        exerciseId: exercise.id,
-        id: 2,
-        prompt: "First",
-        status: "PENDING",
-        userId: "author",
-      },
-      {
-        exerciseId: exercise.id,
-        id: 3,
-        prompt: "Second",
-        status: "PENDING",
-        userId: "author",
-      },
-    ])
+    .values({
+      exerciseId: exercise.id,
+      prompt: "First",
+      status: "PENDING",
+      userId: "author",
+    })
     .returning();
-  const claims = await Promise.all([
-    repository.claimExerciseWorkspace(exercise.id, first.id),
-    repository.claimExerciseWorkspace(exercise.id, second.id),
+  const first = await repository.claimExerciseWorkspace(
+    exercise.id,
+    "author",
+    "Start"
+  );
+  assert.equal(first.generationId, pending.id);
+  assert.equal(first.checkpointBlobKey, null);
+  await repository.releaseExerciseWorkspace(
+    exercise.id,
+    first.generationId,
+    completed
+  );
+  const claims = await Promise.allSettled([
+    repository.claimExerciseWorkspace(exercise.id, "author", "First edit"),
+    repository.claimExerciseWorkspace(exercise.id, "author", "Second edit"),
   ]);
-  assert.equal(claims.filter(Boolean).length, 1);
-  const [winner, loser] = claims[0] ? [first, second] : [second, first];
-  assert.equal(
-    await repository.refreshExerciseWorkspaceLock(exercise.id, loser.id),
-    null
+  const winner = claims.find((claim) => claim.status === "fulfilled");
+  const loser = claims.find((claim) => claim.status === "rejected");
+  assert.ok(winner);
+  assert.ok(loser);
+  assert.ok(exerciseErrors.GENERATION_BUSY.is(loser.reason));
+  const history = await database.query.exerciseChatGeneration.findMany({
+    where: (table, { eq }) => eq(table.exerciseId, exercise.id),
+  });
+  assert.equal(history.length, 2);
+  assert.ok(
+    await repository.releaseExerciseWorkspace(
+      exercise.id,
+      winner.value.generationId,
+      completed
+    )
+  );
+});
+
+test("an expired writer cannot publish over its replacement, even on the first attempt", async (t) => {
+  await postgres.exec(`
+    INSERT INTO exercises (id, slug, display_name, creator_id) VALUES (3, 'expired', 'Expired', 'author');
+    INSERT INTO exercise_chat_generation (exercise_id, user_id, prompt, status) VALUES (3, 'author', 'Brief', 'PENDING');
+  `);
+  const stale = await repository.claimExerciseWorkspace(3, "author", "Start");
+  await postgres.exec(
+    "UPDATE exercise_workspaces SET lock_expires_at = now() - interval '1 minute' WHERE exercise_id = 3"
   );
   assert.equal(
-    await repository.releaseExerciseWorkspace(exercise.id, loser.id),
+    await repository.refreshExerciseWorkspaceLock(3, stale.generationId),
     null
   );
-  assert.ok(await repository.releaseExerciseWorkspace(exercise.id, winner.id));
-  assert.ok(await repository.claimExerciseWorkspace(exercise.id, loser.id));
+  const retry = await repository.claimExerciseWorkspace(3, "author", "Retry");
+  assert.notEqual(stale.generationId, retry.generationId);
+  assert.equal(retry.recover, true);
+  assert.equal(retry.checkpointBlobKey, null);
+  t.mock.method(Sandbox, "get", () =>
+    Promise.reject(new APIError(new Response(null, { status: 404 })))
+  );
+  const writeCount = writes.length;
+  const { mode } = await sandboxes.getExerciseWorkspaceSandbox(
+    retry,
+    "expired"
+  );
+  assert.equal(mode, "recovered");
+  assert.equal(writes.length, writeCount);
+  assert.equal(
+    await repository.releaseExerciseWorkspace(3, stale.generationId, completed),
+    null
+  );
+  assert.ok(
+    await repository.releaseExerciseWorkspace(3, retry.generationId, failed)
+  );
+  const history = await database.query.exerciseChatGeneration.findMany({
+    where: (table, { eq }) => eq(table.exerciseId, 3),
+  });
+  assert.ok(
+    history.every((item) => item.status === "ERROR" && !item.codeBlobKey)
+  );
+});
+
+test("recovery refuses to replace a differently tagged sandbox with the expected name", async (t) => {
+  const edit = await repository.claimExerciseWorkspace(1, "author", "Edit");
+  await repository.releaseExerciseWorkspace(1, edit.generationId, failed);
+  const retry = await repository.claimExerciseWorkspace(1, "author", "Retry");
+  const remote = fakeSandbox(identity.getWorkspaceIdentity(1).sandboxName);
+  remote.tags = { ...remote.tags, purpose: "exercise-preview" };
+  t.mock.method(Sandbox, "get", () =>
+    Promise.resolve(remote as unknown as Sandbox)
+  );
+  const count = calls.length;
+  await assert.rejects(
+    sandboxes.getExerciseWorkspaceSandbox(retry, "test"),
+    WRONG_REMOTE
+  );
+  assert.equal(calls.length, count);
+  await repository.releaseExerciseWorkspace(1, retry.generationId, failed);
+});
+
+test("a failed checkpoint write rolls back the session and lock release", async () => {
+  const edit = await repository.claimExerciseWorkspace(1, "author", "Edit");
+  await assert.rejects(
+    repository.releaseExerciseWorkspace(1, edit.generationId, {
+      ...completed,
+      codeBlobKey: "x".repeat(501),
+    })
+  );
+  const workspace = await database.query.exerciseWorkspaces.findFirst({
+    where: (table, { eq }) => eq(table.exerciseId, 1),
+  });
+  assert.equal(workspace?.activeGenerationId, edit.generationId);
+  assert.deepEqual(workspace?.harnessResumeState, edit.harnessResumeState);
+  assert.ok(
+    await repository.releaseExerciseWorkspace(1, edit.generationId, failed)
+  );
 });

@@ -161,6 +161,11 @@ before(async () => {
 
   const { db } = await import("@/lib/db");
   Object.assign(db.query, database.query);
+  mock.method(
+    db,
+    "transaction",
+    database.transaction.bind(database) as unknown as typeof db.transaction
+  );
   mock.method(db, "select", database.select.bind(database));
   mock.method(
     db,
@@ -740,19 +745,21 @@ test("generation requests enforce authentication, validation, and exercise owner
   assert.match(await noGeneration.text(), /exercise\.GENERATION_MISSING/u);
 
   const {
-    createExerciseGeneration,
+    createInitialGeneration,
     getExerciseGenerations,
-    updateExerciseGeneration,
+    saveGenerationPreview,
   } = await import("@/lib/exercises/generations");
-  const generation = await createExerciseGeneration({
-    exerciseId: exercise.id,
-    prompt: "Private prompt",
-  });
+  const generation = await createInitialGeneration(
+    exercise.id,
+    "Private prompt"
+  );
   assert.ok(generation);
+  const previewName = `auth-integration-exercise-preview-${generation.id}-12345678`;
+  assert.equal(await saveGenerationPreview(generation.id, previewName), null);
   setRequestCookie(memberCookie);
   assert.deepEqual(await getExerciseGenerations(exercise.id), []);
   assert.equal(
-    await updateExerciseGeneration(generation.id, { status: "COMPLETED" }),
+    await createInitialGeneration(exercise.id, "Foreign prompt"),
     null
   );
   setRequestCookie(ownerCookie);
@@ -944,6 +951,7 @@ test("presets can be read and deleted only by their creator", async () => {
 
 test("a preview cannot be opened by a stranger or use another exercise's saved version", async () => {
   const { initializeExercisePreview } = await import("@/app/actions/sandbox");
+  const { saveGenerationPreview } = await import("@/lib/exercises/generations");
   const [first, second] = await database
     .insert(schema.exercises)
     .values([
@@ -969,7 +977,9 @@ test("a preview cannot be opened by a stranger or use another exercise's saved v
       userId: ownerId,
     })
     .returning();
+  const previewName = `auth-integration-exercise-preview-${generation.id}-12345678`;
   setRequestCookie(memberCookie);
+  assert.equal(await saveGenerationPreview(generation.id, previewName), null);
   const foreign = await initializeExercisePreview(second.id, generation.id);
   assert.equal(foreign.ok, false);
   assert.equal(foreign.error.code, "auth.FORBIDDEN");
@@ -980,6 +990,16 @@ test("a preview cannot be opened by a stranger or use another exercise's saved v
   );
   assert.equal(wrongCheckpoint.ok, false);
   assert.equal(wrongCheckpoint.error.code, "exercise.CHECKPOINT_NOT_FOUND");
+  assert.equal(
+    await saveGenerationPreview(generation.id, `foreign-${previewName}`),
+    null
+  );
+  const saved = await saveGenerationPreview(generation.id, previewName);
+  assert.deepEqual(saved, {
+    ...generation,
+    sandboxId: previewName,
+    updatedAt: saved?.updatedAt,
+  });
 });
 
 test("functional review emits a correlated failure after the HTTP response", async (t) => {

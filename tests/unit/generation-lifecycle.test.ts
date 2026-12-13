@@ -32,14 +32,21 @@ function fixture(
   options: {
     checkpointError?: boolean;
     detachError?: boolean;
-    updateError?: boolean;
+    destroyError?: boolean;
     releaseError?: boolean;
+    refreshLock?: () => Promise<{ id: number } | null>;
+    requestSignal?: AbortSignal;
   } = {}
 ) {
   t.mock.timers.enable({ apis: ["setInterval"] });
   const calls: { method: string; args: unknown[] }[] = [];
   const lifecycle = createGenerationLifecycle(
-    { exerciseId: 1, generationId: 2, slug: "test" },
+    {
+      exerciseId: 1,
+      generationId: 2,
+      requestSignal: options.requestSignal,
+      slug: "test",
+    },
     {
       createCheckpoint: (...args) => {
         calls.push({ args, method: "checkpoint" });
@@ -50,20 +57,14 @@ function fixture(
       },
       refreshLock: (...args) => {
         calls.push({ args, method: "heartbeat" });
-        return Promise.resolve();
+        return options.refreshLock?.() ?? Promise.resolve({ id: 1 });
       },
       releaseWorkspace: (...args) => {
         calls.push({ args, method: "release" });
         return Promise.resolve(
-          options.releaseError && args[2]?.lastError === null ? null : { id: 1 }
-        );
-      },
-      updateGeneration: (...args) => {
-        calls.push({ args, method: "update" });
-        return Promise.resolve(
-          options.updateError && args[1].status === "COMPLETED"
+          options.releaseError && args[2].status === "COMPLETED"
             ? null
-            : { id: 2 }
+            : { id: 1 }
         );
       },
     }
@@ -71,6 +72,9 @@ function fixture(
   const session = {
     destroy: () => {
       calls.push({ args: [], method: "destroy" });
+      if (options.destroyError) {
+        return Promise.reject(new Error("Destroy failed"));
+      }
       return Promise.resolve();
     },
     detach: () => {
@@ -92,64 +96,118 @@ test("completion checkpoints, detaches, saves final summary, releases lock, then
   calls.length = 0;
   await lifecycle.onEnd(sandbox, completed);
   assert.deepEqual(calls, [
-    { args: [sandbox, "test"], method: "checkpoint" },
+    { args: [sandbox, "test", lifecycle.signal], method: "checkpoint" },
     { args: [], method: "detach" },
-    {
-      args: [
-        2,
-        {
-          codeBlobKey: "generations/test.zip",
-          status: "COMPLETED",
-          summary: "Final summary",
-        },
-      ],
-      method: "update",
-    },
-    {
-      args: [1, 2, { harnessResumeState: resumeState, lastError: null }],
-      method: "release",
-    },
-  ]);
-  t.mock.timers.tick(120_000);
-  assert.equal(calls.length, 4);
-});
-
-test("aborted and incomplete turns save recovery state without creating a checkpoint", async (t) => {
-  const { calls, lifecycle, session } = fixture(t);
-  lifecycle.attachSession(session);
-  await assert.rejects(
-    lifecycle.onEnd(sandbox, { ...completed, isAborted: true }),
-    { code: "exercise.GENERATION_CANCELLED" }
-  );
-  assert.deepEqual(calls, [
-    { args: [], method: "detach" },
-    { args: [2, { status: "ERROR" }], method: "update" },
     {
       args: [
         1,
         2,
         {
+          codeBlobKey: "generations/test.zip",
           harnessResumeState: resumeState,
-          lastError: "exercise.GENERATION_CANCELLED",
+          status: "COMPLETED",
+          summary: "Final summary",
         },
       ],
       method: "release",
     },
   ]);
-  calls.length = 0;
+  t.mock.timers.tick(120_000);
+  assert.equal(calls.length, 3);
+});
+
+test("losing the lease aborts work and prevents a late completion from saving or releasing", async (t) => {
+  const { calls, lifecycle, session } = fixture(t, {
+    refreshLock: () => Promise.resolve(null),
+  });
+  lifecycle.attachSession(session);
+  t.mock.timers.tick(60_000);
+  await Promise.resolve();
+  assert.equal(lifecycle.signal.aborted, true);
+  await assert.rejects(lifecycle.onEnd(sandbox, completed), {
+    code: "exercise.GENERATION_FAILED",
+  });
+  t.mock.timers.tick(120_000);
+  assert.deepEqual(
+    calls.map(({ method }) => method),
+    ["heartbeat", "destroy"]
+  );
+});
+
+test("a temporary refresh failure keeps the agent running and retries the heartbeat", async (t) => {
+  const refreshLock = t.mock.fn(() => Promise.resolve({ id: 1 }));
+  refreshLock.mock.mockImplementationOnce(() =>
+    Promise.reject(new Error("Transient database failure"))
+  );
+  const { lifecycle, session } = fixture(t, { refreshLock });
+  lifecycle.attachSession(session);
+  t.mock.timers.tick(60_000);
+  await Promise.resolve();
+  t.mock.timers.tick(60_000);
+  await Promise.resolve();
+  assert.equal(refreshLock.mock.callCount(), 2);
+  assert.equal(lifecycle.signal.aborted, false);
+  await lifecycle.onEnd(sandbox, completed);
+});
+
+test("a heartbeat returning after successful release cannot abort the finished session", async (t) => {
+  const refresh = Promise.withResolvers<null>();
+  const { lifecycle, session } = fixture(t, {
+    refreshLock: () => refresh.promise,
+  });
+  lifecycle.attachSession(session);
+  t.mock.timers.tick(60_000);
+  await lifecycle.onEnd(sandbox, completed);
+  refresh.resolve(null);
+  await Promise.resolve();
+  assert.equal(lifecycle.signal.aborted, false);
+});
+
+test("aborted turns discard the session without creating a checkpoint", async (t) => {
+  const request = new AbortController();
+  const { calls, lifecycle, session } = fixture(t, {
+    requestSignal: request.signal,
+  });
+  lifecycle.attachSession(session);
+  request.abort();
+  assert.equal(lifecycle.signal.aborted, true);
+  await assert.rejects(lifecycle.onEnd(sandbox, completed), {
+    code: "exercise.GENERATION_CANCELLED",
+  });
+  assert.deepEqual(calls, [
+    { args: [], method: "destroy" },
+    {
+      args: [
+        1,
+        2,
+        {
+          lastError: "exercise.GENERATION_CANCELLED",
+          status: "ERROR",
+        },
+      ],
+      method: "release",
+    },
+  ]);
+  t.mock.timers.tick(60_000);
+  assert.equal(calls.length, 2);
+});
+
+test("incomplete streams release the lease even if session cleanup fails", async (t) => {
+  const { calls, lifecycle, session } = fixture(t, { destroyError: true });
+  lifecycle.attachSession(session);
   await assert.rejects(
     lifecycle.onEnd(sandbox, { ...completed, outcome: { status: "failed" } }),
     { code: "exercise.GENERATION_FAILED" }
   );
   assert.deepEqual(
     calls.map((call) => call.method),
-    ["update", "release"]
+    ["destroy", "release"]
   );
   t.mock.timers.tick(60_000);
   assert.equal(calls.length, 2);
 });
 
-test("checkpoint failures park the session and report failure instead of publishing", async (t) => {
+test("checkpoint failures discard the session instead of publishing", async (t) => {
   const { calls, lifecycle, session } = fixture(t, { checkpointError: true });
   lifecycle.attachSession(session);
   await assert.rejects(lifecycle.onEnd(sandbox, completed), {
@@ -157,14 +215,14 @@ test("checkpoint failures park the session and report failure instead of publish
   });
   assert.deepEqual(
     calls.map((call) => call.method),
-    ["checkpoint", "detach", "update", "release"]
+    ["checkpoint", "destroy", "release"]
   );
   assert.deepEqual(calls.at(-1)?.args, [
     1,
     2,
     {
-      harnessResumeState: resumeState,
       lastError: "exercise.GENERATION_FAILED",
+      status: "ERROR",
     },
   ]);
 });
@@ -172,32 +230,17 @@ test("checkpoint failures park the session and report failure instead of publish
 test("failed detach still marks the generation failed and releases its lock", async (t) => {
   const { calls, lifecycle, session } = fixture(t, { detachError: true });
   lifecycle.attachSession(session);
-  await lifecycle.fail();
-  assert.deepEqual(
-    calls.map((call) => call.method),
-    ["detach", "update", "release"]
-  );
-  assert.deepEqual(calls.at(-1)?.args, [
-    1,
-    2,
-    { lastError: "exercise.GENERATION_FAILED" },
-  ]);
-});
-
-test("persistence failures retain existing error and release behavior after detaching", async (t) => {
-  const { calls, lifecycle, session } = fixture(t, { updateError: true });
-  lifecycle.attachSession(session);
   await assert.rejects(lifecycle.onEnd(sandbox, completed), {
-    code: "exercise.GENERATION_FAILED",
+    message: "Detach failed",
   });
   assert.deepEqual(
     calls.map((call) => call.method),
-    ["checkpoint", "detach", "update", "update", "release"]
+    ["checkpoint", "detach", "release"]
   );
   assert.deepEqual(calls.at(-1)?.args, [
     1,
     2,
-    { lastError: "exercise.GENERATION_FAILED" },
+    { lastError: "exercise.GENERATION_FAILED", status: "ERROR" },
   ]);
 });
 
@@ -209,25 +252,28 @@ test("failed completion release follows the existing failure path", async (t) =>
   });
   assert.deepEqual(
     calls.map((call) => call.method),
-    ["checkpoint", "detach", "update", "release", "update", "release"]
+    ["checkpoint", "detach", "release", "release"]
   );
   t.mock.timers.tick(60_000);
-  assert.equal(calls.length, 6);
+  assert.equal(calls.length, 4);
 });
 
 test("setup failures destroy only active sessions before recording the error", async (t) => {
   const { calls, lifecycle, session } = fixture(t);
   lifecycle.attachSession(session);
-  await lifecycle.failSetup(false);
+  await lifecycle.fail();
   assert.deepEqual(calls, [
     { args: [], method: "destroy" },
-    { args: [2, { status: "ERROR" }], method: "update" },
     {
-      args: [1, 2, { lastError: "exercise.GENERATION_FAILED" }],
+      args: [
+        1,
+        2,
+        { lastError: "exercise.GENERATION_FAILED", status: "ERROR" },
+      ],
       method: "release",
     },
   ]);
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 2);
 });
 
 test("missing sessions cannot complete a generation", async (t) => {
@@ -237,7 +283,7 @@ test("missing sessions cannot complete a generation", async (t) => {
   });
   assert.deepEqual(
     calls.map((call) => call.method),
-    ["checkpoint", "update", "release"]
+    ["checkpoint", "release"]
   );
 });
 
@@ -249,13 +295,9 @@ test("concurrent lifecycle instances do not share active sessions", async (t) =>
     { exerciseId: 3, generationId: 4, slug: "other" },
     {
       createCheckpoint: () => Promise.resolve("other.zip"),
-      refreshLock: () => Promise.resolve(),
+      refreshLock: () => Promise.resolve({ id: 2 }),
       releaseWorkspace: () => {
         otherCalls.push("release");
-        return Promise.resolve({});
-      },
-      updateGeneration: () => {
-        otherCalls.push("update");
         return Promise.resolve({});
       },
     }
@@ -271,7 +313,7 @@ test("concurrent lifecycle instances do not share active sessions", async (t) =>
     },
   });
   await other.fail();
-  assert.deepEqual(otherCalls, ["detach", "update", "release"]);
+  assert.deepEqual(otherCalls, ["destroy", "release"]);
   assert.equal(calls.length, 0);
   await lifecycle.onEnd(sandbox, completed);
   assert.equal(calls[1].method, "detach");

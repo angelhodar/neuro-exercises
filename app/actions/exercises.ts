@@ -16,7 +16,7 @@ import type { Exercise } from "@/lib/db/schema";
 import { exercises } from "@/lib/db/schema";
 import { exerciseErrors } from "@/lib/errors/catalog";
 import { getExerciseById } from "@/lib/exercises/catalog";
-import { createExerciseGeneration } from "@/lib/exercises/generations";
+import { createInitialGeneration } from "@/lib/exercises/generations";
 import {
   createRequirementDraftFromIdea,
   findRequirementDraft,
@@ -106,10 +106,7 @@ export const createExercise = withEvlogServerAction(
 
     // The first Harness turn starts from the specification approved by the user.
     if (created) {
-      await createExerciseGeneration({
-        exerciseId: created.id,
-        prompt,
-      });
+      await createInitialGeneration(created.id, prompt);
       if (parsed.draftId) {
         await linkRequirementDraftToExercise(
           parsed.draftId,

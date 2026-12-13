@@ -1,21 +1,15 @@
 import "server-only";
 
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { assertCanEditExercise } from "@/lib/auth/can-edit-exercise";
 import { requireAuth } from "@/lib/auth/require-auth";
 import { db } from "@/lib/db";
 import type { ExerciseChatGeneration } from "@/lib/db/schema";
 import { exerciseChatGeneration } from "@/lib/db/schema";
 import { getExerciseById } from "@/lib/exercises/catalog";
+import { canReusePreviewSandbox } from "@/lib/sandbox/identity";
 
-export interface ExerciseGenerationUpdates {
-  status?: ExerciseChatGeneration["status"];
-  summary?: string;
-  codeBlobKey?: string;
-  sandboxId?: string | null;
-}
-
-async function authorizeExercise(exerciseId: number) {
+export async function authorizeExercise(exerciseId: number) {
   const [user, exercise] = await Promise.all([
     requireAuth(),
     getExerciseById(exerciseId),
@@ -44,22 +38,16 @@ export async function getExerciseGenerations(
   }
 }
 
-export async function createExerciseGeneration(data: {
-  exerciseId: number;
-  prompt: string;
-  status?: ExerciseChatGeneration["status"];
-}): Promise<ExerciseChatGeneration | null> {
+export async function createInitialGeneration(
+  exerciseId: number,
+  prompt: string
+): Promise<ExerciseChatGeneration | null> {
   try {
-    const user = await authorizeExercise(data.exerciseId);
+    const user = await authorizeExercise(exerciseId);
 
     const [generation] = await db
       .insert(exerciseChatGeneration)
-      .values({
-        exerciseId: data.exerciseId,
-        prompt: data.prompt,
-        status: data.status || "PENDING",
-        userId: user.id,
-      })
+      .values({ exerciseId, prompt, status: "PENDING", userId: user.id })
       .returning();
 
     return generation;
@@ -68,29 +56,29 @@ export async function createExerciseGeneration(data: {
   }
 }
 
-export async function updateExerciseGeneration(
+export async function saveGenerationPreview(
   id: number,
-  updates: ExerciseGenerationUpdates
+  sandboxId: string
 ): Promise<ExerciseChatGeneration | null> {
   try {
-    const existing = await db.query.exerciseChatGeneration.findFirst({
-      where: eq(exerciseChatGeneration.id, id),
-    });
-    if (!existing) {
+    const existing = await getGenerationById(id);
+    if (!existing || !canReusePreviewSandbox(sandboxId, id)) {
       return null;
     }
-    await authorizeExercise(existing.exerciseId);
-
     const [generation] = await db
       .update(exerciseChatGeneration)
-      .set({
-        ...updates,
-        updatedAt: new Date(),
-      })
-      .where(eq(exerciseChatGeneration.id, id))
+      .set({ sandboxId })
+      .where(
+        and(
+          eq(exerciseChatGeneration.id, id),
+          eq(exerciseChatGeneration.exerciseId, existing.exerciseId),
+          eq(exerciseChatGeneration.status, "COMPLETED"),
+          isNotNull(exerciseChatGeneration.codeBlobKey)
+        )
+      )
       .returning();
 
-    return generation;
+    return generation ?? null;
   } catch {
     return null;
   }
@@ -102,12 +90,12 @@ export async function getLastCompletedGeneration(
   try {
     await authorizeExercise(exerciseId);
     const generation = await db.query.exerciseChatGeneration.findFirst({
-      orderBy: (generationTable, { desc }) => desc(generationTable.createdAt),
-      where: (generationTable, { eq: equals, and }) =>
-        and(
-          equals(generationTable.status, "COMPLETED"),
-          equals(generationTable.exerciseId, exerciseId)
-        ),
+      orderBy: (table, { desc }) => [desc(table.createdAt), desc(table.id)],
+      where: and(
+        eq(exerciseChatGeneration.status, "COMPLETED"),
+        eq(exerciseChatGeneration.exerciseId, exerciseId),
+        isNotNull(exerciseChatGeneration.codeBlobKey)
+      ),
     });
 
     return generation || null;

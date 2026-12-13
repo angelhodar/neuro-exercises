@@ -1,21 +1,29 @@
 import type { Sandbox } from "@vercel/sandbox";
+import {
+  exerciseDirectory,
+  validateCheckpointFiles,
+} from "@/lib/ai/agents/common/checkpoint-files";
 import { config } from "@/lib/config";
 import { uploadBlob } from "@/lib/storage/server";
 import { createZipBuffer } from "@/lib/zip";
 
-function exerciseDirectory(slug: string) {
-  return `app/exercises/${slug}`;
-}
-
-async function collectExerciseFiles(sandbox: Sandbox, slug: string) {
+async function collectExerciseFiles(
+  sandbox: Sandbox,
+  slug: string,
+  signal?: AbortSignal
+) {
   const directory = exerciseDirectory(slug);
 
   const symlinks = await sandbox.runCommand({
     args: [directory, "-type", "l", "-print"],
     cmd: "find",
     cwd: config.SANDBOX_PROJECT_DIR,
+    signal,
   });
 
+  if (symlinks.exitCode !== 0) {
+    throw new Error("No se pudo verificar la carpeta del ejercicio");
+  }
   if ((await symlinks.stdout()).trim()) {
     throw new Error("El ejercicio no puede contener enlaces simbólicos");
   }
@@ -24,6 +32,7 @@ async function collectExerciseFiles(sandbox: Sandbox, slug: string) {
     args: [directory, "-type", "f", "-print0"],
     cmd: "find",
     cwd: config.SANDBOX_PROJECT_DIR,
+    signal,
   });
 
   if (result.exitCode !== 0) {
@@ -32,33 +41,16 @@ async function collectExerciseFiles(sandbox: Sandbox, slug: string) {
 
   const paths = (await result.stdout()).split("\0").filter(Boolean);
 
-  const invalidPath = paths.find(
-    (path) =>
-      !path.startsWith(`${directory}/`) ||
-      path.split("/").includes("..") ||
-      path.includes("\\")
-  );
-
-  if (invalidPath) {
-    throw new Error(`Ruta de archivo no permitida: ${invalidPath}`);
-  }
-
-  const requiredPaths = [
-    `${directory}/${slug}.config.tsx`,
-    `${directory}/${slug}.exercise.tsx`,
-    `${directory}/${slug}.results.tsx`,
-    `${directory}/${slug}.schema.ts`,
-  ];
-  const missingPath = requiredPaths.find((path) => !paths.includes(path));
-  if (missingPath) {
-    throw new Error(`Falta el archivo requerido: ${missingPath}`);
-  }
+  validateCheckpointFiles(slug, paths);
 
   return await Promise.all(
     paths.map(async (path) => {
-      const content = await sandbox.readFileToBuffer({
-        path: `${config.SANDBOX_PROJECT_DIR}/${path}`,
-      });
+      const content = await sandbox.readFileToBuffer(
+        {
+          path: `${config.SANDBOX_PROJECT_DIR}/${path}`,
+        },
+        { signal }
+      );
       if (!content) {
         throw new Error(`No se pudo leer ${path}`);
       }
@@ -67,12 +59,17 @@ async function collectExerciseFiles(sandbox: Sandbox, slug: string) {
   );
 }
 
-async function verifyExercise(sandbox: Sandbox, slug: string) {
+async function verifyExercise(
+  sandbox: Sandbox,
+  slug: string,
+  signal?: AbortSignal
+) {
   const directory = exerciseDirectory(slug);
   const typecheck = await sandbox.runCommand({
     args: ["run", "ts-check"],
     cmd: "pnpm",
     cwd: config.SANDBOX_PROJECT_DIR,
+    signal,
   });
 
   if (typecheck.exitCode !== 0) {
@@ -86,6 +83,7 @@ async function verifyExercise(sandbox: Sandbox, slug: string) {
     args: ["run", "check", directory],
     cmd: "pnpm",
     cwd: config.SANDBOX_PROJECT_DIR,
+    signal,
   });
 
   if (lint.exitCode !== 0) {
@@ -96,10 +94,17 @@ async function verifyExercise(sandbox: Sandbox, slug: string) {
   }
 }
 
-export async function createExerciseCheckpoint(sandbox: Sandbox, slug: string) {
-  const files = await collectExerciseFiles(sandbox, slug);
-  await verifyExercise(sandbox, slug);
+export async function createExerciseCheckpoint(
+  sandbox: Sandbox,
+  slug: string,
+  signal?: AbortSignal
+) {
+  const files = await collectExerciseFiles(sandbox, slug, signal);
+  await verifyExercise(sandbox, slug, signal);
+  signal?.throwIfAborted();
   const zip = createZipBuffer(files);
-  const blob = await uploadBlob(`generations/${crypto.randomUUID()}.zip`, zip);
+  const blob = await uploadBlob(`generations/${crypto.randomUUID()}.zip`, zip, {
+    abortSignal: signal,
+  });
   return blob.pathname;
 }

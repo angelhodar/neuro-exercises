@@ -3,6 +3,7 @@ import { getVercelOidcToken } from "@vercel/oidc";
 import { config } from "@/lib/config";
 
 interface UploadBlobOptions {
+  abortSignal?: AbortSignal;
   access?: "public";
   addRandomSuffix?: boolean;
 }
@@ -29,6 +30,7 @@ export async function uploadBlob(
 
   const blob = await put(fileName, data, {
     ...(await getPublicBlobCredentials()),
+    abortSignal: options.abortSignal,
     access,
     addRandomSuffix,
   });

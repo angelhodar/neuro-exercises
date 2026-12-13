@@ -5,27 +5,31 @@ import { publicTest as test } from "@/tests/support/fixtures";
 const RESULTS_URL = /\/exercises\/color-sequence\/results\?/;
 const CELL_NAME = /^Celda \d+$/;
 
-test("replay a two-flash Color Sequence and earn a point", async ({ page }) => {
-  const start = page.getByRole("button", { exact: true, name: "Empezar" });
+test(
+  "replay a two-flash Color Sequence and earn a point",
+  { tag: "@smoke" },
+  async ({ page }) => {
+    const start = page.getByRole("button", { exact: true, name: "Empezar" });
 
-  await test.step("Configure", async () => {
-    await configureOneTrial(page);
-    await expect(start).toBeVisible();
-  });
+    await test.step("Configure", async () => {
+      await configureOneTrial(page);
+      await expect(start).toBeVisible();
+    });
 
-  await test.step("Execute", async () => {
-    await start.click();
-    await replayTwoFlashes(page);
-  });
+    await test.step("Execute", async () => {
+      await start.click();
+      await replayTwoFlashes(page);
+    });
 
-  await test.step("Verify results", async () => {
-    await expect(page).toHaveURL(RESULTS_URL);
-    await expect(
-      page.getByText("Resultados: Secuencia de Colores", { exact: true })
-    ).toBeVisible();
-    await expect(page.getByText("1/1", { exact: true })).toBeVisible();
-  });
-});
+    await test.step("Verify results", async () => {
+      await expect(page).toHaveURL(RESULTS_URL);
+      await expect(
+        page.getByText("Resultados: Secuencia de Colores", { exact: true })
+      ).toBeVisible();
+      await expect(page.getByText("1/1", { exact: true })).toBeVisible();
+    });
+  }
+);
 
 async function configureOneTrial(page: Page) {
   await page.goto("/exercises/color-sequence/config");

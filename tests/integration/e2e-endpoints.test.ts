@@ -1,17 +1,14 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
-import { after, before, mock, test } from "node:test";
-import { PGlite } from "@electric-sql/pglite";
+import { before, test } from "node:test";
 import { verifyPassword } from "better-auth/crypto";
-import { drizzle } from "drizzle-orm/pglite";
 import { e2eIdentities } from "@/lib/e2e/fixtures";
+import { setupDatabase } from "@/tests/support/integration/database";
 import { mockServerConfig } from "@/tests/support/mock-server-config";
 
 const token = "isolated-e2e-endpoint-token-at-least-32-characters";
 const namespace = "preview-endpoint-tests";
-const postgres = new PGlite();
-const database = drizzle(postgres);
+const { postgres } = setupDatabase();
 let DELETE: typeof import("@/app/api/e2e/cleanup/route").DELETE;
 let POST: typeof import("@/app/api/e2e/setup/route").POST;
 let authorizeE2E: typeof import("@/lib/e2e/access").authorizeE2E;
@@ -33,7 +30,6 @@ function authorizeFixture() {
 }
 
 before(async () => {
-  process.env.DATABASE_URL = "postgresql://audit:audit@localhost:5432/audit";
   process.env.E2E_TOKEN = token;
   process.env.SANDBOX_NAMESPACE = namespace;
   process.env.VERCEL_ENV = "preview";
@@ -41,25 +37,6 @@ before(async () => {
   ({ DELETE } = await import("@/app/api/e2e/cleanup/route"));
   ({ POST } = await import("@/app/api/e2e/setup/route"));
   ({ authorizeE2E } = await import("@/lib/e2e/access"));
-  const files = (await readdir("drizzle"))
-    .filter((file) => file.endsWith(".sql") && !file.startsWith("0003_"))
-    .toSorted();
-  for (const file of files) {
-    // oxlint-disable-next-line no-await-in-loop -- Apply migrations in order to isolated PostgreSQL.
-    await postgres.exec(await readFile(`drizzle/${file}`, "utf-8"));
-  }
-  const { db } = await import("@/lib/db");
-  mock.method(
-    db,
-    "execute",
-    database.execute.bind(database) as unknown as typeof db.execute
-  );
-  mock.method(db, "select", database.select.bind(database));
-});
-
-after(async () => {
-  mock.restoreAll();
-  await postgres.close();
 });
 
 test("fixture endpoints are disabled by default and in production, including with a valid token", (t) => {

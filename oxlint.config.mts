@@ -17,10 +17,12 @@ export default defineConfig({
     {
       // Test doubles replace SDK and database methods or supply malformed inputs.
       files: [
-        "tests/integration/auth-security.test.ts",
-        "tests/integration/e2e-endpoints.test.ts",
-        "tests/integration/sandbox-isolation.test.ts",
-        "tests/unit/generation-lifecycle.test.ts",
+        "tests/integration/auth/accounts.test.ts",
+        "tests/integration/sandbox/workspace-recovery.test.ts",
+        "tests/support/integration/auth.ts",
+        "tests/support/integration/server.ts",
+        "tests/support/integration/sandbox.ts",
+        "tests/support/generation-lifecycle.ts",
       ],
       rules: { "typescript/no-unsafe-type-assertion": "off" },
     },

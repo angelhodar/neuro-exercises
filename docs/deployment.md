@@ -51,7 +51,7 @@ The **E2E Tests** workflow runs smoke tests when a non-draft PR is opened, updat
 Before running preview tests:
 
 1. Verify that each PR preview uses its own database branch, containing synthetic data rather than real patient records. Enable Vercel's system environment variables for [preview authentication](environment-variables.md#application-and-database) and leave Preview `SANDBOX_NAMESPACE` unset for automatic project/branch isolation, or supply an explicit unique `preview-` namespace.
-2. Provide a Color Sequence catalog entry for smoke tests and the `general` project. The full suite needs entries for all built-in exercises and the [synthetic image catalog](../tests/README.md#browser-tests). Account setup does not create these entries.
+2. Provide a Color Sequence catalog entry for smoke tests and the `general` project. The full suite needs entries for all built-in exercises. Image tests create their own temporary media records.
 3. Generate `E2E_TOKEN` with `openssl rand -hex 32`. Set the same value in Vercel's **Preview** environment scope and GitHub Actions secrets. Do not configure it in Production.
 4. If Deployment Protection is enabled, provide its automation bypass secret to GitHub Actions as `VERCEL_AUTOMATION_BYPASS_SECRET`.
 5. Enable the Vercel GitHub deployment integration and make **E2E Tests** available on the default branch. Only trusted contributors should have write access to branches that run with test secrets.
@@ -62,7 +62,9 @@ For an explicitly authorized preview, set `E2E_BASE_URL` and `E2E_TOKEN` in the 
 
 ### Synthetic setup and cleanup
 
-`POST /api/e2e/setup` and `DELETE /api/e2e/cleanup` require `Authorization: Bearer <E2E_TOKEN>` and a JSON body containing only `{ "runId": "<UUID>" }`. They are unavailable in production and when not configured. Setup creates exactly two ordinary, unverified synthetic accounts; it cannot provision administrators, choose arbitrary account identities, promote existing users, or reset passwords. This is not public sign-up or account recovery.
+`POST /api/e2e/setup` and `DELETE /api/e2e/cleanup` require `Authorization: Bearer <E2E_TOKEN>` and a JSON body of `{ "runId": "<UUID>" }`. They are unavailable in production and when not configured. Setup creates exactly two ordinary, unverified synthetic accounts; it cannot provision administrators, choose arbitrary account identities, promote existing users, or reset passwords. This is not public sign-up or account recovery.
+
+Setup alone accepts an optional `"withMedia": true` to create three fixed synthetic image records with run-specific tags. The browser supplies the images. Cleanup removes these records only for the matching synthetic owner and run. Neither operation uploads or deletes files.
 
 Only tests that need accounts provision them, each with a separate run ID. Account identities are bound to the run, environment namespace, and token. Cleanup is idempotent and deletes those exact synthetic accounts, exercises and organizations they created, and dependent database records. Membership alone does not make an organization eligible for deletion. Cleanup never performs a global reset, deletes another run's data, or removes remote media, blobs, or sandboxes. A changed/promoted account is not deleted as an ordinary fixture.
 

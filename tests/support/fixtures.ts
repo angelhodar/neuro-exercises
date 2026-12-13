@@ -9,15 +9,17 @@ type TestRun = Awaited<ReturnType<typeof setupRun>>;
 
 export const publicTest = base.extend<{
   testRun: TestRun;
+  withMedia: boolean;
 }>({
-  testRun: async ({ baseURL }, runTest, testInfo) => {
+  withMedia: [false, { option: true }],
+  testRun: async ({ baseURL, withMedia }, runTest, testInfo) => {
     if (!baseURL) {
       throw new Error("A test application origin is required");
     }
     const runId = randomUUID();
     testInfo.annotations.push({ description: runId, type: "e2e-run" });
     try {
-      await runTest(await setupRun(baseURL, runId));
+      await runTest(await setupRun(baseURL, runId, withMedia));
     } finally {
       await cleanupRun(baseURL, runId);
     }

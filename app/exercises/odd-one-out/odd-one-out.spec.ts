@@ -1,11 +1,9 @@
 import { expect } from "@playwright/test";
-import { setupExerciseMedia } from "@/tests/support/exercise-media";
-import { publicTest as test } from "@/tests/support/fixtures";
+import { mediaTest as test } from "@/tests/support/exercise-media";
 
 test("pick the food among two animals", async ({ page }) => {
   const start = page.getByRole("button", { name: "Empezar", exact: true });
   await test.step("Configure", async () => {
-    await setupExerciseMedia(page);
     await page.goto("/exercises/odd-one-out/config");
     await page.getByLabel("Número de ensayos", { exact: true }).fill("1");
     await page.getByRole("button", { name: "Pregunta 1", exact: true }).click();

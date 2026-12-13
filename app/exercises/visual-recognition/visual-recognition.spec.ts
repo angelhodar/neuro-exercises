@@ -1,14 +1,12 @@
 import { expect } from "@playwright/test";
-import { setupExerciseMedia } from "@/tests/support/exercise-media";
-import { publicTest as test } from "@/tests/support/fixtures";
+import { mediaTest as test } from "@/tests/support/exercise-media";
 
-const CATEGORY = /^e2e-(?:animal|comida)$/;
+const CATEGORY = /^e2e-(?:animal|comida)-/;
 const ANIMAL = /^(?:Gato|Perro) sintético$/;
 
 test("choose the image matching the displayed category", async ({ page }) => {
   const start = page.getByRole("button", { name: "Empezar", exact: true });
   await test.step("Configure", async () => {
-    await setupExerciseMedia(page);
     await page.goto("/exercises/visual-recognition/config");
     await page.getByLabel("Número de ensayos", { exact: true }).fill("1");
     await page.getByLabel("Imágenes por pregunta").fill("2");
@@ -33,7 +31,7 @@ test("choose the image matching the displayed category", async ({ page }) => {
     const food = page.getByText("Pan sintético");
     await expect(animal).toBeVisible();
     await expect(food).toBeVisible();
-    await (category === "e2e-animal" ? animal : food).click();
+    await (category?.startsWith("e2e-animal-") ? animal : food).click();
   });
   await test.step("Verify results", async () => {
     await expect(

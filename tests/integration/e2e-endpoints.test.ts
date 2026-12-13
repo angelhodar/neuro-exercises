@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { before, test } from "node:test";
 import { verifyPassword } from "better-auth/crypto";
-import { e2eIdentities } from "@/lib/e2e/fixtures";
+import { e2eIdentities, e2eSetupSchema } from "@/lib/e2e/fixtures";
 import { setupDatabase } from "@/tests/support/integration/database";
 import { mockServerConfig } from "@/tests/support/mock-server-config";
 
@@ -88,7 +88,50 @@ test("authentication and strict run validation happen before fixture writes", as
   );
   assert.equal((await DELETE(request(runId, { all: true }))).status, 400);
   assert.equal((await POST(request("invalid"))).status, 400);
+  assert.equal(
+    (await POST(request(runId, { runId, withMedia: [{ id: 1 }] }))).status,
+    400
+  );
   assert.equal((await postgres.query("SELECT id FROM users")).rows.length, 0);
+});
+
+async function storedImageIds() {
+  const { rows } = await postgres.query<{ id: number }>(
+    "SELECT id FROM medias ORDER BY id"
+  );
+  return rows.map((row) => row.id);
+}
+
+test("exercise images are opt-in, stable across setup retries and isolated by run", async () => {
+  const first = randomUUID();
+  const second = randomUUID();
+  async function setup(runId: string) {
+    const response = await POST(request(runId, { runId, withMedia: true }));
+    assert.equal(response.status, 200);
+    const { media } = e2eSetupSchema.parse(await response.json());
+    assert.ok(media);
+    return media.toSorted((a, b) => a.id - b.id);
+  }
+  const images = await setup(first);
+  assert.deepEqual(await setup(first), images);
+  const others = await setup(second);
+  const tags = new Set(images.flatMap((image) => image.tags));
+  assert.equal(tags.size, 2);
+  assert.ok(
+    others.every((image) => image.tags?.every((tag) => !tags.has(tag)))
+  );
+  assert.deepEqual(
+    await storedImageIds(),
+    [...images, ...others].map((image) => image.id)
+  );
+  assert.equal((await DELETE(request(first))).status, 200);
+  assert.deepEqual(
+    await storedImageIds(),
+    others.map((image) => image.id)
+  );
+  assert.equal((await DELETE(request(first))).status, 200);
+  assert.equal((await DELETE(request(second))).status, 200);
+  assert.deepEqual(await storedImageIds(), []);
 });
 
 test("setup works with an empty catalog and retries never overwrite synthetic credentials", async () => {

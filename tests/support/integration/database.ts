@@ -22,15 +22,17 @@ export function setupDatabase(seedBefore?: { migration: string; sql: string }) {
     loaded: true,
   });
   async function migrate() {
-    // PGlite does not have pgvector. Only the vector migration is excluded.
     const files = (await readdir("drizzle"))
-      .filter(
-        (name) =>
-          name.endsWith(".sql") && name !== "0003_quiet_goblin_queen.sql"
-      )
+      .filter((name) => name.endsWith(".sql"))
       .toSorted();
     const migrations = await Promise.all(
-      files.map((name) => readFile(`drizzle/${name}`, "utf-8"))
+      files.map((name) =>
+        // PGlite lacks pgvector. Drizzle still names the nullable column
+        // when inserting images without embeddings. No similarity search here.
+        name === "0003_quiet_goblin_queen.sql"
+          ? Promise.resolve("ALTER TABLE medias ADD COLUMN embedding text;")
+          : readFile(`drizzle/${name}`, "utf-8")
+      )
     );
     if (seedBefore) {
       const index = files.indexOf(seedBefore.migration);

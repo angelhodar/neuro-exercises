@@ -6,6 +6,7 @@ import { brief, proposal, question } from "@/tests/support/refinement";
 
 const idea = "Reconocer imágenes de animales";
 const refinement = "**/api/exercise-refinement*";
+const draftUrl = /\/dashboard\/exercises\/create\?draft=[\da-f-]+$/;
 const turnSchema = z.object({
   draftId: z.uuid(),
   revision: z.number(),
@@ -18,13 +19,8 @@ test("an interrupted idea can be reopened only by its author", async ({
   page,
   strangerPage,
 }) => {
-  await page.route(refinement, (route) =>
-    route.fulfill({ status: 503, json: {} })
-  );
   await startDraft(page);
-  await expect(page.getByRole("button", { name: "Reintentar" })).toBeVisible();
   const draft = page.url();
-  expect(new URL(draft).searchParams.get("draft")).toBeTruthy();
 
   await strangerPage.goto(draft);
   await expect(
@@ -46,6 +42,10 @@ test("retry refinement, answer a question and revise the proposed brief", async 
 }) => {
   const requests: z.infer<typeof turnSchema>[] = [];
   const feedback = "Reducir a cinco intentos";
+  await startDraft(page);
+  // Reload the persisted idea before exercising retry. The initial creation
+  // can remount the conversation and replace a transient error with Resume.
+  await page.reload();
   await page.route(refinement, (route) => {
     requests.push(turnSchema.parse(route.request().postDataJSON()));
     switch (requests.length) {
@@ -70,7 +70,7 @@ test("retry refinement, answer a question and revise the proposed brief", async 
       }
     }
   });
-  await startDraft(page);
+  await page.getByRole("button", { name: "Continuar borrador" }).click();
   await page.getByRole("button", { name: "Reintentar" }).click();
   await expect(page.getByText(question.input.question)).toBeVisible();
   const create = page.getByRole("button", {
@@ -103,9 +103,14 @@ test("retry refinement, answer a question and revise the proposed brief", async 
 });
 
 async function startDraft(page: Page) {
+  await page.route(refinement, (route) =>
+    route.fulfill({ status: 503, json: {} })
+  );
   await page.goto("/dashboard/exercises/create");
   await page.getByRole("textbox").fill(idea);
   await page.getByRole("button", { name: "Afinar idea" }).click();
+  await expect(page).toHaveURL(draftUrl);
+  await expect(page.getByText(idea, { exact: true })).toBeVisible();
 }
 
 // Only the initial draft is persisted here. Approval is tested with a real

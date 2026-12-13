@@ -1,5 +1,5 @@
 import { authorizeE2E, e2eResponse } from "@/lib/e2e/access";
-import { e2eRunSchema } from "@/lib/e2e/fixtures";
+import { e2eSetupRequestSchema } from "@/lib/e2e/fixtures";
 import { commonErrors, fixtureErrors } from "@/lib/errors/catalog";
 import { withAppRoute } from "@/lib/logs/request";
 import { parseJsonBody } from "@/lib/utils/http";
@@ -9,14 +9,14 @@ export const POST = withAppRoute(
   fixtureErrors.SETUP_FAILED,
   async (request) => {
     const access = authorizeE2E(request);
-    const { runId } = await parseJsonBody({
+    const { runId, withMedia } = await parseJsonBody({
       request,
-      schema: e2eRunSchema,
+      schema: e2eSetupRequestSchema,
       validationError: commonErrors.INVALID_INPUT,
     });
     const { setupE2ERun } = await import("@/lib/e2e/repository");
     return e2eResponse(
-      await setupE2ERun(runId, access.namespace, access.token)
+      await setupE2ERun(runId, access.namespace, access.token, withMedia)
     );
   }
 );

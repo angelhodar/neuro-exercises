@@ -39,13 +39,7 @@ Each provisioned run gets two ordinary synthetic accounts and cleans them up in 
 
 The `general` project covers authentication, organization membership, patient records, exercise reuse, shared runtime behavior and authoring. Authoring saves a real private draft and intercepts the refinement stream for retry, questions and revisions. The approval integration test checks the saved brief and initial generation with fake asset generators.
 
-The `exercises` project covers gameplay and results for all eight built-ins. Odd-One-Out and Visual Recognition need these synthetic image records in the preview catalog, with their tags available in the tag picker. Reserve these tags for these records. Set `NEXT_PUBLIC_BLOB_URL` to a valid origin. Playwright serves synthetic images and intercepts semantic search; the exercise runtime still reads the catalog by ID or tag.
-
-| ID | Name | Tag | Blob key |
-|---|---|---|---|
-| -101 | Gato sintético | e2e-animal | e2e/cat.png |
-| -102 | Perro sintético | e2e-animal | e2e/dog.png |
-| -103 | Pan sintético | e2e-comida | e2e/bread.png |
+The `exercises` project covers gameplay and results for all eight built-ins. Odd-One-Out and Visual Recognition use `mediaTest` to request three temporary image records owned by the run's synthetic professional. The browser stays anonymous. Playwright serves the images and intercepts semantic search and tag lookup, so the tests need neither paid embeddings nor a global tag index refresh. Gameplay reads the real records by database ID or run-specific tag.
 
 Trusted, non-draft same-repository PRs run `@smoke` against the exact head commit's preview. For manual runs, select the current head branch of an open same-repository PR in **E2E Tests** and choose `full` (default), `smoke`, `general`, or `exercises`.
 

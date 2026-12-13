@@ -1,62 +1,46 @@
-import type { Page } from "@playwright/test";
-import type { SelectableMediaSchema } from "@/lib/schemas/medias";
+import { publicTest } from "@/tests/support/fixtures";
 
-// The runtime reads the same three records from the synthetic preview catalog.
-const images = [
-  {
-    id: -101,
-    file: "cat.png",
-    name: "Gato sintético",
-    tag: "e2e-animal",
-    icon: "🐈",
-  },
-  {
-    id: -102,
-    file: "dog.png",
-    name: "Perro sintético",
-    tag: "e2e-animal",
-    icon: "🐕",
-  },
-  {
-    id: -103,
-    file: "bread.png",
-    name: "Pan sintético",
-    tag: "e2e-comida",
-    icon: "🍞",
-  },
-];
+const icons = new Map([
+  ["Gato sintético", "🐈"],
+  ["Perro sintético", "🐕"],
+  ["Pan sintético", "🍞"],
+]);
 
-export async function setupExerciseMedia(page: Page) {
-  const media: SelectableMediaSchema[] = images.map(
-    ({ id, file, name, tag }) => ({
-      blobKey: `e2e/${file}`,
-      id,
-      name,
-      metadata: null,
-      mimeType: "image/png",
-      tags: [tag],
-      thumbnailKey: null,
-    })
-  );
-  // Semantic search would otherwise call the embedding service.
-  await page.route(
-    (url) => url.pathname === "/api/media/search",
-    (route) => route.fulfill({ json: { media, success: true } })
-  );
-  // Serve both direct thumbnails and optimized images without touching Blob.
-  await page.route(
-    (url) =>
-      images.some(({ file }) =>
-        (url.searchParams.get("url") ?? url.pathname).endsWith(`/e2e/${file}`)
-      ),
-    (route) => {
-      const url = new URL(route.request().url());
-      const src = url.searchParams.get("url") ?? url.pathname;
-      const image = images.find(({ file }) => src.endsWith(`/e2e/${file}`));
-      return route.fulfill({
-        contentType: "image/svg+xml",
-        body: `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="120"><text x="40" y="85" font-size="64">${image?.icon}</text></svg>`,
-      });
-    }
-  );
+function source(url: URL) {
+  return url.searchParams.get("url") ?? url.href;
 }
+
+export const mediaTest = publicTest.extend({
+  withMedia: true,
+  page: async ({ page, testRun }, runTest) => {
+    const { media } = testRun;
+    if (!media) {
+      throw new Error("Preview setup did not return synthetic exercise media");
+    }
+    // Keep semantic search and the global materialized tag index out of the
+    // test. Gameplay still looks up the real run-specific records by ID/tag.
+    const tags = [...new Set(media.flatMap((image) => image.tags ?? []))];
+    await page.route(
+      (url) => url.pathname === "/api/media/search",
+      (route) => route.fulfill({ json: { media, success: true } })
+    );
+    await page.route(
+      (url) => url.pathname === "/api/media/tags",
+      (route) => route.fulfill({ json: tags })
+    );
+    const images = new Map(
+      media.map((image) => [image.blobKey, icons.get(image.name)])
+    );
+    await page.route(
+      (url) => images.has(source(url)),
+      (route) => {
+        const icon = images.get(source(new URL(route.request().url())));
+        return route.fulfill({
+          contentType: "image/svg+xml",
+          body: `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="120"><text x="40" y="85" font-size="64">${icon}</text></svg>`,
+        });
+      }
+    );
+    await runTest(page);
+  },
+});

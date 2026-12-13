@@ -5,7 +5,8 @@ async function request(
   baseURL: string,
   path: string,
   runId: string,
-  method: string
+  method: string,
+  withMedia?: boolean
 ) {
   const token = process.env.E2E_TOKEN;
   if (!token) {
@@ -16,7 +17,7 @@ async function request(
   let response: Response;
   try {
     response = await fetch(new URL(path, baseURL), {
-      body: JSON.stringify({ runId }),
+      body: JSON.stringify({ runId, withMedia }),
       headers: {
         ...deploymentHeaders(),
         authorization: `Bearer ${token}`,
@@ -38,8 +39,18 @@ async function request(
   return response;
 }
 
-export async function setupRun(baseURL: string, runId: string) {
-  const response = await request(baseURL, "/api/e2e/setup", runId, "POST");
+export async function setupRun(
+  baseURL: string,
+  runId: string,
+  withMedia: boolean
+) {
+  const response = await request(
+    baseURL,
+    "/api/e2e/setup",
+    runId,
+    "POST",
+    withMedia || undefined
+  );
   const data = e2eSetupSchema.parse(await response.json());
   if (data.runId !== runId) {
     throw new Error("Fixture setup returned a different test run");

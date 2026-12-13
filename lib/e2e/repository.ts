@@ -1,13 +1,75 @@
 import { hashPassword } from "better-auth/crypto";
-import { inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { users } from "@/lib/db/schema";
+import { medias, users } from "@/lib/db/schema";
 import { e2eIdentities } from "@/lib/e2e/fixtures";
+
+// Never upload assets or accept names, URLs, tags or IDs from the caller.
+function fixtureImages(runId: string) {
+  return [
+    { file: "cat", name: "Gato sintético", category: "animal" },
+    { file: "dog", name: "Perro sintético", category: "animal" },
+    { file: "bread", name: "Pan sintético", category: "comida" },
+  ].map(({ file, name, category }) => ({
+    blobKey: `https://media.example.invalid/${runId}/${file}.png`,
+    name,
+    tags: [`e2e-${category}-${runId}`],
+  }));
+}
+
+async function setupImages(runId: string, authorId: string) {
+  const images = fixtureImages(runId);
+  return await db.transaction(async (tx) => {
+    // Serialize retries for this account without locking other test runs.
+    const [owner] = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.id, authorId), eq(users.role, "user")))
+      .for("update");
+    if (!owner) {
+      throw new Error("Missing synthetic media owner");
+    }
+    const { id, blobKey, name, tags, mimeType, metadata, thumbnailKey } =
+      medias;
+    const columns = {
+      id,
+      blobKey,
+      name,
+      tags,
+      mimeType,
+      metadata,
+      thumbnailKey,
+    };
+    const existing = await tx
+      .select(columns)
+      .from(medias)
+      .where(
+        and(
+          eq(medias.authorId, authorId),
+          inArray(
+            blobKey,
+            images.map((image) => image.blobKey)
+          )
+        )
+      );
+    if (existing.length) {
+      if (existing.length !== images.length) {
+        throw new Error("Incomplete synthetic media set");
+      }
+      return existing;
+    }
+    return await tx
+      .insert(medias)
+      .values(images.map((image) => ({ ...image, authorId })))
+      .returning(columns);
+  });
+}
 
 export async function setupE2ERun(
   runId: string,
   namespace: string,
-  token: string
+  token: string,
+  withMedia = false
 ) {
   const identities = e2eIdentities(runId, namespace, token);
   const { professional, stranger } = identities;
@@ -47,7 +109,10 @@ export async function setupE2ERun(
       "Synthetic account identity changed; refusing to overwrite it"
     );
   }
-  return { ...identities, runId };
+  const media = withMedia
+    ? await setupImages(runId, professional.id)
+    : undefined;
+  return { ...identities, runId, media };
 }
 
 export async function cleanupE2ERun(
@@ -56,6 +121,7 @@ export async function cleanupE2ERun(
   token: string
 ) {
   const { professional, stranger } = e2eIdentities(runId, namespace, token);
+  const imageKeys = fixtureImages(runId).map((image) => image.blobKey);
   // Never accept arbitrary IDs, email prefixes, or table names from a caller.
   // Remove owned exercises and organizations before users (their creator
   // foreign keys are SET NULL). Dependent rows follow their normal cascades.
@@ -65,12 +131,17 @@ export async function cleanupE2ERun(
         (id = ${professional.id} AND email = ${professional.email} AND name = ${professional.name}) OR
         (id = ${stranger.id} AND email = ${stranger.email} AND name = ${stranger.name})
       ) FOR UPDATE
+    ), removed_media AS (
+      DELETE FROM medias WHERE creator_id = ${professional.id}
+        AND creator_id IN (SELECT id FROM owned)
+        AND blob_key IN ${imageKeys} RETURNING id
     ), removed_exercises AS (
       DELETE FROM exercises WHERE creator_id IN (SELECT id FROM owned) RETURNING id
     ), removed_organizations AS (
       DELETE FROM organizations WHERE creator_id IN (SELECT id FROM owned) RETURNING id
     )
     DELETE FROM users WHERE id IN (SELECT id FROM owned)
+      AND (SELECT count(*) FROM removed_media) >= 0
       AND (SELECT count(*) FROM removed_exercises) >= 0
       AND (SELECT count(*) FROM removed_organizations) >= 0
   `);

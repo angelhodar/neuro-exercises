@@ -28,16 +28,21 @@ export const publicTest = base.extend<{
 
 export const test = publicTest.extend<{
   professional: TestRun["professional"];
-  strangerPage: Page;
+  openAsStranger: (url: string) => Promise<Page>;
 }>({
-  strangerPage: async ({ browser, baseURL, testRun }, runTest) => {
+  openAsStranger: async ({ browser, baseURL, testRun }, runTest) => {
     const context = await browser.newContext({
       baseURL,
       extraHTTPHeaders: deploymentHeaders(),
     });
     try {
-      await signInUser(context.request, testRun.stranger);
-      await runTest(await context.newPage());
+      // Space out logins by doing the owner's work before the privacy check.
+      await runTest(async (url) => {
+        await signInUser(context.request, testRun.stranger);
+        const page = await context.newPage();
+        await page.goto(url);
+        return page;
+      });
     } finally {
       await context.close();
     }

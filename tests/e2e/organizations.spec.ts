@@ -5,7 +5,7 @@ const ORGANIZATIONS_PATH = "/dashboard/organizations";
 
 test("an organization stays private until the owner adds the second user", async ({
   page,
-  strangerPage,
+  openAsStranger,
   testRun,
 }) => {
   const name = `Organización sintética ${testRun.runId}`;
@@ -28,18 +28,20 @@ test("an organization stays private until the owner adds the second user", async
   await expect(page.getByRole("heading", { exact: true, name })).toBeVisible();
 
   const url = page.url();
-  await test.step("Deny list and direct access to a non-member", async () => {
-    await strangerPage.goto(ORGANIZATIONS_PATH);
-    await expect(
-      strangerPage.getByRole("heading", { exact: true, name: "Organizaciones" })
-    ).toBeVisible();
-    await expect(strangerPage.getByText(name, { exact: true })).toHaveCount(0);
-    await strangerPage.goto(url);
-    await expect(
-      strangerPage.getByRole("heading", { name: "404", exact: true })
-    ).toBeVisible();
-    await expect(strangerPage.getByText(name, { exact: true })).toHaveCount(0);
-  });
+  const strangerPage =
+    await test.step("Deny list and direct access to a non-member", async () => {
+      const other = await openAsStranger(ORGANIZATIONS_PATH);
+      await expect(
+        other.getByRole("heading", { exact: true, name: "Organizaciones" })
+      ).toBeVisible();
+      await expect(other.getByText(name, { exact: true })).toHaveCount(0);
+      await other.goto(url);
+      await expect(
+        other.getByRole("heading", { name: "404", exact: true })
+      ).toBeVisible();
+      await expect(other.getByText(name, { exact: true })).toHaveCount(0);
+      return other;
+    });
 
   await test.step("Grant member access without management privileges", async () => {
     await page.getByRole("button", { name: "Añadir usuario" }).click();

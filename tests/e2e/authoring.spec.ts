@@ -17,12 +17,12 @@ const turnSchema = z.object({
 
 test("an interrupted idea can be reopened only by its author", async ({
   page,
-  strangerPage,
+  openAsStranger,
 }) => {
   await startDraft(page);
   const draft = page.url();
 
-  await strangerPage.goto(draft);
+  const strangerPage = await openAsStranger(draft);
   await expect(
     strangerPage.getByRole("heading", { name: "404", exact: true })
   ).toBeVisible();

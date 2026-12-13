@@ -33,7 +33,9 @@ pnpm test:e2e app/exercises/color-sequence/color-sequence.spec.ts
 
 On Linux, install browser system dependencies with `pnpm exec playwright install --with-deps chromium`.
 
-Use `publicTest` for anonymous workflows. It provisions accounts only if the test requests `testRun`, for example to exercise the login form. Use `test` to start signed in as a professional and request `strangerPage` for a second user in a separate browser context.
+Use `publicTest` for anonymous workflows. It provisions accounts only if the test requests `testRun`, for example to exercise the login form. Use `test` to start signed in as a professional. Call `await openAsStranger(url)` when ready to check another user's access in a separate browser context.
+
+CI runs the two projects in parallel. The `general` project uses one worker because the runner shares a preview login rate limit. The `exercises` project plays anonymously and can use both workers when run on its own.
 
 Each provisioned run gets two ordinary synthetic accounts and cleans them up in fixture teardown. Setup and cleanup use Node fetch: `E2E_TOKEN` is never attached to browser requests or Playwright request traces. Run IDs are recorded as `e2e-run` annotations for recovery after forced termination.
 

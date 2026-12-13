@@ -9,7 +9,7 @@ const PATIENT_URL = /\/dashboard\/patients\/\d+$/;
 test(
   "patient, session, and assessment persist and remain private to their creator",
   { tag: "@smoke" },
-  async ({ page, professional, strangerPage }) => {
+  async ({ page, professional, openAsStranger }) => {
     const name = `Paciente ${professional.id}`;
     const dialog = page.getByRole("dialog");
     await test.step("Create and open the patient", async () => {
@@ -81,7 +81,7 @@ test(
       ).toContainText("7/10");
     });
     await test.step("Deny another professional direct and list access", async () => {
-      await strangerPage.goto(page.url());
+      const strangerPage = await openAsStranger(page.url());
       // A streamed Next.js notFound response can have HTTP status 200.
       await expect(
         strangerPage.getByRole("heading", { exact: true, name: "404" })

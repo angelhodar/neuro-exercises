@@ -30,8 +30,7 @@ jobs:
       HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       HEAD_BRANCH: ${{ github.head_ref || github.ref_name }}
     steps:
-      - name: Find the Vercel preview for the selected PR
-        id: preview
+      - name: Verify the selected PR head
         uses: actions/github-script@v8
         with:
           script: |
@@ -49,6 +48,27 @@ jobs:
               throw new Error('Select the current head branch of an open, same-repository PR when running this workflow');
             }
 
+      # Prepare the runner while Vercel builds the verified commit.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          persist-credentials: false
+
+      - uses: pnpm/setup@v3
+        with:
+          node-version-file: .nvmrc
+          cache: true
+          save-cache: false
+          require-lockfile: true
+
+      - run: pnpm exec playwright install --only-shell chromium
+
+      - name: Find the Vercel preview for the selected PR
+        id: preview
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const { HEAD_SHA } = process.env;
             const deadline = Date.now() + 10 * 60 * 1000;
             while (Date.now() < deadline) {
               const { data: deployments } = await github.rest.repos.listDeployments({
@@ -73,20 +93,6 @@ jobs:
             }
 
             throw new Error('No successful Vercel preview deployment for the selected commit after 10 minutes');
-
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ env.HEAD_SHA }}
-          persist-credentials: false
-
-      - uses: pnpm/setup@v3
-        with:
-          node-version-file: .nvmrc
-          cache: true
-          save-cache: false
-          require-lockfile: true
-
-      - run: pnpm exec playwright install --with-deps chromium
 
       - name: Test deployed preview
         run: |

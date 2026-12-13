@@ -35,7 +35,7 @@ On Linux, install browser system dependencies with `pnpm exec playwright install
 
 Use `publicTest` for anonymous workflows. It provisions accounts only if the test requests `testRun`, for example to exercise the login form. Use `test` to start signed in as a professional. Call `await openAsStranger(url)` when ready to check another user's access in a separate browser context.
 
-CI runs the two projects in parallel. The `general` project uses one worker because the runner shares a preview login rate limit. The `exercises` project plays anonymously and can use both workers when run on its own.
+CI runs up to four workers, two per project. E2E-enabled previews allow 20 email sign-in attempts per IP per 10 seconds because parallel tests share the runner's IP address.
 
 Each provisioned run gets two ordinary synthetic accounts and cleans them up in fixture teardown. Setup and cleanup use Node fetch: `E2E_TOKEN` is never attached to browser requests or Playwright request traces. Run IDs are recorded as `e2e-run` annotations for recovery after forced termination.
 

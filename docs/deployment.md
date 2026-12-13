@@ -56,6 +56,8 @@ Before running preview tests:
 4. If Deployment Protection is enabled, provide its automation bypass secret to GitHub Actions as `VERCEL_AUTOMATION_BYPASS_SECRET`.
 5. Enable the Vercel GitHub deployment integration and make **E2E Tests** available on the default branch. Only trusted contributors should have write access to branches that run with test secrets.
 
+Enabling test fixtures also raises the email sign-in rate limit for everyone on that preview so parallel tests can share a runner. Keep these previews isolated and restrict access with Deployment Protection. Production and previews without enabled fixtures retain the default limits.
+
 For a manual run, choose **Run workflow**, select the head branch of an open same-repository PR and choose `full` (default), `smoke`, `general`, or `exercises`. Both automatic and manual runs wait for a successful Vercel `Preview` deployment for the exact PR head commit. Lookup requires Vercel's GitHub bot and an HTTPS `*.vercel.app` origin. Forks and non-PR targets are rejected before the test step receives secrets.
 
 For an explicitly authorized preview, set `E2E_BASE_URL` and `E2E_TOKEN` in the test runner's environment, then run `pnpm test:e2e --grep @smoke` or `pnpm test:e2e` for the full suite. Playwright connects to the deployed preview without starting Docker or migrating a database.

@@ -11,13 +11,13 @@ export default defineConfig({
       name: "general",
       testDir: "./tests/e2e",
       testMatch: "**/*.spec.ts",
-      // These flows share the preview's per-IP login rate limit.
-      workers: 1,
+      workers: 2,
     },
     {
       name: "exercises",
       testDir: "./app/exercises",
       testMatch: "**/app/exercises/*/*.spec.ts",
+      workers: 2,
     },
   ],
   reporter: [
@@ -26,8 +26,7 @@ export default defineConfig({
     ["html", { open: "never" }],
   ],
   retries: process.env.CI ? 1 : 0,
-  // Anonymous gameplay can run alongside authenticated workflows.
-  workers: process.env.CI ? 2 : undefined,
+  workers: process.env.CI ? 4 : undefined,
   use: {
     ...devices["Desktop Chrome"],
     baseURL: previewBaseUrl(),

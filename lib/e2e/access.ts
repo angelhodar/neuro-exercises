@@ -13,7 +13,7 @@ export function e2eResponse(body: unknown, status = 200) {
   return Response.json(body, { headers, status });
 }
 
-export function authorizeE2E(request: Request) {
+function getFixtureConfig() {
   const { E2E_TOKEN: token } = config;
   if (
     config.VERCEL_ENV !== "preview" ||
@@ -21,24 +21,38 @@ export function authorizeE2E(request: Request) {
     token.length < 32 ||
     !config.DATABASE_URL
   ) {
-    throw fixtureErrors.NOT_AVAILABLE();
+    return;
   }
 
   let namespace: string;
   try {
     namespace = getSandboxNamespace();
   } catch {
-    throw fixtureErrors.NOT_AVAILABLE();
+    return;
   }
-  if (!namespace.startsWith("preview-")) {
+  if (namespace.startsWith("preview-")) {
+    return { namespace, token };
+  }
+}
+
+export function getE2ERateLimitRules() {
+  // Parallel Playwright workers share the runner's IP address.
+  return getFixtureConfig()
+    ? { "/sign-in/email": { max: 20, window: 10 } }
+    : undefined;
+}
+
+export function authorizeE2E(request: Request) {
+  const fixture = getFixtureConfig();
+  if (!fixture) {
     throw fixtureErrors.NOT_AVAILABLE();
   }
   const authorization = request.headers.get("authorization") ?? "";
   if (authorization.length > 4096 || !authorization.startsWith("Bearer ")) {
     throw fixtureErrors.UNAUTHORIZED();
   }
-  if (!timingSafeEqual(digest(authorization.slice(7)), digest(token))) {
+  if (!timingSafeEqual(digest(authorization.slice(7)), digest(fixture.token))) {
     throw fixtureErrors.UNAUTHORIZED();
   }
-  return { namespace, token };
+  return fixture;
 }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { before, test } from "node:test";
+import { betterAuth } from "better-auth";
 import { verifyPassword } from "better-auth/crypto";
 import { e2eIdentities, e2eSetupSchema } from "@/lib/e2e/fixtures";
 import { setupDatabase } from "@/tests/support/integration/database";
@@ -11,7 +12,7 @@ const namespace = "preview-endpoint-tests";
 const { postgres } = setupDatabase();
 let DELETE: typeof import("@/app/api/e2e/cleanup/route").DELETE;
 let POST: typeof import("@/app/api/e2e/setup/route").POST;
-let authorizeE2E: typeof import("@/lib/e2e/access").authorizeE2E;
+let access: typeof import("@/lib/e2e/access");
 let configModule: Awaited<ReturnType<typeof mockServerConfig>>;
 
 function request(runId: string, body?: unknown) {
@@ -26,7 +27,7 @@ function request(runId: string, body?: unknown) {
 }
 
 function authorizeFixture() {
-  return authorizeE2E(request(randomUUID()));
+  return access.authorizeE2E(request(randomUUID()));
 }
 
 before(async () => {
@@ -36,7 +37,7 @@ before(async () => {
   configModule = await mockServerConfig();
   ({ DELETE } = await import("@/app/api/e2e/cleanup/route"));
   ({ POST } = await import("@/app/api/e2e/setup/route"));
-  ({ authorizeE2E } = await import("@/lib/e2e/access"));
+  access = await import("@/lib/e2e/access");
 });
 
 test("fixture endpoints are disabled by default and in production, including with a valid token", (t) => {
@@ -52,6 +53,7 @@ test("fixture endpoints are disabled by default and in production, including wit
     { DATABASE_URL: undefined },
   ]) {
     configModule.config = { ...previewConfig, ...overrides };
+    assert.equal(access.getE2ERateLimitRules(), undefined);
     assert.throws(authorizeFixture, {
       code: "fixture.NOT_AVAILABLE",
       status: 404,
@@ -63,6 +65,37 @@ test("fixture endpoints are disabled by default and in production, including wit
     authorizeFixture,
     "a deployed preview uses production-mode Next.js"
   );
+});
+
+test("an E2E preview admits a parallel sign-in burst but still limits it", async () => {
+  process.env.BETTER_AUTH_SECRET = "isolated-preview-rate-limit-test-secret";
+  const { auth } = await import("@/lib/auth/auth.server");
+  const origin = "http://localhost:3000";
+  const preview = betterAuth({
+    ...auth.options,
+    baseURL: origin,
+    logger: { disabled: true },
+    plugins: [],
+    rateLimit: { ...auth.options.rateLimit, enabled: true },
+  });
+  // Invalid bodies reach the limiter without hashing passwords or creating sessions.
+  const responses = await Promise.all(
+    Array.from({ length: 21 }, () =>
+      preview.handler(
+        new Request(`${origin}/api/auth/sign-in/email`, {
+          body: "{}",
+          headers: {
+            "content-type": "application/json",
+            origin,
+            "x-forwarded-for": "192.0.2.12",
+          },
+          method: "POST",
+        })
+      )
+    )
+  );
+  assert.equal(responses.filter(({ status }) => status === 400).length, 20);
+  assert.equal(responses.filter(({ status }) => status === 429).length, 1);
 });
 
 test("authentication and strict run validation happen before fixture writes", async () => {

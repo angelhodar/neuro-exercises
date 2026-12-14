@@ -7,9 +7,9 @@ import {
   exerciseRequirementDrafts,
   exercises,
 } from "@/lib/db/schema";
+import { assistant, brief, proposal } from "@/lib/e2e/refinement";
 import { setupAuth } from "@/tests/support/integration/auth";
 import { replaceModule } from "@/tests/support/integration/replace-module";
-import { assistant, brief, proposal } from "@/tests/support/refinement";
 
 const authFixture = setupAuth();
 

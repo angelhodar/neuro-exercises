@@ -85,8 +85,9 @@ export async function listRequirementDrafts(creatorId: string, page = 1) {
       title: drafts.title,
       updatedAt: drafts.updatedAt,
       revision: drafts.revision,
-      messages: drafts.messages,
-      approving: approvalActive,
+      status: sql<
+        typeof drafts.$inferSelect.status | "approving"
+      >`case when ${approvalActive} then 'approving' else ${drafts.status} end`,
     })
     .from(drafts)
     .where(
@@ -97,34 +98,43 @@ export async function listRequirementDrafts(creatorId: string, page = 1) {
     .offset((page - 1) * size);
   return {
     hasMore: rows.length > size,
-    items: rows
-      .slice(0, size)
-      .map(({ messages, approving, title, ...summary }) => {
-        const step = getDraftStep(messages);
-        return {
-          ...summary,
-          title: draftTitle(
-            step.type === "proposal" ? step.brief.input.brief.summary : title
-          ),
-          status: approving ? ("approving" as const) : step.type,
-        };
-      }),
+    items: rows.slice(0, size),
   };
 }
 
-export async function saveRequirementDraft(
+async function updateDraft(
   version: OwnedDraft,
-  messages: ExerciseRefinementMessage[]
+  changes:
+    | Pick<typeof drafts.$inferInsert, "messages" | "status">
+    | { title: string }
 ) {
   const [draft] = await db
     .update(drafts)
-    .set({ messages, approvalId: null, revision: sql`${drafts.revision} + 1` })
+    .set({
+      ...changes,
+      approvalId: null,
+      revision: sql`${drafts.revision} + 1`,
+    })
     .where(and(currentDraft(version), available))
-    .returning({ revision: drafts.revision });
+    .returning({ revision: drafts.revision, status: drafts.status });
   if (!draft) {
     throw exerciseErrors.DRAFT_CONFLICT();
   }
-  return draft.revision;
+  return draft;
+}
+
+export function saveRequirementDraft(
+  version: OwnedDraft,
+  messages: ExerciseRefinementMessage[]
+) {
+  return updateDraft(version, {
+    messages,
+    status: getDraftStep(messages).type,
+  });
+}
+
+export function renameDraft(version: OwnedDraft, title: string) {
+  return updateDraft(version, { title });
 }
 
 export async function removeRequirementDraft(version: OwnedDraft) {

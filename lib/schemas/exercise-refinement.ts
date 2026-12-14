@@ -61,11 +61,25 @@ export const draftVersionSchema = z.strictObject({
   revision: z.number().int().nonnegative(),
 });
 export type DraftVersion = z.infer<typeof draftVersionSchema>;
+export const renameDraftSchema = draftVersionSchema.extend({
+  title: z.string().trim().min(1).max(100),
+});
+export type RenameDraft = z.infer<typeof renameDraftSchema>;
 
 export const askUserQuestionOutputSchema = z.object({
   freeText: z.string().trim().max(1000).optional(),
   selected: z.array(z.string().trim().min(1).max(80)).max(4),
 });
+export const questionAnswerSchema = askUserQuestionOutputSchema
+  .required()
+  .strict()
+  .refine(
+    ({ selected, freeText }) => selected.length > 0 || freeText.length > 0,
+    {
+      message: "Selecciona una opción o escribe una respuesta",
+      path: ["selected"],
+    }
+  );
 
 export const refinementRequestSchema = draftVersionSchema.extend({
   action: z.discriminatedUnion("type", [
@@ -73,7 +87,7 @@ export const refinementRequestSchema = draftVersionSchema.extend({
     z.strictObject({
       type: z.literal("answer"),
       toolCallId: z.string().min(1),
-      answer: askUserQuestionOutputSchema,
+      answer: questionAnswerSchema,
     }),
     exerciseRevisionSchema.extend({ type: z.literal("revise") }).strict(),
   ]),
@@ -81,3 +95,4 @@ export const refinementRequestSchema = draftVersionSchema.extend({
 export type RefinementAction = z.infer<
   typeof refinementRequestSchema
 >["action"];
+export type RefinementRequest = z.infer<typeof refinementRequestSchema>;

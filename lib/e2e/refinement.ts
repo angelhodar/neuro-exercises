@@ -34,3 +34,43 @@ export function assistant(
 ): ExerciseRefinementMessage {
   return { id, parts: [{ type: "step-start" }, ...parts], role: "assistant" };
 }
+
+// Only fixture accounts in isolated previews use this deterministic sequence.
+// Simulate an interrupted start and an interrupted first revision so the
+// browser must resume both the original idea and a rejected proposal.
+export function fixtureResponse(
+  messages: ExerciseRefinementMessage[],
+  revision: number
+) {
+  const id = crypto.randomUUID();
+  if (revision === 1 || revision === 6) {
+    return assistant([{ type: "text", text: "Sin propuesta" }], id);
+  }
+  if (messages.length === 1) {
+    return assistant(
+      [{ type: "reasoning", text: "Falta concretar la duración." }, question],
+      id
+    );
+  }
+  const revised = messages.some((message) =>
+    message.parts.some(
+      (part) =>
+        part.type === "tool-proposeExerciseBrief" &&
+        part.state === "output-available"
+    )
+  );
+  return assistant(
+    [
+      revised
+        ? {
+            ...proposal,
+            toolCallId: id,
+            input: {
+              brief: { ...brief, completionCriteria: "Cinco intentos" },
+            },
+          }
+        : proposal,
+    ],
+    id
+  );
+}

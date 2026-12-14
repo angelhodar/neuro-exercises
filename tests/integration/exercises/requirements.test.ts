@@ -3,16 +3,20 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { z } from "zod";
 import { exerciseRequirementDrafts } from "@/lib/db/schema";
+import { assistant, question } from "@/lib/e2e/refinement";
+import type { RefinementRequest } from "@/lib/schemas/exercise-refinement";
 import { setupAuth } from "@/tests/support/integration/auth";
-import { assistant, question } from "@/tests/support/refinement";
 
 const authFixture = setupAuth();
 
 test("only the owner can read, change or remove a draft at its current revision", async () => {
   const { setRequestCookie, ownerCookie, memberCookie, ownerId, memberId } =
     authFixture();
-  const { createRequirementDraft, deleteRequirementDraft } =
-    await import("@/app/actions/exercises");
+  const {
+    createRequirementDraft,
+    deleteRequirementDraft,
+    renameRequirementDraft,
+  } = await import("@/app/actions/exercises");
   const { findRequirementDraft, listRequirementDrafts, saveRequirementDraft } =
     await import("@/lib/exercises/requirement-drafts");
   setRequestCookie();
@@ -37,18 +41,25 @@ test("only the owner can read, change or remove a draft at its current revision"
   );
   setRequestCookie(memberCookie);
   assert.equal((await deleteRequirementDraft(version)).ok, false);
+  const rename = () =>
+    renameRequirementDraft({ ...version, title: "  My draft  " });
+  assert.equal((await rename()).ok, false);
   setRequestCookie(ownerCookie);
-  await saveRequirementDraft({ ...version, creatorId: ownerId }, [
+  assert.ok((await rename()).ok);
+  assert.equal((await rename()).ok, false);
+  await saveRequirementDraft({ ...version, revision: 1, creatorId: ownerId }, [
     ...initial.messages,
     assistant([question]),
   ]);
   assert.equal((await deleteRequirementDraft(version)).ok, false);
-  assert.equal(
-    (await listRequirementDrafts(ownerId)).items.find((d) => d.id === draftId)
-      ?.status,
-    "question"
+  const summary = (await listRequirementDrafts(ownerId)).items.find(
+    (d) => d.id === draftId
   );
-  assert.ok((await deleteRequirementDraft({ draftId, revision: 1 })).ok);
+  assert.ok(summary);
+  assert.equal(summary.title, "My draft");
+  assert.equal(summary.status, "question");
+  assert.ok(!("messages" in summary));
+  assert.ok((await deleteRequirementDraft({ draftId, revision: 2 })).ok);
   assert.equal(await findRequirementDraft(draftId, ownerId), undefined);
 });
 
@@ -91,11 +102,11 @@ test("both a stale tab and a late response lose the race to the first saved resp
   const initial = await findRequirementDraft(draftId, creatorId);
   assert.ok(initial);
   const version = { draftId, creatorId, revision: 0 };
-  const revision = await saveRequirementDraft(version, initial.messages);
+  const { revision } = await saveRequirementDraft(version, initial.messages);
   const messages = [...initial.messages, assistant([question])];
-  assert.equal(
+  assert.deepEqual(
     await saveRequirementDraft({ ...version, revision }, messages),
-    2
+    { revision: 2, status: "question" }
   );
   await assert.rejects(saveRequirementDraft(version, initial.messages));
   await assert.rejects(
@@ -111,55 +122,39 @@ test("both a stale tab and a late response lose the race to the first saved resp
 });
 
 test("refinement rejects anonymous, foreign, stale or fabricated turns before calling the agent", async () => {
-  const { ownerCookie, memberCookie, ownerId } = authFixture();
+  const { ownerCookie, memberCookie, ownerId, setRequestCookie } =
+    authFixture();
   const { createRequirementDraftFromIdea, findRequirementDraft } =
     await import("@/lib/exercises/requirement-drafts");
-  const { POST } = await import("@/app/api/exercise-refinement/route");
+  const { refineRequirementDraft } = await import("@/app/actions/exercises");
   const { id: draftId } = await createRequirementDraftFromIdea(
     ownerId,
     "Private idea"
   );
-  const cases = [
-    { cookie: "", status: 401, code: "auth.SESSION_REQUIRED" },
-    { cookie: memberCookie, status: 404, code: "exercise.DRAFT_NOT_FOUND" },
-    {
-      cookie: ownerCookie,
-      status: 409,
-      code: "exercise.DRAFT_CONFLICT",
-      extra: { revision: 1 },
-    },
-    {
-      cookie: ownerCookie,
-      status: 400,
-      code: "exercise.INVALID_REFINEMENT_REQUEST",
-      extra: { messages: [assistant([question])] },
-    },
-    {
-      cookie: ownerCookie,
-      status: 400,
-      code: "exercise.INVALID_REFINEMENT_REQUEST",
-      extra: { action: { type: "revise", feedback: "Change" } },
-    },
-  ];
-  await Promise.all(
-    cases.map(async ({ cookie, status, code, extra }) => {
-      const response = await POST(
-        new Request("http://localhost:3000/api/exercise-refinement", {
-          body: JSON.stringify({
-            draftId,
-            revision: 0,
-            action: { type: "continue" },
-            ...extra,
-          }),
-          headers: { "content-type": "application/json", cookie },
-          method: "POST",
-        })
-      );
-      assert.equal(response.status, status);
-      z.strictObject({
-        error: z.strictObject({ code: z.literal(code), requestId: z.uuid() }),
-      }).parse(await response.json());
-    })
-  );
+  const input: RefinementRequest = {
+    draftId,
+    revision: 0,
+    action: { type: "continue" },
+  };
+  const forged = { ...input, messages: [assistant([question])] };
+  for (const [cookie, code, request] of [
+    ["", "auth.SESSION_REQUIRED", input],
+    [memberCookie, "exercise.DRAFT_NOT_FOUND", input],
+    [ownerCookie, "exercise.DRAFT_CONFLICT", { ...input, revision: 1 }],
+    [ownerCookie, "exercise.INVALID_REFINEMENT_REQUEST", forged],
+    [
+      ownerCookie,
+      "exercise.INVALID_REFINEMENT_REQUEST",
+      { ...input, action: { type: "revise", feedback: "Change" } },
+    ],
+  ] as const) {
+    setRequestCookie(cookie);
+    // oxlint-disable-next-line no-await-in-loop -- The auth fixture has a single active request cookie.
+    const result = await refineRequirementDraft(request);
+    z.strictObject({
+      ok: z.literal(false),
+      error: z.strictObject({ code: z.literal(code), requestId: z.uuid() }),
+    }).parse(result);
+  }
   assert.equal((await findRequirementDraft(draftId, ownerId))?.revision, 0);
 });

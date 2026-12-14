@@ -16,7 +16,7 @@ const errorMessages = {
   "exercise.CREATE_FAILED":
     "No se pudo preparar el ejercicio. Inténtalo de nuevo.",
   "exercise.DRAFT_CONFLICT":
-    "El borrador cambió en otra pestaña. Recarga para continuar.",
+    "El borrador cambió en otra pestaña. Revisa la versión actual antes de continuar.",
   "exercise.DRAFT_DELETE_FAILED":
     "No se pudo eliminar el borrador. Inténtalo de nuevo.",
   "exercise.DRAFT_NOT_FOUND": "No se encontró el borrador.",

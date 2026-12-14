@@ -35,6 +35,10 @@ function getFixtureConfig() {
   }
 }
 
+export function isFixtureUser(id: string) {
+  return /^e2e-[a-f0-9]{64}$/u.test(id) && Boolean(getFixtureConfig());
+}
+
 export function getE2ERateLimitRules() {
   // Parallel Playwright workers share the runner's IP address.
   return getFixtureConfig()

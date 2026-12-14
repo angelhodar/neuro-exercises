@@ -112,8 +112,8 @@ export async function setupE2ERun(
         (${stranger.id}, ${stranger.email}, ${stranger.name}, 'user')
       ON CONFLICT (id) DO NOTHING RETURNING id
     ), seeded_draft AS (
-      INSERT INTO exercise_requirement_drafts (id, creator_id, title, messages)
-      SELECT gen_random_uuid()::text, id, ${idea}, ${JSON.stringify(draftMessages)}::jsonb
+      INSERT INTO exercise_requirement_drafts (id, creator_id, title, messages, status)
+      SELECT gen_random_uuid()::text, id, ${idea}, ${JSON.stringify(draftMessages)}::jsonb, 'question'
       FROM inserted WHERE id = ${professional.id} AND ${withDraft ?? false}
     )
     INSERT INTO accounts (id, account_id, provider_id, user_id, password)

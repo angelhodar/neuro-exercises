@@ -4,13 +4,13 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAuth } from "@/lib/auth/require-auth";
 import { listRequirementDrafts } from "@/lib/exercises/requirement-drafts";
-import { DeleteDraftButton, IdeaForm } from "./draft-controls";
+import { DraftControl, IdeaForm } from "./draft-controls";
 
 const labels = {
   approving: "Creando ejercicio",
   interrupted: "Revisión pendiente",
   question: "Esperando respuesta",
-  proposal: "Lista para aprobar",
+  proposal: "Listo para aprobar",
 };
 
 export default async function CreateExercisePage({
@@ -63,7 +63,8 @@ export default async function CreateExercisePage({
                   className="flex items-center rounded-xl border bg-card pr-3 text-sm transition-colors hover:bg-muted"
                   key={item.id}
                 >
-                  <a
+                  <Link
+                    prefetch={false}
                     className="min-w-0 flex-1 p-4"
                     href={`/dashboard/exercises/create/${item.id}`}
                   >
@@ -72,14 +73,18 @@ export default async function CreateExercisePage({
                       {labels[item.status]} · Actualizado{" "}
                       {item.updatedAt.toLocaleDateString("es-ES")}
                     </p>
-                  </a>
-                  {item.status === "approving" ? null : (
-                    <DeleteDraftButton
-                      draftId={item.id}
-                      revision={item.revision}
-                      title={item.title}
-                    />
-                  )}
+                  </Link>
+                  {item.status === "approving"
+                    ? null
+                    : (["rename", "delete"] as const).map((operation) => (
+                        <DraftControl
+                          operation={operation}
+                          key={operation}
+                          draftId={item.id}
+                          revision={item.revision}
+                          title={item.title}
+                        />
+                      ))}
                 </li>
               ))}
             </ul>

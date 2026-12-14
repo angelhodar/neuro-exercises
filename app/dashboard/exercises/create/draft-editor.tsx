@@ -1,17 +1,22 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Check, Sparkles } from "lucide-react";
+import { Check, CornerDownLeft, Sparkles } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupTextarea,
+} from "@/components/ui/input-group";
+import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
 } from "@/components/ui/resizable";
-import { Textarea } from "@/components/ui/textarea";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { AskUserQuestionInput } from "@/lib/ai/agents/refiner/tools/ask-user-question";
 import {
@@ -37,28 +42,40 @@ function RevisionForm({ onRevise }: { onRevise: (feedback: string) => void }) {
       className="space-y-2"
       onSubmit={form.handleSubmit(({ feedback }) => onRevise(feedback))}
     >
-      <Textarea
-        {...form.register("feedback")}
-        aria-label="Cambios en los requisitos"
-        placeholder="Describe qué quieres cambiar en los requisitos..."
-        maxLength={MAX_BRIEF_FEEDBACK_LENGTH}
-        onKeyDown={(event) => {
-          if (
-            event.key === "Enter" &&
-            !event.shiftKey &&
-            !event.nativeEvent.isComposing
-          ) {
-            event.preventDefault();
-            event.currentTarget.form?.requestSubmit();
-          }
-        }}
-      />
-      <p className="text-sm text-destructive" role="alert">
+      <InputGroup className="rounded-xl">
+        <InputGroupTextarea
+          {...form.register("feedback")}
+          className="max-h-48 min-h-14 px-3 pt-3"
+          aria-label="Cambios en los requisitos"
+          placeholder="Describe qué quieres cambiar en los requisitos..."
+          maxLength={MAX_BRIEF_FEEDBACK_LENGTH}
+          onKeyDown={(event) => {
+            if (
+              event.key === "Enter" &&
+              !event.shiftKey &&
+              !event.nativeEvent.isComposing
+            ) {
+              event.preventDefault();
+              event.currentTarget.form?.requestSubmit();
+            }
+          }}
+        />
+        <InputGroupAddon align="block-end" className="justify-end pt-0">
+          <InputGroupButton
+            aria-label="Solicitar cambios"
+            title="Solicitar cambios"
+            type="submit"
+            size="icon-sm"
+            variant="default"
+            className="rounded-full"
+          >
+            <CornerDownLeft aria-hidden="true" />
+          </InputGroupButton>
+        </InputGroupAddon>
+      </InputGroup>
+      <p className="text-sm text-destructive empty:hidden" role="alert">
         {form.formState.errors.feedback?.message}
       </p>
-      <Button variant="outline" type="submit">
-        Solicitar cambios
-      </Button>
     </form>
   );
 }

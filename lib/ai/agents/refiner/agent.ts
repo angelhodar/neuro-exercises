@@ -30,6 +30,7 @@ function createExerciseRefinementAgent() {
     },
     providerOptions: {
       anthropic: {
+        effort: "low",
         thinking: {
           // Redacted tool errors can change the prefix of a saved thinking block.
           blockBinding: { prefixMismatchBehavior: "drop_block" },

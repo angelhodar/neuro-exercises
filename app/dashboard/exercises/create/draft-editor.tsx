@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Check, Loader2, Sparkles } from "lucide-react";
+import { Check, Sparkles } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useForm } from "react-hook-form";
@@ -19,6 +19,7 @@ import {
   MAX_BRIEF_FEEDBACK_LENGTH,
 } from "@/lib/schemas/exercise-refinement";
 import type { DraftVersion } from "@/lib/schemas/exercise-refinement";
+import { DraftProgress } from "./draft-progress";
 import { QuestionCard } from "./refinement-question";
 import { useRequirementDraft } from "./use-requirement-draft";
 
@@ -82,8 +83,8 @@ export function DraftEditor({
       <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
       <fieldset
         key={version.revision}
-        className="max-h-[70%] min-w-0 overflow-y-auto border-t p-4"
-        disabled={pending}
+        className="max-h-[70%] min-w-0 overflow-y-auto border-t p-4 disabled:opacity-65"
+        disabled={pending !== null}
       >
         {step.type === "question" ? (
           <QuestionCard
@@ -110,25 +111,23 @@ export function DraftEditor({
           />
         ) : null}
       </fieldset>
+      {pending && pending !== "approve" ? (
+        <div className="px-4 pb-4">
+          <DraftProgress action={pending} />
+        </div>
+      ) : null}
     </div>
   );
   return (
     <main className="-m-4 flex h-[calc(100dvh-3rem)] w-[calc(100%+2rem)] flex-col bg-card">
       <header className="flex items-center gap-4 border-b px-5 py-3 text-sm">
         <h1 className="min-w-0 flex-1 truncate font-medium">{title}</h1>
-        <output className="flex items-center gap-1 text-xs text-muted-foreground">
-          {pending ? (
-            <>
-              <Loader2 className="size-4 animate-spin" />
-              Procesando...
-            </>
-          ) : (
-            <>
-              <Check className="size-4" />
-              Historial guardado
-            </>
-          )}
-        </output>
+        {pending ? null : (
+          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+            <Check className="size-4" />
+            Historial guardado
+          </span>
+        )}
         <Link
           prefetch={false}
           href="/dashboard/exercises/create"
@@ -160,13 +159,17 @@ export function DraftEditor({
                       Propuesta anterior. Completa la revisión para aprobar.
                     </p>
                   )}
-                  <Button
-                    disabled={pending || step.type !== "proposal"}
-                    onClick={() => submit({ type: "approve" })}
-                  >
-                    <Sparkles />
-                    Crear ejercicio
-                  </Button>
+                  {pending === "approve" ? (
+                    <DraftProgress action="approve" />
+                  ) : (
+                    <Button
+                      disabled={pending !== null || step.type !== "proposal"}
+                      onClick={() => submit({ type: "approve" })}
+                    >
+                      <Sparkles />
+                      Crear ejercicio
+                    </Button>
+                  )}
                 </footer>
               </section>
             </ResizablePanel>

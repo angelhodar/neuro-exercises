@@ -74,8 +74,27 @@ test("retry refinement and resume a saved question, answer and revised proposal"
   const feedback = "Reducir a cinco intentos";
   const changes = page.getByLabel("Cambios en los requisitos");
   await changes.fill(feedback);
-  await changes.press("Enter");
+  // Hold the real submission so even a fast preview exercises the pending state.
+  const release = Promise.withResolvers<undefined>();
+  await page.route(
+    page.url(),
+    async (route) => {
+      await release.promise;
+      await route.continue();
+    },
+    { times: 1 }
+  );
+  const progress = page.getByText("Revisando los cambios solicitados…");
+  try {
+    await changes.press("Enter");
+    await expect(progress).toBeVisible();
+    await expect(changes).toBeDisabled();
+    await expect(create).toBeDisabled();
+  } finally {
+    release.resolve(undefined);
+  }
   await expect(page.getByText(feedback, { exact: true })).toBeVisible();
+  await expect(progress).toBeHidden();
   await expect(create).toBeDisabled();
   await page.reload();
   await expect(create).toBeDisabled();

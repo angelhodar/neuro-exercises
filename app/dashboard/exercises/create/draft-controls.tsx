@@ -36,6 +36,7 @@ import { getErrorMessage } from "@/lib/errors/messages";
 import type { DraftVersion } from "@/lib/schemas/exercise-refinement";
 import { exerciseIdeaSchema } from "@/lib/schemas/exercises";
 import type { ExerciseIdeaSchema } from "@/lib/schemas/exercises";
+import { DraftProgress } from "./draft-progress";
 
 export function IdeaForm() {
   const router = useRouter();
@@ -96,18 +97,22 @@ export function IdeaForm() {
             </FormItem>
           )}
         />
-        <Button
-          className="ml-auto flex"
-          disabled={form.formState.isSubmitting || saved}
-          type="submit"
-        >
-          {form.formState.isSubmitting ? (
-            <Loader2 className="animate-spin" />
-          ) : (
-            <Sparkles />
-          )}
-          {saved ? "Idea guardada. Revisando..." : "Afinar idea"}
-        </Button>
+        {saved ? (
+          <DraftProgress action="idea" />
+        ) : (
+          <Button
+            className="ml-auto flex"
+            disabled={form.formState.isSubmitting}
+            type="submit"
+          >
+            {form.formState.isSubmitting ? (
+              <Loader2 className="motion-safe:animate-spin" />
+            ) : (
+              <Sparkles />
+            )}
+            {form.formState.isSubmitting ? "Guardando idea…" : "Afinar idea"}
+          </Button>
+        )}
       </form>
     </Form>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { startTransition, useOptimistic, useState } from "react";
 import {
   approveRequirementDraft,
   refineRequirementDraft,
@@ -18,7 +18,7 @@ type DraftAction = RefinementAction | { type: "approve" };
 // success (the answer was saved but the model did not return a usable step).
 export function useRequirementDraft(version: DraftVersion) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const [pending, setPending] = useOptimistic<DraftAction["type"] | null>(null);
   const [notice, setNotice] = useState<string>();
   function submit(action: DraftAction) {
     if (pending) {
@@ -26,6 +26,7 @@ export function useRequirementDraft(version: DraftVersion) {
     }
     setNotice(undefined);
     startTransition(async () => {
+      setPending(action.type);
       try {
         const result =
           action.type === "approve"

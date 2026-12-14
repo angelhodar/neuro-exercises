@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight } from "lucide-react";
 import { useForm } from "react-hook-form";
-import { z } from "zod";
+import type { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Form, FormField } from "@/components/ui/form";
@@ -23,19 +23,8 @@ import type {
   AskUserQuestionInput,
   AskUserQuestionOutput,
 } from "@/lib/ai/agents/refiner/tools/ask-user-question";
+import { questionAnswerSchema } from "@/lib/schemas/exercise-refinement";
 
-const questionAnswerSchema = z
-  .object({
-    freeText: z.string().trim().max(1000),
-    selected: z.array(z.string()).max(4),
-  })
-  .refine(
-    (answer) => answer.selected.length > 0 || answer.freeText.length > 0,
-    {
-      message: "Selecciona una opción o escribe una respuesta",
-      path: ["selected"],
-    }
-  );
 type QuestionAnswerForm = z.infer<typeof questionAnswerSchema>;
 
 export function QuestionAnswer({ answer }: { answer: AskUserQuestionOutput }) {
@@ -61,7 +50,7 @@ export function QuestionCard({
   onAnswer,
 }: {
   input: AskUserQuestionInput;
-  onAnswer: (answer: AskUserQuestionOutput) => void;
+  onAnswer: (answer: QuestionAnswerForm) => void;
 }) {
   const form = useForm<QuestionAnswerForm>({
     defaultValues: { freeText: "", selected: [] },
@@ -86,13 +75,6 @@ export function QuestionCard({
     form.setValue("selected", nextSelected, { shouldValidate: true });
   }
 
-  function submitAnswer(answer: QuestionAnswerForm) {
-    onAnswer({
-      freeText: answer.freeText || undefined,
-      selected: answer.selected,
-    });
-  }
-
   return (
     <Card className="border-blue-100 bg-white shadow-sm" size="sm">
       <CardContent>
@@ -106,7 +88,7 @@ export function QuestionCard({
                 name: "answer",
               },
             ]}
-            onSubmit={form.handleSubmit(submitAnswer)}
+            onSubmit={form.handleSubmit(onAnswer)}
             shortcuts="letters"
           >
             <QuestionnaireItem
@@ -116,7 +98,9 @@ export function QuestionCard({
             >
               <QuestionnaireTitle>{input.question}</QuestionnaireTitle>
               <QuestionnaireDescription>
-                Puedes elegir una opción, escribir un matiz o combinar ambas.
+                {input.options
+                  ? "Puedes elegir una opción, escribir un matiz o combinar ambas."
+                  : "Escribe tu respuesta para continuar."}
               </QuestionnaireDescription>
               <QuestionnaireChoices>
                 {input.options?.map((option) => (
@@ -158,7 +142,7 @@ export function QuestionCard({
               <Button
                 className="col-start-3 justify-self-end"
                 disabled={selected.length === 0 && freeText.trim() === ""}
-                onClick={form.handleSubmit(submitAnswer)}
+                onClick={form.handleSubmit(onAnswer)}
                 type="button"
               >
                 Continuar

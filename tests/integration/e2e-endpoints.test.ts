@@ -42,6 +42,10 @@ before(async () => {
 
 test("fixture endpoints are disabled by default and in production, including with a valid token", (t) => {
   const previewConfig = configModule.config;
+  const synthetic = e2eIdentities(randomUUID(), namespace, token).professional
+    .id;
+  assert.equal(access.isFixtureUser(synthetic), true);
+  assert.equal(access.isFixtureUser("ordinary-user"), false);
   t.mock.property(configModule, "config");
   for (const overrides of [
     { VERCEL_ENV: "production" },
@@ -54,6 +58,7 @@ test("fixture endpoints are disabled by default and in production, including wit
   ]) {
     configModule.config = { ...previewConfig, ...overrides };
     assert.equal(access.getE2ERateLimitRules(), undefined);
+    assert.equal(access.isFixtureUser(synthetic), false);
     assert.throws(authorizeFixture, {
       code: "fixture.NOT_AVAILABLE",
       status: 404,

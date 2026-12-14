@@ -23,7 +23,10 @@ test("the route boundary keeps logger context across awaits and preserves the st
     })
   );
   const response = new Response("data: example\n\n", {
-    headers: { "content-type": "text/event-stream", "x-draft-revision": "1" },
+    headers: {
+      "content-type": "text/event-stream",
+      "cache-control": "no-store",
+    },
   });
   const handler = withAppRoute(
     "test.stream",
@@ -41,7 +44,7 @@ test("the route boundary keeps logger context across awaits and preserves the st
     { params: Promise.resolve({ draftId: "draft-1" }) }
   );
   assert.equal(result.status, 200);
-  assert.equal(result.headers.get("x-draft-revision"), "1");
+  assert.equal(result.headers.get("cache-control"), "no-store");
   assert.equal(await result.text(), "data: example\n\n");
   const event = await logged.promise;
   assert.equal(event.path, "/api/drafts/draft-1");

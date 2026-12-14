@@ -3,9 +3,11 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { DraftEditor } from "@/app/dashboard/exercises/create/draft-editor";
-import { ExerciseCreationProvider } from "@/app/dashboard/exercises/create/exercise-creation-provider";
+import { RefinementHistory } from "@/app/dashboard/exercises/create/refinement-history";
+import { RequirementsDocument } from "@/app/dashboard/exercises/create/requirements-document";
 import { exerciseRefinementTools } from "@/lib/ai/agents/refiner/agent";
 import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
+import { getDraftStep } from "@/lib/ai/agents/refiner/brief-approval";
 import { requireAuth } from "@/lib/auth/require-auth";
 import { getExerciseById } from "@/lib/exercises/catalog";
 import { findRequirementDraft } from "@/lib/exercises/requirement-drafts";
@@ -53,12 +55,28 @@ export default async function DraftPage({
     messages: draft.messages,
     tools: exerciseRefinementTools,
   });
+  const step = getDraftStep(messages);
   return (
-    <ExerciseCreationProvider
-      key={`${draft.id}:${draft.revision}`}
-      draft={{ id: draft.id, messages, revision: draft.revision }}
+    <DraftEditor
+      key={draft.id}
+      title={draft.title}
+      version={{ draftId, revision: draft.revision }}
+      brief={
+        step.displayBrief ? (
+          <RequirementsDocument brief={step.displayBrief.input.brief} />
+        ) : null
+      }
+      step={
+        step.type === "question"
+          ? {
+              type: "question",
+              input: step.question.input,
+              toolCallId: step.question.toolCallId,
+            }
+          : { type: step.type }
+      }
     >
-      <DraftEditor />
-    </ExerciseCreationProvider>
+      <RefinementHistory messages={messages} />
+    </DraftEditor>
   );
 }

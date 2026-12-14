@@ -251,6 +251,10 @@ export const exerciseRequirementDrafts = pgTable(
       .notNull()
       .default([]),
     revision: integer().notNull().default(0),
+    status: text()
+      .$type<"interrupted" | "question" | "proposal">()
+      .notNull()
+      .default("interrupted"),
     title: text().notNull(),
     ...timestamps,
   },

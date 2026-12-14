@@ -2,62 +2,56 @@ import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
 import type { RefinementAction } from "@/lib/schemas/exercise-refinement";
 
 type Part = ExerciseRefinementMessage["parts"][number];
-export type AskQuestionPart = Extract<Part, { type: "tool-askUserQuestion" }>;
-
-export type ProposeBriefPart = Extract<
-  ExerciseRefinementMessage["parts"][number],
-  { type: "tool-proposeExerciseBrief" }
+type AskQuestionPart = Extract<
+  Part,
+  { type: "tool-askUserQuestion"; state: "input-available" }
 >;
 type CompleteBriefPart = Extract<
-  ProposeBriefPart,
-  { state: "input-available" | "output-available" }
->;
-
-export function getLatestBriefInMessage(message?: ExerciseRefinementMessage) {
-  if (message?.role !== "assistant") {
-    return;
+  Part,
+  {
+    type: "tool-proposeExerciseBrief";
+    state: "input-available" | "output-available";
   }
-  return message.parts.findLast(
-    (part): part is CompleteBriefPart =>
-      part.type === "tool-proposeExerciseBrief" &&
-      (part.state === "input-available" || part.state === "output-available")
-  );
-}
+>;
 
 // The provider can append several steps to one assistant message. Only the
 // current step can propose a brief, but earlier questions still need answers.
 export function getDraftStep(messages: ExerciseRefinementMessage[]) {
+  let question: AskQuestionPart | undefined;
+  let displayBrief: CompleteBriefPart | undefined;
+  let current: CompleteBriefPart | undefined;
   for (const message of messages) {
+    current = undefined;
     if (message.role !== "assistant") {
       continue;
     }
     for (const part of message.parts) {
-      if (
+      if (part.type === "step-start") {
+        current = undefined;
+      } else if (
         part.type === "tool-askUserQuestion" &&
         part.state === "input-available"
       ) {
-        return { type: "question", question: part } as const;
+        question ??= part;
+      } else if (
+        part.type === "tool-proposeExerciseBrief" &&
+        (part.state === "input-available" || part.state === "output-available")
+      ) {
+        displayBrief = part;
+        current = part;
       }
     }
   }
-  const last = messages.at(-1);
-  if (last?.role === "assistant") {
-    const start = last.parts.findLastIndex(
-      (part) => part.type === "step-start"
-    );
-    const brief = getLatestBriefInMessage({
-      ...last,
-      parts: last.parts.slice(start + 1),
-    });
-    if (brief?.state === "input-available") {
-      return { type: "proposal", brief } as const;
-    }
+  if (question) {
+    return { type: "question", question, displayBrief } as const;
   }
-  return { type: "interrupted" } as const;
+  if (current?.state === "input-available") {
+    return { type: "proposal", brief: current, displayBrief: current } as const;
+  }
+  return { type: "interrupted", displayBrief } as const;
 }
 
-// Both the optimistic UI and the server apply the same transition. The server
-// always starts from its own saved conversation, never a browser transcript.
+// Only server-owned history can be changed, one pending tool call at a time.
 export function applyRefinementAction(
   messages: ExerciseRefinementMessage[],
   action: RefinementAction

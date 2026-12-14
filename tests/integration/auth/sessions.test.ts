@@ -49,15 +49,14 @@ test("revoked sessions are rejected even with an unexpired cookie cache", async 
   });
   assert.equal(denied.ok, false);
   assert.equal(denied.error.code, "auth.SESSION_REQUIRED");
-  const { NextRequest } = await import("next/server");
-  const { POST } = await import("@/app/api/exercise-refinement/route");
-  const refinement = await POST(
-    new NextRequest("http://localhost:3000/api/exercise-refinement", {
-      headers: { cookie: cachedCookie },
-      method: "POST",
-    })
-  );
-  assert.equal(refinement.status, 401);
+  const { refineRequirementDraft } = await import("@/app/actions/exercises");
+  const refinement = await refineRequirementDraft({
+    draftId: crypto.randomUUID(),
+    revision: 0,
+    action: { type: "continue" },
+  });
+  assert.ok(!refinement.ok);
+  assert.equal(refinement.error.code, "auth.SESSION_REQUIRED");
 });
 
 test("demoted administrators lose privileged access despite cached admin data", async () => {

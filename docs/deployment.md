@@ -66,7 +66,9 @@ For an explicitly authorized preview, set `E2E_BASE_URL` and `E2E_TOKEN` in the 
 
 `POST /api/e2e/setup` and `DELETE /api/e2e/cleanup` require `Authorization: Bearer <E2E_TOKEN>` and a JSON body of `{ "runId": "<UUID>" }`. They are unavailable in production and when not configured. Setup creates exactly two ordinary, unverified synthetic accounts; it cannot provision administrators, choose arbitrary account identities, promote existing users, or reset passwords. This is not public sign-up or account recovery.
 
-Setup alone accepts an optional `"withMedia": true` to create three fixed synthetic image records with run-specific tags. The browser supplies the images. Cleanup removes these records only for the matching synthetic owner and run. Neither operation uploads or deletes files.
+Setup accepts an optional `"withDraft": true` to seed a private draft with two pending questions. On fixture-enabled previews, synthetic accounts use deterministic requirements responses instead of paid inference. This applies only to requirements discovery, not exercise implementation.
+
+Setup also accepts an optional `"withMedia": true` to create three fixed synthetic image records with run-specific tags. The browser supplies the images. Cleanup removes these records only for the matching synthetic owner and run. Neither operation uploads or deletes files.
 
 Only tests that need accounts provision them, each with a separate run ID. Account identities are bound to the run, environment namespace, and token. Cleanup is idempotent and deletes those exact synthetic accounts, exercises and organizations they created, and dependent database records. Membership alone does not make an organization eligible for deletion. Cleanup never performs a global reset, deletes another run's data, or removes remote media, blobs, or sandboxes. A changed/promoted account is not deleted as an ordinary fixture.
 

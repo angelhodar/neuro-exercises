@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { getRefinementState } from "@/app/dashboard/exercises/create/refinement-view-state";
-import type { ExerciseRefinementMessage } from "@/lib/ai/agents/refiner/agent";
 import {
   applyRefinementAction,
   getDraftStep,
@@ -13,22 +11,10 @@ import {
   MAX_BRIEF_FEEDBACK_LENGTH,
 } from "@/lib/schemas/exercise-refinement";
 
-import {
-  assistant,
-  brief,
-  proposal,
-  question,
-} from "@/tests/support/refinement";
-import type { Part } from "@/tests/support/refinement";
+import { assistant, brief, proposal, question } from "@/lib/e2e/refinement";
+import type { Part } from "@/lib/e2e/refinement";
 
-function state(messages: ExerciseRefinementMessage[]) {
-  return getRefinementState({
-    creating: false,
-    hasError: false,
-    messages,
-    status: "ready",
-  });
-}
+const state = getDraftStep;
 
 test("legacy text-only or failed steps can continue but cannot approve an earlier brief", () => {
   for (const part of [
@@ -56,7 +42,7 @@ test("answers must match the pending question and its selection rules", () => {
   const answer = (selected: string[], toolCallId = question.toolCallId) =>
     applyRefinementAction(messages, {
       type: "answer",
-      answer: { selected },
+      answer: { selected, freeText: "" },
       toolCallId,
     });
   for (const invalid of [[], ["A", "B"], ["C"], ["A", "A"]]) {
@@ -87,7 +73,9 @@ test("multiple questions are answered in sequence and supersede a simultaneous p
     answer: { freeText: "one", selected: [] },
   });
   assert.ok(first);
-  assert.equal(state(first).questionId, "second");
+  const next = state(first);
+  assert.equal(next.type, "question");
+  assert.equal(next.question.toolCallId, "second");
   const last = applyRefinementAction(first, {
     type: "answer",
     toolCallId: "second",
@@ -129,14 +117,13 @@ test("empty or oversized feedback is rejected before the proposed brief changes"
     false
   );
   assert.equal(state(messages).displayBrief, proposal);
-  assert.equal(state(messages).canUseBrief, true);
+  assert.equal(state(messages).type, "proposal");
 });
 
 test("a brief is actionable only when no sibling question is pending", () => {
   const pending = state([assistant([question, proposal])]);
   assert.equal(pending.displayBrief, proposal);
   assert.equal(pending.type, "question");
-  assert.equal(pending.canUseBrief, false);
 
   const answered: Part = {
     input: { question: "¿Cuántos intentos?" },
@@ -145,14 +132,14 @@ test("a brief is actionable only when no sibling question is pending", () => {
     toolCallId: "question-1",
     type: "tool-askUserQuestion",
   };
-  assert.equal(state([assistant([answered, proposal])]).canUseBrief, true);
+  assert.equal(state([assistant([answered, proposal])]).type, "proposal");
 });
 
 test("unfinished questions in earlier steps also prevent approval", () => {
   const result = state([
     assistant([question, { type: "step-start" }, proposal]),
   ]);
-  assert.equal(result.canUseBrief, false);
+  assert.equal(result.type, "question");
 });
 
 test("a rejected proposal stays visible during clarification and revision", () => {
@@ -173,30 +160,23 @@ test("a rejected proposal stays visible during clarification and revision", () =
   ]);
   assert.equal(clarifying.displayBrief, rejected);
   assert.equal(clarifying.type, "question");
-  assert.equal(clarifying.canUseBrief, false);
 
   const answered: Part = {
     ...question,
     output: { selected: ["Diez"] },
     state: "output-available",
   };
-  const result = getRefinementState({
-    creating: false,
-    hasError: false,
-    messages: [
-      assistant([
-        rejected,
-        { type: "step-start" },
-        answered,
-        { type: "step-start" },
-        streaming,
-      ]),
-    ],
-    status: "streaming",
-  });
+  const result = state([
+    assistant([
+      rejected,
+      { type: "step-start" },
+      answered,
+      { type: "step-start" },
+      streaming,
+    ]),
+  ]);
   assert.equal(result.displayBrief, rejected);
-  assert.equal(result.type, "generating");
-  assert.equal(result.canUseBrief, false);
+  assert.equal(result.type, "interrupted");
 
   const replacement: Part = {
     input: {
@@ -216,28 +196,8 @@ test("a rejected proposal stays visible during clarification and revision", () =
     ]),
   ]);
   assert.equal(finished.displayBrief, replacement);
-  assert.equal(finished.canUseBrief, true);
+  assert.equal(finished.type, "proposal");
 });
-
-for (const flags of [
-  { status: "submitted" },
-  { status: "streaming" },
-  { status: "error" },
-  { creating: true },
-  { hasError: true },
-  { conflict: true },
-] as const) {
-  test(`brief actions are locked with ${JSON.stringify(flags)}`, () => {
-    const result = getRefinementState({
-      creating: false,
-      hasError: false,
-      messages: [assistant([proposal])],
-      status: "ready",
-      ...flags,
-    });
-    assert.equal(result.canUseBrief, false);
-  });
-}
 
 test("an older brief is not actionable after a newer assistant response", () => {
   const result = state([
@@ -246,7 +206,6 @@ test("an older brief is not actionable after a newer assistant response", () => 
   ]);
   assert.equal(result.displayBrief, proposal);
   assert.equal(result.type, "interrupted");
-  assert.equal(result.canUseBrief, false);
 });
 
 test("a new user message also prevents approving an older proposal", () => {
@@ -259,7 +218,7 @@ test("a new user message also prevents approving an older proposal", () => {
     },
   ]);
   assert.equal(result.displayBrief, proposal);
-  assert.equal(result.canUseBrief, false);
+  assert.equal(result.type, "interrupted");
 });
 
 test("a resolved proposal in the latest message supersedes an earlier pending proposal", () => {

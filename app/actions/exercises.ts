@@ -3,7 +3,11 @@
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { formatExerciseBrief } from "@/lib/ai/agents/common/exercise-brief";
-import { getDraftStep } from "@/lib/ai/agents/refiner/brief-approval";
+import { generateRefinement } from "@/lib/ai/agents/refiner/agent";
+import {
+  applyRefinementAction,
+  getDraftStep,
+} from "@/lib/ai/agents/refiner/brief-approval";
 import {
   generateAudioInstructions,
   generateExerciseData,
@@ -21,12 +25,22 @@ import {
   createRequirementDraftFromIdea,
   findRequirementDraft,
   removeRequirementDraft,
+  renameDraft,
+  saveRequirementDraft,
 } from "@/lib/exercises/requirement-drafts";
 import { useLogger as getRequestLogger } from "@/lib/logs/evlog";
 import { recordFailure } from "@/lib/logs/failures";
 import { withEvlogServerAction } from "@/lib/logs/server-action";
-import { draftVersionSchema } from "@/lib/schemas/exercise-refinement";
-import type { DraftVersion } from "@/lib/schemas/exercise-refinement";
+import {
+  draftVersionSchema,
+  refinementRequestSchema,
+  renameDraftSchema,
+} from "@/lib/schemas/exercise-refinement";
+import type {
+  DraftVersion,
+  RefinementRequest,
+  RenameDraft,
+} from "@/lib/schemas/exercise-refinement";
 import {
   exerciseIdeaSchema,
   updateExerciseSchema,
@@ -56,6 +70,70 @@ export const createRequirementDraft = withEvlogServerAction(
     const idea = exerciseIdeaSchema.parse({ prompt });
     const data = await createRequirementDraftFromIdea(user.id, idea.prompt);
     return { data, ok: true as const };
+  }
+);
+
+export const refineRequirementDraft = withEvlogServerAction(
+  "exercise.refine",
+  exerciseErrors.REFINEMENT_FAILED,
+  async (input: RefinementRequest) => {
+    const { id: creatorId } = await requireAuth();
+    const parsed = refinementRequestSchema.safeParse(input);
+    if (!parsed.success) {
+      throw exerciseErrors.INVALID_REFINEMENT_REQUEST();
+    }
+    const { draftId, revision, action } = parsed.data;
+    const draft = await findRequirementDraft(draftId, creatorId);
+    if (!draft) {
+      throw exerciseErrors.DRAFT_NOT_FOUND();
+    }
+    if (
+      draft.createdExerciseId ||
+      draft.revision !== revision ||
+      draft.approving
+    ) {
+      throw exerciseErrors.DRAFT_CONFLICT();
+    }
+    const messages = applyRefinementAction(draft.messages, action);
+    if (!messages) {
+      throw exerciseErrors.INVALID_REFINEMENT_REQUEST();
+    }
+    const version = { creatorId, draftId, revision };
+    const log = getRequestLogger();
+    log.set({ draft: { id: draftId, revision }, stage: "save_turn" });
+    const saved = await saveRequirementDraft(version, messages);
+    // Refresh from storage even if generation fails after accepting an answer.
+    revalidatePath(`/dashboard/exercises/create/${draftId}`);
+    if (saved.status === "question") {
+      return { ok: true as const, revision: saved.revision };
+    }
+    log.set({ draft: { revision: saved.revision }, stage: "generate" });
+    const response = await generateRefinement(
+      messages,
+      creatorId,
+      saved.revision
+    );
+    if (getDraftStep([response]).type === "interrupted") {
+      throw exerciseErrors.REFINEMENT_FAILED();
+    }
+    log.set({ stage: "save_response" });
+    const completed = await saveRequirementDraft(
+      { ...version, revision: saved.revision },
+      [...messages, response]
+    );
+    return { ok: true as const, revision: completed.revision };
+  }
+);
+
+export const renameRequirementDraft = withEvlogServerAction(
+  "exercise.draft_rename",
+  exerciseErrors.UPDATE_FAILED,
+  async (input: RenameDraft) => {
+    const user = await requireAuth();
+    const { title, ...version } = renameDraftSchema.parse(input);
+    await renameDraft({ ...version, creatorId: user.id }, title);
+    revalidatePath("/dashboard/exercises/create");
+    return { ok: true as const };
   }
 );
 
